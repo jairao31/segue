@@ -317,3 +317,52 @@ import Testing
         #expect(!m(.video, .done, "zzz", .all))
     }
 }
+
+@Suite("Playlist pages") struct PlaylistPageTests {
+    private func entries(_ n: Int) -> [PlaylistEntry] {
+        (0..<n).map { PlaylistEntry(id: "v\($0)", title: "T\($0)", url: URL(string: "https://example.com/\($0)")!, isAvailable: $0 != 1) }
+    }
+
+    @Test func pagesOfTwenty() {
+        let pager = Pager(total: 1859)
+        #expect(pager.pageCount == 93)
+        #expect(pager.range(page: 1) == 0..<20)
+        #expect(pager.range(page: 93) == 1840..<1859)
+        #expect(pager.clamped(200) == 93 && pager.clamped(0) == 1)
+        #expect(Pager(total: 0).pageCount == 1 && Pager(total: 0).range(page: 1).isEmpty)
+        #expect(Pager(total: 20).pageCount == 1 && Pager(total: 21).pageCount == 2)
+    }
+
+    @Test func nothingIsTickedAtFirst() {
+        let selection = ItemSelection(entries: entries(5))
+        #expect(selection.count == 0 && selection.total == 4)
+    }
+
+    @Test func tickingAPageAtOnce() {
+        var selection = ItemSelection(entries: entries(5))
+        selection.set(["v0", "v1", "v2"], on: true)
+        #expect(selection.chosenIDs == ["v0", "v2"])
+        #expect(selection.allSelected(in: ["v0", "v1", "v2"]))
+        selection.set(["v0", "v1", "v2"], on: false)
+        #expect(selection.count == 0 && !selection.allSelected(in: ["v0"]))
+        #expect(!selection.allSelected(in: []))
+    }
+
+    @Test func oneClickTogglesOnce() {
+        var selection = ItemSelection(entries: entries(3))
+        selection.toggle("v0")
+        #expect(selection.contains("v0"))
+        selection.toggle("v0")
+        #expect(!selection.contains("v0"))
+        selection.toggle("v1")
+        #expect(selection.count == 0)
+    }
+
+    @Test func folderNamesAreSafe() {
+        #expect(FolderName.sanitize("Road/Trip: 2026") == "Road-Trip- 2026")
+        #expect(FolderName.sanitize("  ..hidden ") == "hidden")
+        #expect(FolderName.sanitize("///") == "---")
+        #expect(FolderName.sanitize("   ") == "Playlist")
+        #expect(FolderName.sanitize(String(repeating: "a", count: 300)).count == 100)
+    }
+}

@@ -78,15 +78,18 @@ public struct PlaylistEntry: Equatable, Identifiable, Sendable {
     public var url: URL
     public var thumbnail: URL?
     public var durationSeconds: Int?
+    /// The artist or channel that posted it.
+    public var channel: String?
     /// False for a private or deleted video: the playlist lists it, but it cannot be downloaded.
     public var isAvailable: Bool
 
-    public init(id: String, title: String, url: URL, thumbnail: URL? = nil, durationSeconds: Int? = nil, isAvailable: Bool = true) {
+    public init(id: String, title: String, url: URL, thumbnail: URL? = nil, durationSeconds: Int? = nil, channel: String? = nil, isAvailable: Bool = true) {
         self.id = id
         self.title = title
         self.url = url
         self.thumbnail = thumbnail
         self.durationSeconds = durationSeconds
+        self.channel = channel
         self.isAvailable = isAvailable
     }
 }
@@ -122,7 +125,8 @@ public enum PlaylistParser {
             let thumbnail = (thumbnails?.last?["url"] as? String).flatMap(URL.init(string:))
             let duration = (item["duration"] as? NSNumber).map { Int(truncating: $0) }
             let gone = ["[Private video]", "[Deleted video]"].contains(title)
-            return PlaylistEntry(id: id, title: title, url: url, thumbnail: thumbnail, durationSeconds: duration, isAvailable: !gone)
+            let channel = (item["channel"] as? String) ?? (item["uploader"] as? String)
+            return PlaylistEntry(id: id, title: title, url: url, thumbnail: thumbnail, durationSeconds: duration, channel: channel, isAvailable: !gone)
         }
         guard !entries.isEmpty else { throw ParseError.noEntries }
         let title = (object["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)

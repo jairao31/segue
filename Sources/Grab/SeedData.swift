@@ -89,6 +89,7 @@ enum SeedData {
                 .playlist(link, PlaylistInfo(title: "Blender Open Movies", uploader: "Blender", entries: entries)),
                 text: link.url.absoluteString
             )
+            model.composer.selection.selectAll()
             model.composer.selection.toggle("seed3")
             return
         }

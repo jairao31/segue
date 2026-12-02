@@ -226,7 +226,9 @@ struct ComposerView: View {
     }
 
     private var downloadTitle: String {
-        if case .playlist = model.composer.lookup { return model.composer.selection.buttonTitle }
+        if case .playlist = model.composer.lookup {
+            return model.composer.selection.count == 0 ? "Choose Videos…" : model.composer.selection.buttonTitle
+        }
         return "Download"
     }
 
@@ -270,56 +272,195 @@ struct PlaylistRow: View {
     }
 }
 
-/// The list of a playlist's videos with a checkbox each.
+/// A playlist's videos, 20 to a page. Pick some, or take the whole playlist.
 struct PlaylistSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let info: PlaylistInfo
+    @State private var page = 1
+    @State private var query = ""
+    @State private var lastTapped: String?
+    @State private var confirmAll = false
+
+    private let pageSize = 20
+
+    /// Search narrows the whole playlist, not just the page.
+    private var matches: [PlaylistEntry] {
+        info.entries.filter { HistorySearch.matches(title: $0.title + " " + ($0.channel ?? ""), query: query) }
+    }
+    private var pager: Pager { Pager(total: matches.count, pageSize: pageSize) }
+    private var pageEntries: [PlaylistEntry] {
+        let range = pager.range(page: page)
+        return Array(matches[range])
+    }
+    private var offset: Int { pager.range(page: page).lowerBound }
 
     var body: some View {
+        let composer = model.composer
         VStack(spacing: 0) {
-            HStack {
-                Text(info.title).font(.headline).lineLimit(1)
-                Spacer()
-                Button("Select All") { model.composer.selection.selectAll() }
-                Button("Select None") { model.composer.selection.selectNone() }
-            }
-            .padding(Space.margin)
+            header
             Divider()
-            List(info.entries) { entry in
-                HStack(spacing: Space.md) {
-                    Toggle(entry.title, isOn: binding(for: entry))
-                        .toggleStyle(.checkbox)
-                        .labelsHidden()
-                        .disabled(!entry.isAvailable)
-                    Thumbnail(url: entry.thumbnail, square: model.composer.isMusic)
-                    Text(entry.title).lineLimit(1).help(entry.title)
-                        .foregroundStyle(entry.isAvailable ? .primary : .secondary)
-                    Spacer(minLength: Space.md)
-                    Text(entry.isAvailable ? (entry.durationSeconds.map(StatusText.duration) ?? "") : "Unavailable")
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+            columnHeader
+            Divider()
+            List {
+                ForEach(Array(pageEntries.enumerated()), id: \.element.id) { index, entry in
+                    row(entry, number: info.entries.firstIndex { $0.id == entry.id }.map { $0 + 1 } ?? offset + index + 1)
                 }
             }
+            .listStyle(.plain)
             Divider()
-            HStack {
-                Text("\(model.composer.selection.count) of \(model.composer.selection.total) selected")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Done") { dismiss() }
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(Space.margin)
+            footer(composer)
         }
-        .frame(width: 560, height: 480)
+        .frame(width: 760, height: 620)
         .noInitialFocus()
+        .onChange(of: query) { page = 1 }
+        .confirmationDialog("Download all \(info.availableEntries.count) videos?", isPresented: $confirmAll) {
+            Button("Download \(info.availableEntries.count) Videos") { start(all: true) }
+        } message: {
+            Text("They are queued and saved \(Preferences.concurrentDownloads) at a time. You can pause or cancel from Home.")
+        }
     }
 
-    private func binding(for entry: PlaylistEntry) -> Binding<Bool> {
-        Binding(
-            get: { model.composer.selection.contains(entry.id) },
-            set: { _ in model.composer.selection.toggle(entry.id) }
-        )
+    // MARK: Parts
+
+    private var header: some View {
+        HStack(spacing: Space.md) {
+            Thumbnail(url: info.entries.first?.thumbnail, square: model.composer.isMusic)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(info.title).font(.headline).lineLimit(1)
+                if let uploader = info.uploader { Text(uploader).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            Text("\(info.entries.count.formatted()) videos in this playlist · \(model.composer.selection.count.formatted()) selected")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            Button("Close", systemImage: "xmark") { dismiss() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .keyboardShortcut(.cancelAction)
+                .help("Close the list (⎋)")
+        }
+        .padding(Space.lg)
+    }
+
+    private var columnHeader: some View {
+        let ids = pageEntries.map(\.id)
+        let all = model.composer.selection.allSelected(in: ids)
+        return HStack(spacing: Space.md) {
+            Button {
+                model.composer.selection.set(ids, on: !all)
+            } label: {
+                Image(systemName: all ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(all ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }
+            .buttonStyle(.plain)
+            .help(all ? "Untick the videos on this page" : "Tick the videos on this page")
+            .accessibilityLabel("Select this page")
+            Text("#").frame(width: 40, alignment: .trailing)
+            Text("Title")
+            Spacer()
+            TextField("Search", text: $query, prompt: Text("Search this playlist"))
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 200)
+            Text("Time").frame(width: 56, alignment: .trailing)
+        }
+        .font(.callout.weight(.medium))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, Space.lg)
+        .padding(.vertical, Space.sm)
+    }
+
+    /// One click anywhere on the row ticks it. Shift-click ticks everything from the last click.
+    private func row(_ entry: PlaylistEntry, number: Int) -> some View {
+        let on = model.composer.selection.contains(entry.id)
+        return Button {
+            tap(entry)
+        } label: {
+            HStack(spacing: Space.md) {
+                Image(systemName: !entry.isAvailable ? "minus.square" : on ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                Text("\(number)").foregroundStyle(.secondary).monospacedDigit().frame(width: 40, alignment: .trailing)
+                Thumbnail(url: entry.thumbnail, square: model.composer.isMusic)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(entry.title).lineLimit(1)
+                    if let channel = entry.channel { Text(channel).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: Space.md)
+                Text(entry.isAvailable ? (entry.durationSeconds.map(StatusText.duration) ?? "") : "Unavailable")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .frame(width: 72, alignment: .trailing)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!entry.isAvailable)
+        .opacity(entry.isAvailable ? 1 : 0.5)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func tap(_ entry: PlaylistEntry) {
+        let shift = NSEvent.modifierFlags.contains(.shift)
+        if shift, let last = lastTapped,
+           let a = matches.firstIndex(where: { $0.id == last }), let b = matches.firstIndex(where: { $0.id == entry.id }) {
+            let ids = matches[min(a, b)...max(a, b)].map(\.id)
+            model.composer.selection.set(ids, on: !model.composer.selection.contains(entry.id))
+        } else {
+            model.composer.selection.toggle(entry.id)
+        }
+        lastTapped = entry.id
+    }
+
+    private func footer(_ composer: Composer) -> some View {
+        @Bindable var composer = composer
+        return VStack(spacing: Space.md) {
+            HStack(spacing: Space.md) {
+                Toggle("Create a folder named after this playlist", isOn: Binding(
+                    get: { Preferences.folderPerPlaylist },
+                    set: { Preferences.folderPerPlaylist = $0 }
+                ))
+                Spacer()
+                Picker("Type", selection: $composer.options.kind) {
+                    ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                if composer.options.kind == .video {
+                    Picker("Quality", selection: $composer.options.videoQuality) {
+                        ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.labelsHidden().frame(width: 100)
+                } else {
+                    Picker("Quality", selection: $composer.options.audioFormat) {
+                        ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.labelsHidden().frame(width: 160)
+                }
+            }
+            HStack(spacing: Space.md) {
+                Button("Previous Page", systemImage: "chevron.left") { page = pager.clamped(page - 1) }
+                    .labelStyle(.iconOnly).disabled(page <= 1)
+                    .help("Show the previous 20 videos")
+                Text("Page \(pager.clamped(page)) of \(pager.pageCount)").monospacedDigit()
+                Button("Next Page", systemImage: "chevron.right") { page = pager.clamped(page + 1) }
+                    .labelStyle(.iconOnly).disabled(page >= pager.pageCount)
+                    .help("Show the next 20 videos")
+                Spacer()
+                Button("Download Entire Playlist") {
+                    if info.availableEntries.count > 50 { confirmAll = true } else { start(all: true) }
+                }
+                .help("Queue every video in the playlist")
+                Button("Download Selected (\(composer.selection.count))") { start(all: false) }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(composer.selection.count == 0)
+                    .help("Queue only the ticked videos (↩)")
+            }
+        }
+        .padding(Space.lg)
+    }
+
+    private func start(all: Bool) {
+        dismiss()
+        model.startBatchFromComposer(all: all)
     }
 }
 

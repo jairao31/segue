@@ -112,7 +112,7 @@ final class Composer {
     var canDownload: Bool {
         switch lookup {
         case .loaded: true
-        case .playlist: selection.count > 0
+        case .playlist: true
         default: false
         }
     }

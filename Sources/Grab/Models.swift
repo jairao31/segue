@@ -34,6 +34,8 @@ final class Download {
     var batchTitle: String = ""
     /// Place in the playlist, so a batch lists its items in order.
     var batchPosition: Int = 0
+    /// A folder inside the Save folder, named after the playlist. Empty for none.
+    var subfolder: String = ""
 
     init(url: URL, title: String, thumbnail: URL?, durationSeconds: Int?, options: DownloadOptions,
          batchID: String = "", batchTitle: String = "", batchPosition: Int = 0) {
@@ -197,11 +199,11 @@ final class AppModel {
         return download
     }
 
-    /// Saves the chosen playlist items as one batch of queued downloads.
+    /// Saves playlist items as one batch of queued downloads: the ticked ones, or every item when `all` is true.
     @discardableResult
-    func startBatchFromComposer() -> Int {
+    func startBatchFromComposer(all: Bool = false) -> Int {
         guard case .playlist(_, let info) = composer.lookup else { return 0 }
-        let chosen = composer.chosenEntries
+        let chosen = all ? info.availableEntries : composer.chosenEntries
         guard !chosen.isEmpty else { return 0 }
         let batch = UUID().uuidString
         for (index, entry) in chosen.enumerated() {
@@ -212,6 +214,7 @@ final class AppModel {
             )
             item.state = .queued
             item.squareArt = composer.isMusic
+            item.subfolder = Preferences.folderPerPlaylist ? FolderName.sanitize(info.title) : ""
             context.insert(item)
         }
         try? context.save()
@@ -222,7 +225,10 @@ final class AppModel {
 
     /// The Download command: one video, or the chosen items of a playlist.
     func startFromComposer() {
-        if case .playlist = composer.lookup { startBatchFromComposer() } else { startDownloadFromComposer() }
+        if case .playlist = composer.lookup {
+            // Nothing ticked yet: open the list so the person can choose.
+            if composer.selection.count == 0 { composer.showsItems = true } else { startBatchFromComposer() }
+        } else { startDownloadFromComposer() }
     }
 
     // MARK: Queue
@@ -235,7 +241,9 @@ final class AppModel {
         let planner = QueuePlanner(limit: Preferences.concurrentDownloads)
         let ids = Set(planner.next(states: states, paused: queuePaused))
         for download in all where ids.contains(download.uuid) {
-            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, context: context)
+            let base = Preferences.saveFolder
+            let folder = download.subfolder.isEmpty ? base : base.appending(path: download.subfolder, directoryHint: .isDirectory)
+            engine.start(download, tools: tools, saveFolder: folder, context: context)
         }
     }
 
@@ -365,6 +373,13 @@ final class AppModel {
 /// Where downloads go, and how many run together.
 enum Preferences {
     static let concurrentRange = 1...4
+
+    /// Put a playlist's downloads in a folder named after it. On unless switched off.
+    static var folderPerPlaylist: Bool {
+        get { Store.isOverridden ? testFolderPerPlaylist : (UserDefaults.standard.object(forKey: "playlist.folder") as? Bool ?? true) }
+        set { if Store.isOverridden { testFolderPerPlaylist = newValue } else { UserDefaults.standard.set(newValue, forKey: "playlist.folder") } }
+    }
+    static var testFolderPerPlaylist = true
 
     /// Keep the Downloader up to date by itself. On unless switched off.
     static var autoUpdate: Bool {

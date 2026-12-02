@@ -179,7 +179,8 @@ enum SelfTest {
         if case .playlist(_, let info) = composer.lookup {
             check("the playlist reports its title and items", info.title == "Stub Playlist" && info.entries.count == 4)
         }
-        check("a private item is not ticked", composer.selection.total == 3 && composer.selection.count == 3)
+        check("a private item cannot be ticked and nothing is ticked at first", composer.selection.total == 3 && composer.selection.count == 0)
+        composer.selection.selectAll()
         composer.selection.toggle("stubitem3")
         check("unticking an item lowers the count", composer.selection.count == 2 && composer.selection.buttonTitle == "Download 2 Items")
         check("chosen items keep playlist order", composer.chosenEntries.map(\.id) == ["stubitem1", "stubitem2"])
@@ -196,7 +197,7 @@ enum SelfTest {
         Preferences.testLimit = 1
         setenv("GRAB_STUB_DELAY", "0.3", 1)
         _ = await lookUpPlaylist()
-        _ = model.startBatchFromComposer()
+        _ = model.startBatchFromComposer(all: true)
         var peak = 0
         let end = Date.now.addingTimeInterval(40)
         while Date.now < end {
@@ -206,12 +207,15 @@ enum SelfTest {
             try? await Task.sleep(for: .milliseconds(50))
         }
         check("with a limit of 1, never more than 1 download runs", peak == 1, "peak \(peak)")
+        let entire = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID != first && !$0.batchID.isEmpty && $0.state == .done }
+        check("Download Entire Playlist queues every available item", entire.count >= 3)
+        check("a playlist saves into a folder named after it", !entire.isEmpty && entire.allSatisfy { $0.subfolder == "Stub Playlist" && $0.filePath.contains("/Stub Playlist/") })
         Preferences.testLimit = nil
 
         // S-013: pause and resume
         setenv("GRAB_STUB_DELAY", "0.5", 1)
         _ = await lookUpPlaylist()
-        _ = model.startBatchFromComposer()
+        _ = model.startBatchFromComposer(all: true)
         let latest = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty }.max { $0.createdAt < $1.createdAt }?.batchID ?? ""
         _ = await waitUntil(10) { batch(latest).contains { $0.progress > 0 } }
         model.pauseQueue()
@@ -226,7 +230,7 @@ enum SelfTest {
         // S-014: retry only the failed items
         setenv("GRAB_STUB_FAIL", "stubitem2", 1)
         _ = await lookUpPlaylist()
-        _ = model.startBatchFromComposer()
+        _ = model.startBatchFromComposer(all: true)
         let retryID = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty }.max { $0.createdAt < $1.createdAt }?.batchID ?? ""
         let settled = await waitUntil(30) { batch(retryID).count == 3 && batch(retryID).allSatisfy { !$0.state.isActive } }
         check("a failing item leaves the rest of the batch done", settled && batch(retryID).filter { $0.state == .done }.count == 2 && batch(retryID).filter { $0.state == .failed }.count == 1)
