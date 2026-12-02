@@ -116,6 +116,7 @@ final class AppModel {
         self.tools = tools
         composer.tools = tools
         engine.onChange = { [weak self] in self?.pump() }
+        engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }
         markInterrupted()
     }
 
@@ -183,12 +184,30 @@ final class AppModel {
 
     /// Starts as many waiting downloads as the limit allows.
     func pump() {
+        guard !tools.isUpdating else { return }
         let all = (try? context.fetch(FetchDescriptor<Download>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.batchPosition)]))) ?? []
         let states = all.map { (id: $0.uuid, state: $0.state) }
         let planner = QueuePlanner(limit: Preferences.concurrentDownloads)
         let ids = Set(planner.next(states: states, paused: queuePaused))
         for download in all where ids.contains(download.uuid) {
             engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, context: context)
+        }
+    }
+
+    /// A site changed under the Downloader: update it once and try the download again.
+    func updateAndRetry(_ download: Download) {
+        guard Preferences.autoUpdate else { return }
+        download.state = .queued
+        download.errorMessage = ""
+        Task {
+            if await tools.updateDownloader() {
+                pump()
+            } else {
+                download.state = .failed
+                download.errorMessage = FailureMessage.generic
+                try? context.save()
+                pump()
+            }
         }
     }
 
@@ -267,6 +286,13 @@ final class AppModel {
 /// Where downloads go, and how many run together.
 enum Preferences {
     static let concurrentRange = 1...4
+
+    /// Keep the Downloader up to date by itself. On unless switched off.
+    static var autoUpdate: Bool {
+        get { Store.isOverridden ? testAutoUpdate : (UserDefaults.standard.object(forKey: "tools.autoUpdate") as? Bool ?? true) }
+        set { if Store.isOverridden { testAutoUpdate = newValue } else { UserDefaults.standard.set(newValue, forKey: "tools.autoUpdate") } }
+    }
+    static var testAutoUpdate = true
     /// The self-test sets this to check the limit.
     static var testLimit: Int?
 
@@ -281,8 +307,18 @@ enum Preferences {
         set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "downloads.concurrent") } }
     }
 
-    /// GRAB_SAVE_DIR overrides it for tests. Otherwise ~/Downloads/Grab.
+    /// A folder the person chose. Tests keep it in memory only.
+    static var chosenFolder: URL? = Store.isOverridden ? nil
+        : UserDefaults.standard.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
+
+    static func chooseSaveFolder(_ url: URL?) {
+        chosenFolder = url
+        if !Store.isOverridden { UserDefaults.standard.set(url?.path, forKey: "saveFolder") }
+    }
+
+    /// The chosen folder, else GRAB_SAVE_DIR (tests), else ~/Downloads/Grab.
     static var saveFolder: URL {
+        if let chosenFolder { return chosenFolder }
         if let path = ProcessInfo.processInfo.environment["GRAB_SAVE_DIR"], !path.isEmpty {
             return URL(fileURLWithPath: path, isDirectory: true)
         }

@@ -125,6 +125,9 @@ enum SelfTest {
         // S-009 to S-014 playlists
         await checkPlaylists(model, save: save)
 
+        // S-015 to S-018 settings and tools
+        await checkSettingsAndUpdates(model)
+
         // S-007 Finder
         check("a finished row can show its file", downloads().contains { $0.state == .done && $0.fileExists })
         if let done = downloads().first(where: { $0.state == .done }), let url = done.fileURL {
@@ -230,6 +233,97 @@ enum SelfTest {
         check("Retry Failed finishes the failed item", healed)
         check("Retry Failed leaves finished items alone", batch(retryID).filter { $0.batchPosition != 1 }.map(\.finishedAt) == doneTimes)
         check("a playlist leaves no partial files", ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".grab-") }.isEmpty)
+    }
+
+
+    // MARK: Settings and updates
+
+    private static func checkSettingsAndUpdates(_ model: AppModel) async {
+        let fm = FileManager.default
+        let composer = model.composer
+        func download(_ link: String) async -> Download? {
+            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.text = link
+            composer.lookUpNow()
+            _ = await waitUntil(10) { composer.canDownload }
+            return model.startDownloadFromComposer()
+        }
+
+        // S-015 save folder
+        let chosen = URL(fileURLWithPath: "/tmp/Grab-chosen-folder", isDirectory: true)
+        try? fm.removeItem(at: chosen)
+        Preferences.chooseSaveFolder(chosen)
+        if let item = await download("https://youtu.be/aqz-KE-bpKQ") {
+            let done = await waitUntil(15) { item.state == .done }
+            check("after choosing a folder, a download lands there", done && item.filePath.hasPrefix(chosen.path) && fm.fileExists(atPath: item.filePath))
+        } else { check("a download starts in the chosen folder", false) }
+        Preferences.chooseSaveFolder(nil)
+        check("clearing the choice returns to the default folder", Preferences.saveFolder.path == Preferences.chosenFolder?.path ?? ProcessInfo.processInfo.environment["GRAB_SAVE_DIR"])
+
+        // S-017 version and update
+        let root = URL(fileURLWithPath: "/tmp/Grab-update-test", isDirectory: true)
+        try? fm.removeItem(at: root)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        func script(_ version: String) -> URL {
+            let url = root.appending(path: "yt-dlp-\(version)")
+            try? "#!/bin/bash\necho \(version)\n".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        func sums(for file: URL, good: Bool) -> URL {
+            let url = root.appending(path: "sums-\(file.lastPathComponent)-\(good)")
+            let hash = good ? ((try? Checksum.sha256Hex(of: file)) ?? "") : String(repeating: "0", count: 64)
+            try? "\(hash)  \(file.lastPathComponent)\n".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        func release(_ tag: String) -> URL {
+            let url = root.appending(path: "release-\(tag).json")
+            try? "{\"tag_name\":\"\(tag)\"}".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        let toolsDir = root.appending(path: "tools", directoryHint: .isDirectory)
+        try? fm.createDirectory(at: toolsDir, withIntermediateDirectories: true)
+        let installed = toolsDir.appending(path: "yt-dlp")
+        try? fm.copyItem(at: script("2026.01.01"), to: installed)
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: installed.path)
+        let newer = script("2026.02.02")
+        func source(good: Bool) -> ToolSource {
+            ToolSource(fileName: "yt-dlp", label: "Downloader", url: newer, check: .sums(sums(for: newer, good: good), entry: newer.lastPathComponent), isZip: false)
+        }
+        let manager = ToolsManager(directory: toolsDir, sources: [source(good: true)])
+        manager.latestURL = release("2026.02.02")
+        await manager.refreshVersion()
+        check("the installed Downloader reports its version", manager.ytDlpVersion == "2026.01.01", manager.ytDlpVersion ?? "nil")
+        let found = await manager.checkForUpdate()
+        check("a newer release is found and the check time is saved", found == "2026.02.02" && manager.lastChecked != nil)
+
+        manager.sources = [source(good: false)]
+        let badOK = await manager.updateDownloader()
+        await manager.refreshVersion()
+        check("a failed update keeps the old Downloader", !badOK && manager.ytDlpVersion == "2026.01.01", manager.ytDlpVersion ?? "nil")
+
+        manager.sources = [source(good: true)]
+        let goodOK = await manager.updateDownloader()
+        check("an update replaces the Downloader", goodOK && manager.ytDlpVersion == "2026.02.02", manager.ytDlpVersion ?? "nil")
+        let same = await manager.checkForUpdate()
+        check("an equal release is not an update", same == nil && manager.updateState == .upToDate)
+
+        // S-018 a site change updates once and retries
+        let live = model.tools
+        let liveSources = live.sources
+        let current = (try? String(contentsOf: live.ytDlp, encoding: .utf8)) ?? ""
+        let fixed = root.appending(path: "yt-dlp-fixed")
+        try? ("#!/bin/bash\nunset GRAB_STUB\n" + current.drop { $0 != "\n" }.dropFirst()).write(to: fixed, atomically: true, encoding: .utf8)
+        live.sources = [ToolSource(fileName: "yt-dlp", label: "Downloader", url: fixed,
+                                   check: .sums(sums(for: fixed, good: true), entry: fixed.lastPathComponent), isZip: false)]
+        setenv("GRAB_STUB", "sitechange", 1)
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        if let item = await download("https://youtu.be/aqz-KE-bpKQ") {
+            // The lookup above ran with the old tool, which only fails downloads.
+            let recovered = await waitUntil(30) { item.state == .done }
+            check("a site-change failure updates the Downloader and the download finishes", recovered, "\(item.state) \(item.errorMessage)")
+        }
+        unsetenv("GRAB_STUB")
+        live.sources = liveSources
     }
 
     // MARK: Tool fetch

@@ -46,6 +46,8 @@ struct GrabApp: App {
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
                 Divider()
+                Button("Update Downloader") { Task { if await model.tools.checkForUpdate() != nil { await model.tools.updateDownloader() } } }
+                    .keyboardShortcut("u", modifiers: [.command, .option])
                 Button(model.queuePaused ? "Resume Queue" : "Pause Queue") {
                     if model.queuePaused { model.resumeQueue() } else { model.pauseQueue() }
                 }

@@ -20,6 +20,9 @@ final class DownloadEngine {
     private var running: [UUID: Running] = [:]
     /// Called when a download ends, so the queue can start the next one.
     var onChange: (() -> Void)?
+    /// Called once per download when a failure looks like a site change. The handler updates and requeues.
+    var onSiteChange: ((Download) -> Void)?
+    private var updateGuard = AutoUpdateGuard()
 
     func isRunning(_ download: Download) -> Bool { running[download.uuid] != nil }
 
@@ -145,6 +148,11 @@ final class DownloadEngine {
         } else {
             download.errorMessage = FailureMessage.from(run.errors.value)
             download.state = .failed
+            if updateGuard.shouldUpdateAndRetry(id: id, errorText: run.errors.value), let onSiteChange {
+                try? run.context.save()
+                onSiteChange(download)
+                return
+            }
         }
         try? run.context.save()
         onChange?()

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import GrabKit
 
 /// The Settings window (Command-Comma). One tab per topic, at most about
 /// six. Each tab is a grouped Form that sizes to its content, so the
@@ -24,6 +25,7 @@ struct SettingsView: View {
         Form {
             switch tab {
             case .general: GeneralSettings()
+            case .downloader: DownloaderSettings()
             case .appearance: AppearanceSettings()
             }
         }
@@ -35,13 +37,14 @@ struct SettingsView: View {
 
 /// The Settings tabs. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance
+    case general, downloader, appearance
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: "General"
+        case .downloader: "Downloader"
         case .appearance: "Appearance"
         }
     }
@@ -49,6 +52,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .downloader: "arrow.triangle.2.circlepath"
         case .appearance: "paintpalette"
         }
     }
@@ -61,9 +65,15 @@ struct GeneralSettings: View {
     var body: some View {
         Section("Downloads") {
             LabeledContent("Save folder") {
-                Text(Preferences.saveFolder.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                HStack(spacing: Space.sm) {
+                    Text(folder.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Button("Choose…") { chooseFolder() }
+                        .help("Pick the folder downloads are saved in")
+                }
             }
             Stepper("Downloads at once: \(limit)", value: $limit, in: Preferences.concurrentRange)
                 .onChange(of: limit) { _, value in
@@ -76,9 +86,79 @@ struct GeneralSettings: View {
                 NSWorkspace.shared.activateFileViewerSelecting([folder])
             }
         }
-        Section("Tools") {
-            LabeledContent("Downloader", value: model.tools.isInstalled ? "Installed" : "Missing")
-            LabeledContent("Converter", value: model.tools.isInstalled ? "Installed" : "Missing")
+        Section("Defaults") {
+            @Bindable var composer = model.composer
+            Picker("Video quality", selection: $composer.options.videoQuality) {
+                ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Picker("Audio format", selection: $composer.options.audioFormat) {
+                ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        }
+    }
+
+    @State private var folder = Preferences.saveFolder
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.directoryURL = folder
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Preferences.chooseSaveFolder(url)
+        folder = url
+    }
+}
+
+struct DownloaderSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var auto = Preferences.autoUpdate
+
+    var body: some View {
+        let tools = model.tools
+        Section("Downloader") {
+            LabeledContent("Version", value: tools.ytDlpVersion.map { "yt-dlp \($0)" } ?? (tools.isInstalled ? "Unknown" : "Missing"))
+            LabeledContent("Last checked", value: tools.lastChecked.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Never")
+            LabeledContent("Status") {
+                HStack(spacing: Space.sm) {
+                    if tools.updateState == .checking || tools.updateState == .updating { ProgressView().controlSize(.small) }
+                    Text(status).foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Button("Check for Update") { Task { await tools.checkForUpdate() } }
+                    .disabled(busy)
+                    .help("Look for a newer Downloader (⌥⌘U)")
+                if case .available = tools.updateState {
+                    Button("Update Downloader") { Task { await tools.updateDownloader() } }
+                        .disabled(busy)
+                        .help("Install the newer Downloader")
+                }
+            }
+        }
+        Section {
+            Toggle("Update automatically", isOn: $auto)
+                .onChange(of: auto) { _, value in Preferences.autoUpdate = value }
+        } footer: {
+            Text("Checks once a day, and updates once when a site changes and a download fails.")
+        }
+        Section("Converter") {
+            LabeledContent("Status", value: tools.isInstalled ? "Installed" : "Missing")
+        }
+    }
+
+    private var busy: Bool { model.tools.updateState == .checking || model.tools.updateState == .updating }
+
+    private var status: String {
+        switch model.tools.updateState {
+        case .idle: "Not checked yet"
+        case .checking: "Checking…"
+        case .updating: "Updating…"
+        case .upToDate: "Up to date"
+        case .available(let version): "yt-dlp \(version) is available"
+        case .failed(let message): message
         }
     }
 }

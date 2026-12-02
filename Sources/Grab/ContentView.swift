@@ -23,6 +23,7 @@ struct ContentView: View {
         .task {
             StubTools.installIfRequested(into: model.tools.directory)
             await model.tools.prepare()
+            if !Store.isOverridden { await model.tools.dailyUpdateIfDue(enabled: Preferences.autoUpdate) }
             SeedData.insertIfRequested(into: model)
             SelfTest.runIfRequested(model: model)
             RealCheck.runIfRequested(model: model)

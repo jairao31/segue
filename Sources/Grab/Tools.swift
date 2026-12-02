@@ -48,9 +48,24 @@ final class ToolsManager {
         case failed(String)
     }
 
+    enum UpdateState: Equatable {
+        case idle, checking, updating, upToDate
+        case available(String)
+        case failed(String)
+    }
+
     private(set) var state: State = .checking
+    private(set) var updateState: UpdateState = .idle
+    private(set) var ytDlpVersion: String?
+    /// When Grab last asked for the newest release. Tests keep it in memory only.
+    private(set) var lastChecked: Date? = Store.isOverridden ? nil : UserDefaults.standard.object(forKey: "tools.lastCheck") as? Date {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(lastChecked, forKey: "tools.lastCheck") } }
+    }
+    /// Where the newest release is listed. Tests point it at a file.
+    var latestURL = URL(string: "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest")!
     let directory: URL
-    let sources: [ToolSource]
+    /// Tests swap these for file links.
+    var sources: [ToolSource]
 
     /// GRAB_TOOLS_DIR points the app at another tools folder (tests, snapshots).
     init(directory: URL? = nil, sources: [ToolSource]? = nil) {
@@ -98,7 +113,7 @@ final class ToolsManager {
 
     /// Makes sure every tool exists. Fetches what is missing, one at a time.
     func prepare() async {
-        if isInstalled { state = .ready; return }
+        if isInstalled { state = .ready; await refreshVersion(); return }
         for source in sources where !FileManager.default.isExecutableFile(atPath: directory.appending(path: source.fileName).path) {
             do {
                 state = .fetching(label: source.label, fraction: 0)
@@ -109,6 +124,7 @@ final class ToolsManager {
             }
         }
         state = isInstalled ? .ready : .failed("Unable to get the tools. Try again.")
+        await refreshVersion()
     }
 
     func retry() async {
@@ -116,13 +132,72 @@ final class ToolsManager {
         await prepare()
     }
 
+    // MARK: Updates
+
+    var isUpdating: Bool { updateState == .updating }
+
+    /// Asks the installed Downloader for its version.
+    func refreshVersion() async {
+        guard FileManager.default.isExecutableFile(atPath: ytDlp.path) else { ytDlpVersion = nil; return }
+        let result = await ProcessRunner.run(ytDlp, arguments: ["--version"], toolsPath: directory.path, timeout: 30)
+        let text = String(decoding: result.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        ytDlpVersion = result.status == 0 && !text.isEmpty ? text : nil
+    }
+
+    /// Looks for a newer release. Returns its version, or nil when this one is current.
+    @discardableResult
+    func checkForUpdate() async -> String? {
+        guard !isUpdating else { return nil }
+        updateState = .checking
+        await refreshVersion()
+        do {
+            let (data, response) = try await URLSession.shared.data(from: latestURL)
+            try Self.checkStatus(response)
+            guard let tag = VersionCompare.releaseTag(in: data) else { throw ToolError.http(0) }
+            lastChecked = .now
+            if let installed = ytDlpVersion, !VersionCompare.isNewer(tag, than: installed) {
+                updateState = .upToDate
+                return nil
+            }
+            updateState = .available(tag)
+            return tag
+        } catch {
+            updateState = .failed("Unable to check for updates. Check your connection and try again.")
+            return nil
+        }
+    }
+
+    /// Downloads the newest Downloader, checks it, then replaces the old one. A failure keeps the old one.
+    @discardableResult
+    func updateDownloader() async -> Bool {
+        guard !isUpdating, let source = sources.first(where: { $0.fileName == "yt-dlp" }) else { return false }
+        updateState = .updating
+        do {
+            try await fetch(source, showsProgress: false)
+            await refreshVersion()
+            updateState = .upToDate
+            return true
+        } catch {
+            updateState = .failed("Unable to update the Downloader. \(error.localizedDescription) The current one still works.")
+            return false
+        }
+    }
+
+    /// Once a day, and only when asked for: look, and install what is newer.
+    func dailyUpdateIfDue(enabled: Bool) async {
+        guard enabled, UpdatePolicy.shouldCheck(last: lastChecked), isInstalled else { return }
+        if await checkForUpdate() != nil { await updateDownloader() }
+    }
+
     // MARK: Fetch
 
-    func fetch(_ source: ToolSource) async throws {
+    /// `showsProgress` is false for an update, which must not bring up the setup page.
+    func fetch(_ source: ToolSource, showsProgress: Bool = true) async throws {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
 
         let delegate = ProgressDelegate { [weak self] fraction in
+            guard showsProgress else { return }
             Task { @MainActor in self?.state = .fetching(label: source.label, fraction: fraction) }
         }
         let (temp, response) = try await URLSession.shared.download(from: source.url, delegate: delegate)

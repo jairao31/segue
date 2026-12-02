@@ -242,3 +242,58 @@ import Testing
         #expect(BatchSummary(items: [(.done, 1)]).text == "1 of 1 done")
     }
 }
+
+@Suite("Updates") struct UpdateTests {
+    @Test func newerVersionIsDetected() {
+        #expect(VersionCompare.isNewer("2026.12.02", than: "2026.11.23"))
+        #expect(VersionCompare.isNewer("v2026.11.23.1", than: "2026.11.23"))
+        #expect(!VersionCompare.isNewer("2026.11.23", than: "2026.11.23"))
+        #expect(!VersionCompare.isNewer("2026.11.22", than: "2026.11.23"))
+        #expect(!VersionCompare.isNewer("", than: "2026.11.23"))
+    }
+
+    @Test func releaseTagIsRead() {
+        #expect(VersionCompare.releaseTag(in: Data(#"{"tag_name":"2026.12.02","name":"x"}"#.utf8)) == "2026.12.02")
+        #expect(VersionCompare.releaseTag(in: Data("nope".utf8)) == nil)
+    }
+
+    @Test func dailyCheckRunsOncePerDay() {
+        let now = Date.now
+        #expect(UpdatePolicy.shouldCheck(last: nil, now: now))
+        #expect(!UpdatePolicy.shouldCheck(last: now.addingTimeInterval(-3600), now: now))
+        #expect(UpdatePolicy.shouldCheck(last: now.addingTimeInterval(-25 * 3600), now: now))
+    }
+
+    @Test func siteChangeUpdatesOnceThenStops() {
+        var guardrail = AutoUpdateGuard()
+        let id = UUID()
+        let error = "ERROR: [youtube] abc: Unable to extract player response; please report this issue"
+        let first = guardrail.shouldUpdateAndRetry(id: id, errorText: error)
+        let second = guardrail.shouldUpdateAndRetry(id: id, errorText: error)
+        let other = guardrail.shouldUpdateAndRetry(id: UUID(), errorText: "ERROR: Private video")
+        #expect(first)
+        #expect(!second)
+        #expect(!other)
+    }
+}
+
+@Suite("Default choices") struct DefaultChoiceTests {
+    @Test func everyChoiceMapsToArguments() {
+        for quality in VideoQuality.allCases {
+            let args = DownloadOptions(kind: .video, videoQuality: quality).arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil)
+            let format = args[args.firstIndex(of: "-f")! + 1]
+            switch quality {
+            case .best: #expect(format == "bv*+ba/b")
+            case .p1080: #expect(format.contains("height<=?1080"))
+            case .p720: #expect(format.contains("height<=?720"))
+            case .p480: #expect(format.contains("height<=?480"))
+            }
+        }
+        func audio(_ f: AudioFormat) -> [String] {
+            DownloadOptions(kind: .audio, audioFormat: f).arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil)
+        }
+        #expect(audio(.mp3High).contains("320K") && audio(.mp3High).contains("mp3"))
+        #expect(audio(.mp3Low).contains("128K"))
+        #expect(audio(.m4a).contains("m4a") && !audio(.m4a).contains("--audio-quality"))
+    }
+}

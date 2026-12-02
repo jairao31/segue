@@ -209,7 +209,7 @@ Acceptance:
 - [snap] Settings shows the current folder path and a Choose button.
 - [unit] The default is `~/Downloads/Grab`, created on first use.
 - [self] After choosing a new folder, a download lands there.
-Status: todo
+Status: done
 
 ### S-016 Choose default quality and format
 As the user, I set my default video quality and audio format.
@@ -218,7 +218,7 @@ Depends: S-003
 Acceptance:
 - [snap] Settings has a Video quality menu (Best, 1080p, 720p, 480p) and an Audio format menu (MP3 320, MP3 128, M4A).
 - [unit] Each choice maps to the right yt-dlp arguments.
-Status: todo
+Status: done
 
 ### S-017 Keep yt-dlp up to date
 As the user, I see which yt-dlp version I have and update it when sites change.
@@ -229,7 +229,7 @@ Acceptance:
 - [unit] A newer release tag than the installed one is detected; an equal one is not.
 - [unit] An update downloads to a temp file, is checked, then replaces the old one; a failure keeps the old one.
 - [self] "Check for update" runs without error and reports the version.
-Status: todo
+Status: done
 
 ### S-018 Update automatically in the background
 As the user, I let Grab check for a new yt-dlp once a day and update it when a download fails because the site changed.
@@ -239,7 +239,7 @@ Acceptance:
 - [snap] Settings has a toggle "Update automatically" that is on by default.
 - [unit] The daily check does not run twice within 24 hours.
 - [unit] A failure that looks like an extractor change triggers one update and one retry, not a loop.
-Status: todo
+Status: done
 
 ## M4 History
 

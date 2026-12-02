@@ -28,3 +28,5 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | View Items | Opens the list of a Playlist's items to tick or untick | Choose, Edit |
 | Pause Queue / Resume Queue | Holds every Download, then continues them | Stop, Suspend |
 | Retry Failed | Queues again only the items of a Batch that failed | Retry All |
+| Check for Update | Ask whether a newer Downloader exists | Refresh, Upgrade |
+| Save folder | Where finished files go; chosen in Settings > General | Output, Destination |

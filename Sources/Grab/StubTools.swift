@@ -33,6 +33,7 @@ enum StubTools {
     private static let ytDlp = #"""
     #!/bin/bash
     # Stand-in for yt-dlp. Never touches the network.
+    if [ "$1" = "--version" ]; then echo "${GRAB_STUB_VERSION:-2026.01.01}"; exit 0; fi
     for a in "$@"; do
       if [ "$a" = "--flat-playlist" ]; then
         echo '{"title":"Stub Playlist","uploader":"Stub Channel","entries":[{"id":"stubitem1","title":"Stub One","url":"https://www.youtube.com/watch?v=stubitem1","duration":61},{"id":"stubitem2","title":"Stub Two","url":"https://www.youtube.com/watch?v=stubitem2","duration":62},{"id":"stubitem3","title":"Stub Three","url":"https://www.youtube.com/watch?v=stubitem3","duration":63},{"id":"stubitem4","title":"[Private video]"}]}'
@@ -46,6 +47,10 @@ enum StubTools {
         exit 0
       fi
     done
+    if [ "$GRAB_STUB" = "sitechange" ]; then
+      echo "ERROR: [youtube] abc: Unable to extract player response; please report this issue" >&2
+      exit 1
+    fi
     if [ "$GRAB_STUB" = "private" ]; then
       echo "ERROR: [youtube] abc: Private video. Sign in if you've been granted access" >&2
       exit 1
