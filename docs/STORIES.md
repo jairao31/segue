@@ -148,6 +148,7 @@ Acceptance:
 - [snap] The preview row shows the playlist title, "Playlist · N items", and a View items button.
 - [unit] A playlist URL, and a watch URL that carries a playlist, are told apart; the watch URL asks which one to use.
 - [self] A known small public playlist reports the right item count.
+- [manual] 2026-12-02: the real Downloader read Blender Studio's "Grease Pencil" playlist (2 items) and Grab saved both as MP3 files, with no partial files or running tools left.
 Status: done
 
 ### S-010 Choose which playlist items to download

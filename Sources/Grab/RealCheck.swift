@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import GrabKit
+import SwiftData
 
 /// A hand check with the real tools and the real network. Not part of the self-test.
 ///   APP_STORE=/tmp/Grab-real.store GRAB_TOOLS_DIR=/tmp/Grab-real-tools GRAB_SAVE_DIR=/tmp/Grab-real-save \
@@ -45,9 +46,18 @@ enum RealCheck {
         let composer = model.composer
         composer.text = link
         composer.lookUpNow()
-        _ = await wait(60) { if case .loading = composer.lookup { return false }; return composer.lookup != .idle }
+        _ = await wait(120) {
+            switch composer.lookup {
+            case .loading, .loadingPlaylist, .idle: false
+            default: true
+            }
+        }
         print("REALCHECK lookup: \(composer.lookup)")
 
+        if case .playlist(_, let info) = composer.lookup {
+            await runPlaylist(model, info: info)
+            return
+        }
         let all = [DownloadOptions(kind: .audio, audioFormat: .mp3Low), DownloadOptions(kind: .video, videoQuality: .p480)]
         let only = ProcessInfo.processInfo.environment["REALCHECK_ONLY"]
         for options in all where only == nil || only == options.kind.rawValue {
@@ -67,6 +77,25 @@ enum RealCheck {
             }
             print("REALCHECK result \(options.kind.rawValue): \(download.state.rawValue) file=\(download.filePath) size=\(download.fileSize) error=\(download.errorMessage)")
             composer.text = ""
+        }
+        let left = ((try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? [])
+        print("REALCHECK save folder: \(left)")
+    }
+
+    /// A playlist link: reports the items, then downloads the first two as MP3 128 kbps.
+    private static func runPlaylist(_ model: AppModel, info: PlaylistInfo) async {
+        let composer = model.composer
+        print("REALCHECK playlist \(info.title): \(info.entries.count) items, \(info.availableEntries.count) available")
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3Low)
+        composer.selection.selectNone()
+        for entry in info.availableEntries.prefix(2) { composer.selection.toggle(entry.id) }
+        let count = model.startBatchFromComposer()
+        print("REALCHECK queued \(count) items")
+        let context = model.context
+        func items() -> [Download] { ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty } }
+        _ = await wait(900) { items().allSatisfy { !$0.state.isActive } && !items().isEmpty }
+        for item in items() {
+            print("REALCHECK item \(item.state.rawValue): \(item.title) file=\(item.filePath) size=\(item.fileSize) error=\(item.errorMessage)")
         }
         let left = ((try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? [])
         print("REALCHECK save folder: \(left)")
