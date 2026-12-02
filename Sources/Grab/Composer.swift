@@ -96,6 +96,8 @@ final class Composer {
            let data = UserDefaults.standard.data(forKey: "composer.options"),
            let saved = try? JSONDecoder().decode(DownloadOptions.self, from: data) {
             options = saved
+            // Every launch starts on Audio. Quality and format are remembered.
+            options.kind = .audio
         } else {
             // A first run starts on Audio at MP3 320 kbps.
             options = DownloadOptions(kind: .audio, videoQuality: .p1080, audioFormat: .mp3High)

@@ -194,7 +194,7 @@ struct ComposerView: View {
         @Bindable var composer = model.composer
         return HStack(spacing: Space.md) {
             Picker("Type", selection: $composer.options.kind) {
-                ForEach(MediaKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
