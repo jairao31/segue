@@ -132,7 +132,6 @@ struct ComposerView: View {
                     .accessibilityLabel("Link")
                     .onSubmit { submit() }
                     .onExitCommand { composer.clear() }
-                    .gridProbe("link-field", area: "home", edge: nil)
                 if !composer.text.isEmpty {
                     Button("Clear", systemImage: "xmark.circle.fill") { composer.clear() }
                         .labelStyle(.iconOnly)
@@ -145,6 +144,7 @@ struct ComposerView: View {
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.md)
             .background(.background, in: .rect(cornerRadius: Space.md))
+            .gridProbe("link-field", area: "home", edge: nil)
             lookup
             controls
         }

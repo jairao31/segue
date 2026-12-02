@@ -97,7 +97,8 @@ final class Composer {
            let saved = try? JSONDecoder().decode(DownloadOptions.self, from: data) {
             options = saved
         } else {
-            options = DownloadOptions()
+            // A first run starts on Audio at MP3 320 kbps.
+            options = DownloadOptions(kind: .audio, videoQuality: .p1080, audioFormat: .mp3High)
         }
     }
 
