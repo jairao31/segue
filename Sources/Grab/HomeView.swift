@@ -212,7 +212,7 @@ struct PlaylistRow: View {
     var body: some View {
         @Bindable var composer = model.composer
         HStack(spacing: Space.md) {
-            Thumbnail(url: info.entries.first?.thumbnail)
+            Thumbnail(url: info.entries.first?.thumbnail, square: model.composer.isMusic)
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(info.title).lineLimit(2).help(info.title)
                 Text(details).font(.callout).foregroundStyle(.secondary)
@@ -256,7 +256,7 @@ struct PlaylistSheet: View {
                         .toggleStyle(.checkbox)
                         .labelsHidden()
                         .disabled(!entry.isAvailable)
-                    Thumbnail(url: entry.thumbnail)
+                    Thumbnail(url: entry.thumbnail, square: model.composer.isMusic)
                     Text(entry.title).lineLimit(1).help(entry.title)
                         .foregroundStyle(entry.isAvailable ? .primary : .secondary)
                     Spacer(minLength: Space.md)
@@ -288,11 +288,12 @@ struct PlaylistSheet: View {
 }
 
 struct PreviewRow: View {
+    @Environment(AppModel.self) private var model
     let preview: MediaPreview
 
     var body: some View {
         HStack(spacing: Space.md) {
-            Thumbnail(url: preview.thumbnail)
+            Thumbnail(url: preview.thumbnail, square: model.composer.isMusic)
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(preview.title)
                     .lineLimit(2)
@@ -315,6 +316,8 @@ struct PreviewRow: View {
 /// A small picture of the video. Shows a plain tile while it loads or when there is none.
 struct Thumbnail: View {
     let url: URL?
+    /// Album art is square. YouTube Music sends it inside a wide picture, so cut out the middle.
+    var square = false
 
     var body: some View {
         AsyncImage(url: url) { image in
@@ -324,7 +327,7 @@ struct Thumbnail: View {
                 .fill(.quaternary)
                 .overlay { Image(systemName: "play.rectangle").foregroundStyle(.secondary) }
         }
-        .frame(width: 64, height: 36)
+        .frame(width: square ? 40 : 64, height: square ? 40 : 36)
         .clipShape(.rect(cornerRadius: Space.xs))
         .accessibilityHidden(true)
     }

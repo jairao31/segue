@@ -26,6 +26,9 @@ final class Download {
     /// Speed and time left, shown while a download runs.
     var statusLine: String = ""
 
+    /// From YouTube Music: the picture is album art and shows square.
+    var squareArt: Bool = false
+
     /// Downloads from one playlist share a batch. Empty for a single download.
     var batchID: String = ""
     var batchTitle: String = ""
@@ -185,6 +188,7 @@ final class AppModel {
             durationSeconds: preview.durationSeconds, options: composer.options
         )
         download.state = .queued
+        download.squareArt = composer.isMusic
         context.insert(download)
         try? context.save()
         selection = download.uuid
@@ -207,6 +211,7 @@ final class AppModel {
                 batchID: batch, batchTitle: info.title, batchPosition: index
             )
             item.state = .queued
+            item.squareArt = composer.isMusic
             context.insert(item)
         }
         try? context.save()
@@ -344,6 +349,7 @@ final class AppModel {
         let again = Download(url: url, title: download.title, thumbnail: download.thumbnailURL,
                              durationSeconds: download.durationSeconds, options: download.options)
         again.state = .queued
+        again.squareArt = download.squareArt
         context.insert(again)
         try? context.save()
         selection = again.uuid

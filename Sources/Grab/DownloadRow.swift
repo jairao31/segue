@@ -12,7 +12,7 @@ struct DownloadRow: View {
 
     var body: some View {
         HStack(spacing: Space.md) {
-            Thumbnail(url: download.thumbnailURL)
+            Thumbnail(url: download.thumbnailURL, square: download.squareArt)
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(download.title)
                     .lineLimit(1)

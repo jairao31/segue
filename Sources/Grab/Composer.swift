@@ -77,6 +77,13 @@ final class Composer {
     /// Which playlist items are ticked.
     var selection = ItemSelection(entries: [])
     var showsItems = false
+
+    /// The pasted link is from YouTube Music, so its pictures are album art.
+    var isMusic: Bool {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let host = URLComponents(string: raw.contains("://") ? raw : "https://" + raw)?.host?.lowercased() ?? ""
+        return host == "music.youtube.com"
+    }
     var options: DownloadOptions {
         didSet { if options != oldValue { saveOptions() } }
     }

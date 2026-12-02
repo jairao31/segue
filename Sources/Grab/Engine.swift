@@ -52,7 +52,8 @@ final class DownloadEngine {
         let process = Process()
         process.executableURL = tools.ytDlp
         process.arguments = download.options.arguments(
-            saveFolder: saveFolder.path, tempFolder: temp.path, ffmpegDirectory: tools.directory.path
+            saveFolder: saveFolder.path, tempFolder: temp.path, ffmpegDirectory: tools.directory.path,
+            squareCover: download.squareArt
         ) + [download.urlString]
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = tools.directory.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")

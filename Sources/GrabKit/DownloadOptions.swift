@@ -68,7 +68,7 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
 
     /// Arguments for one download of one video. The link goes last.
     /// Partial files live in `tempFolder`, which Grab removes when a download ends.
-    public func arguments(saveFolder: String, tempFolder: String, ffmpegDirectory: String?) -> [String] {
+    public func arguments(saveFolder: String, tempFolder: String, ffmpegDirectory: String?, squareCover: Bool = false) -> [String] {
         var args = [
             "--no-playlist", "--newline", "--no-colors", "--progress",
             "--progress-template",
@@ -96,6 +96,10 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
             args += ["-f", source, "-x", "--audio-format", audioFormat.fileExtension]
             // Cover picture and tags (title, artist, album) inside the file.
             args += ["--embed-thumbnail", "--convert-thumbnails", "jpg", "--embed-metadata"]
+            if squareCover {
+                // YouTube Music sends album art inside a wide picture. Keep the square in the middle.
+                args += ["--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -q:v 2 -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\""]
+            }
             switch audioFormat {
             case .mp3High: args += ["--audio-quality", "320K"]
             case .mp3Low: args += ["--audio-quality", "128K"]

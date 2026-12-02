@@ -47,7 +47,7 @@ struct BatchRow: View {
             }
         } label: {
             HStack(spacing: Space.md) {
-                Thumbnail(url: items.first?.thumbnailURL)
+                Thumbnail(url: items.first?.thumbnailURL, square: items.first?.squareArt ?? false)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(items.first?.batchTitle ?? "Playlist").lineLimit(1)
                     Label(summary.text, systemImage: "list.bullet")
