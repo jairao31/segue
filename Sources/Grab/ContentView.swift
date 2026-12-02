@@ -6,15 +6,23 @@ struct ContentView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        NavigationSplitView {
-            sidebar
-        } content: {
-            ItemList(page: model.sidebar ?? .all)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 320)
-        } detail: {
-            ItemDetail()
+        Group {
+            if model.tools.state != .ready || model.showSetupPreview {
+                SetupView()
+            } else {
+                NavigationSplitView {
+                    sidebar
+                } detail: {
+                    switch model.sidebar ?? .home {
+                    case .home: HomeView()
+                    case .history: HistoryView()
+                    }
+                }
+            }
         }
         .task {
+            StubTools.installIfRequested(into: model.tools.directory)
+            await model.tools.prepare()
             SeedData.insertIfRequested(into: model)
             SelfTest.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
@@ -31,61 +39,52 @@ struct ContentView: View {
     }
 }
 
-struct ItemList: View {
+/// The first-launch page: Grab fetches its tools before anything else works.
+struct SetupView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
-    @Query(sort: \Item.createdAt, order: .reverse) private var items: [Item]
-    let page: SidebarItem
 
-    private var visible: [Item] {
-        page == .starred ? items.filter(\.isStarred) : items
+    private var state: ToolsManager.State {
+        model.showSetupPreview ? .fetching(label: "Downloader", fraction: 0.4) : model.tools.state
     }
 
     var body: some View {
-        @Bindable var model = model
-        List(visible, selection: $model.selection) { item in
-            Label(item.title, systemImage: item.isStarred ? "star.fill" : "circle")
-                .tag(item.id)
-                .contextMenu {
-                    Button("Delete", role: .destructive) { context.delete(item) }
-                }
+        VStack(spacing: Space.lg) {
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 48))
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            Text("Getting ready")
+                .font(.title2.bold())
+            detail
         }
-        .overlay {
-            if visible.isEmpty {
-                ContentUnavailableView(
-                    "No Items",
-                    systemImage: page.symbol,
-                    description: Text("Press Command-N to add one.")
-                )
-            }
-        }
-        .navigationTitle(page.title)
-        .toolbar {
-            ToolbarItem {
-                Button("New Item", systemImage: "plus") { model.addItem() }
-                    .help("Add an item (Command-N)")
-            }
-        }
+        .padding(Space.section)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .noInitialFocus()
     }
-}
 
-struct ItemDetail: View {
-    @Environment(AppModel.self) private var model
-    @Query private var items: [Item]
-
-    var body: some View {
-        if let item = items.first(where: { $0.id == model.selection }) {
-            @Bindable var item = item
-            Form {
-                TextField("Title", text: $item.title)
-                Toggle("Starred", isOn: $item.isStarred)
-                TextField("Notes", text: $item.notes, axis: .vertical)
-                    .lineLimit(4...)
-            }
-            .formStyle(.grouped)
-            } else {
-            ContentUnavailableView("No Selection", systemImage: "sidebar.right")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+    @ViewBuilder
+    private var detail: some View {
+        switch state {
+        case .checking, .ready:
+            ProgressView()
+                .controlSize(.small)
+            Text("Checking the Downloader and the Converter…")
+                .foregroundStyle(.secondary)
+        case .fetching(let label, let fraction):
+            ProgressView(value: fraction)
+                .frame(width: 280)
+                .accessibilityLabel("Getting the \(label)")
+                .accessibilityValue("\(Int(fraction * 100)) percent")
+            Text("Getting the \(label)…")
+                .foregroundStyle(.secondary)
+        case .failed(let message):
+            Text(message)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+            Button("Retry") { Task { await model.tools.retry() } }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+        }
     }
 }

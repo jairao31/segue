@@ -20,7 +20,8 @@ UX:
 - States: loading "Getting the Downloader…" then "Getting the Converter…" with a determinate bar; error "Unable to get the Downloader. Check your connection, then try again." with Retry; done opens Home.
 - Words: "Getting ready", "Retry"; the sidebar is disabled during setup.
 - Access: Retry is the default button (Return); VoiceOver reads the step and percent.
-Status: todo
+- [manual] On a fresh Mac with internet, first launch fetches the real yt-dlp, ffmpeg, and ffprobe, and Home opens. Not yet tried: only fake tools and file links were tested.
+Status: doing
 
 ### S-002 Paste a link and see what it is
 As the user, I paste a link into the field on Home and see its title, thumbnail, and length.
@@ -37,7 +38,7 @@ UX:
 - States: empty field shows "Paste a link" with a Paste Link button; loading shows a small spinner and "Looking up link…" after half a second; error "This link isn't supported. Check it and try again." under the field; too long titles truncate with the full title in a tooltip.
 - Words: "Paste Link", placeholder "Paste a link", tooltip on the clear button "Clear the link (⎋)".
 - Access: the field has focus on launch; VoiceOver label "Link".
-Status: todo
+Status: done
 
 ### S-003 Choose video or audio
 As the user, I switch between Video and Audio before downloading.
@@ -53,7 +54,7 @@ UX:
 - States: default is the last choice used; Audio hides picture-size options and shows MP3 and M4A.
 - Words: "Video", "Audio", "Quality"; tooltip "Choose whether to save picture and sound or sound only".
 - Access: Control-Tab moves between controls; VoiceOver reads "Video, selected, 1 of 2".
-Status: todo
+Status: done
 
 ### S-004 Download one link
 As the user, I press Download and the video or audio is saved to my folder.
@@ -70,7 +71,8 @@ UX:
 - States: Queued, Downloading with bar and "12.4 MB/s · 1 min left", Converting (bar becomes indeterminate), Done with file size; empty Queue shows nothing extra below the field.
 - Words: "Download", "Queued", "Downloading", "Converting", "Done"; tooltip on Download "Save this link to your Save folder (↩)".
 - Access: Return starts the Download; progress is announced to VoiceOver every 10 percent.
-Status: todo
+- [manual] A short Creative Commons video downloads as MP4 and as MP3 with the real tools. Not yet tried: the self-test uses a fake yt-dlp that follows the real output marks.
+Status: doing
 
 ### S-005 Cancel a download
 As the user, I cancel a running download and its partial file is removed.
@@ -85,7 +87,7 @@ UX:
 - States: Cancelling shows a small spinner for under a second; Cancelled stays in the Queue until cleared.
 - Words: "Cancel", "Cancelled"; tooltip "Stop this download and remove the unfinished file".
 - Access: Escape cancels the selected row; VoiceOver announces "Cancelled".
-Status: todo
+Status: done
 
 ### S-006 See an error and retry
 As the user, I see a plain reason when a download fails and I can retry it.
@@ -101,7 +103,7 @@ UX:
 - States: error text examples: "This video is private.", "This video is unavailable.", "No internet connection."; unknown errors show "Download failed. Retry, or update the Downloader." and a Details link that shows the raw message.
 - Words: "Retry", "Details"; no blame wording.
 - Access: Retry is reachable with Tab; the reason is read before the button.
-Status: todo
+Status: done
 
 ### S-007 Open a finished download in Finder
 As the user, I click "Show in Finder" on a finished row.
@@ -116,7 +118,7 @@ UX:
 - States: if the file was moved or deleted, the row shows "File not found" and disables Show in Finder.
 - Words: "Show in Finder", "Done · 48 MB"; tooltip "Reveal the file in Finder (⌘R)".
 - Access: Command-R shows the selected file in Finder; VoiceOver reads "Show in Finder".
-Status: todo
+Status: done
 
 ### S-008 Keep downloads after a restart
 As the user, I quit and reopen Grab and my queue and history are still there.
@@ -132,7 +134,7 @@ UX:
 - States: Interrupted row shows "Interrupted" and Retry; if the data cannot be read, an alert says "Unable to load your downloads." with "Start Fresh" and "Quit".
 - Words: "Interrupted", "Retry", "Start Fresh".
 - Access: the previous selection is restored; focus lands on the link field.
-Status: todo
+Status: done
 
 ## M2 Playlists
 

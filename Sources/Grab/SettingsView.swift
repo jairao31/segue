@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The Settings window (Command-Comma). One tab per topic, at most about
@@ -54,11 +55,24 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 }
 
 struct GeneralSettings: View {
-    @AppStorage("confirmDelete") private var confirmDelete = true
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section("Items") {
-            Toggle("Ask before deleting items", isOn: $confirmDelete)
+        Section("Downloads") {
+            LabeledContent("Save folder") {
+                Text(Preferences.saveFolder.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            Button("Show in Finder") {
+                let folder = Preferences.saveFolder
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                NSWorkspace.shared.activateFileViewerSelecting([folder])
+            }
+        }
+        Section("Tools") {
+            LabeledContent("Downloader", value: model.tools.isInstalled ? "Installed" : "Missing")
+            LabeledContent("Converter", value: model.tools.isInstalled ? "Installed" : "Missing")
         }
     }
 }

@@ -6,7 +6,10 @@ import SwiftUI
 //   Grab                      the app
 //   APP_STORE=<file> Grab     use another database (tests, experiments)
 //   APP_SNAPSHOT=<dir> Grab   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 Grab           fill an empty /tmp store with sample items (tools/snap.sh)
+//   APP_SEED=1 Grab           fill an empty /tmp store with sample downloads (tools/snap.sh)
+//   GRAB_STUB_TOOLS=1 Grab    use fake tools from GRAB_TOOLS_DIR (/tmp stores only): tests and snapshots never touch the network
+//   GRAB_TOOLS_DIR=<dir> Grab use another folder for yt-dlp and ffmpeg
+//   GRAB_SAVE_DIR=<dir> Grab  save downloads somewhere else (tests)
 //   Grab --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
 //   APP_ACCENT=<id> Grab      run with another accent from Theme.all (UI/Theme.swift)
 //   APP_GRID=1 Grab           draw the 8 pt grid and the layout probes over the window
@@ -31,8 +34,17 @@ struct GrabApp: App {
             SidebarCommands()
             ToolbarCommands()
             CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
+                Button("Paste Link") { model.pasteLink() }
+                    .keyboardShortcut("v", modifiers: [.command, .shift])
+                Button("Download") { model.startDownloadFromComposer() }
+                    .keyboardShortcut(.return, modifiers: .command)
+                Divider()
+                Button("Cancel Download") { if let d = model.selectedDownload { model.cancel(d) } }
+                    .keyboardShortcut(".", modifiers: .command)
+                Button("Retry Download") { if let d = model.selectedDownload, d.state.canRetry { model.retry(d) } }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Show in Finder") { model.revealSelected() }
+                    .keyboardShortcut("r")
             }
         }
 
@@ -78,7 +90,7 @@ enum Store {
 
     static func makeContainer() -> ModelContainer {
         do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
+            return try ModelContainer(for: Download.self, configurations: ModelConfiguration(url: url))
         } catch {
             fatalError("Could not open the database at \(url.path): \(error)")
         }

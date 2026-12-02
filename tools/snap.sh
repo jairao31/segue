@@ -12,4 +12,6 @@ rm -rf ~/Library/Saved\ Application\ State/com.jaiganeshrao.grab.savedState
 # Seed data only fills an empty store, so start from nothing.
 rm -f $store $store-shm $store-wal
 rm -rf $shots
-APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots $app "$@"
+rm -rf /tmp/Grab-stub-tools
+GRAB_STUB_TOOLS=1 GRAB_TOOLS_DIR=/tmp/Grab-stub-tools GRAB_SAVE_DIR=/tmp/Grab-seed-files \
+  APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots $app "$@"

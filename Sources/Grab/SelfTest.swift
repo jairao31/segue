@@ -2,10 +2,12 @@ import AppKit
 import SwiftData
 import GrabKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
+/// Self-test for agents: runs the app's real functions on a test store with fake tools,
 /// prints PASS or FAIL per check, and quits with exit code 0 or 1.
+///   GRAB_STUB_TOOLS=1 GRAB_TOOLS_DIR=/tmp/Grab-stub-tools GRAB_SAVE_DIR=/tmp/Grab-selftest-save \
 ///   APP_STORE=/tmp/Grab-self.store ~/Applications/Grab.app/Contents/MacOS/Grab --selftest
 /// (tools/selftest.sh does this.) Add a check for every story with logic.
+/// The fake tools never touch the network. Real downloads are checked by hand.
 @MainActor
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
@@ -18,33 +20,196 @@ enum SelfTest {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
-        guard Store.isOverridden else {
-            print("SELFTEST refused: set APP_STORE to a file in /tmp")
+        guard Store.isOverridden, StubTools.requested else {
+            print("SELFTEST refused: set APP_STORE to a file in /tmp and GRAB_STUB_TOOLS=1")
             finish(code: 1)
             return
         }
         Task {
             try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
-
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
-
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
-            }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
-
+            await run(model)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
+    }
+
+    private static func run(_ model: AppModel) async {
+        let fm = FileManager.default
+        let save = Preferences.saveFolder
+        try? fm.removeItem(at: save)
+        let context = model.context
+        func downloads() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
+        func leftovers() -> [String] {
+            ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".grab-") || $0.hasSuffix(".part") }
+        }
+
+        // S-001 tools
+        check("the tools are ready", model.tools.isReady && model.tools.isInstalled)
+        await checkToolFetch()
+
+        // S-002 paste and preview
+        let composer = model.composer
+        composer.text = "https://www.youtube.com/watch?v=aqz-KE-bpKQ&si=tracking"
+        composer.lookUpNow()
+        let found = await waitUntil(10) { composer.canDownload }
+        check("a pasted link shows its title", found)
+        if case .loaded(let link, let preview) = composer.lookup {
+            check("the preview has the video's title", preview.title == "Stub Video")
+            check("the link is cleaned to one form", link.url.absoluteString == "https://www.youtube.com/watch?v=aqz-KE-bpKQ")
+        }
+        composer.text = "not a link"
+        composer.lookUpNow()
+        let rejected = await waitUntil(5) { if case .failed = composer.lookup { return true } else { return false } }
+        check("a bad link shows an error", rejected)
+
+        // S-003 and S-004: video
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p720)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let video = model.startDownloadFromComposer()
+        check("Download adds a row and clears the field", video != nil && composer.text.isEmpty)
+        if let video {
+            let done = await waitUntil(15) { video.state == .done }
+            check("a video download finishes", done)
+            check("the video file is an MP4 in the Save folder", video.filePath.hasPrefix(save.path) && video.filePath.hasSuffix(".mp4") && fm.fileExists(atPath: video.filePath))
+            check("a finished download is at 100 percent with a size", video.progress == 1 && video.fileSize > 0)
+            check("no partial files are left", leftovers().isEmpty, leftovers().joined(separator: ", "))
+        }
+
+        // S-003 and S-004: audio
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        if let audio = model.startDownloadFromComposer() {
+            let done = await waitUntil(15) { audio.state == .done }
+            check("an audio download finishes as MP3", done && audio.filePath.hasSuffix(".mp3") && fm.fileExists(atPath: audio.filePath))
+        } else {
+            check("an audio download starts", false)
+        }
+
+        // S-005 cancel
+        setenv("GRAB_STUB_DELAY", "3", 1)
+        composer.options = DownloadOptions(kind: .video)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        if let slow = model.startDownloadFromComposer() {
+            let started = await waitUntil(10) { slow.progress > 0 }
+            check("a running download shows progress", started)
+            model.cancel(slow)
+            let stopped = await waitUntil(10) { slow.state == .cancelled }
+            check("Cancel stops the download", stopped)
+            try? await Task.sleep(for: .seconds(0.5))
+            check("Cancel leaves no partial file", leftovers().isEmpty, leftovers().joined(separator: ", "))
+            check("Cancel leaves no tool running", !toolIsRunning(model.tools.directory))
+        }
+        unsetenv("GRAB_STUB_DELAY")
+
+        // S-006 failure and retry
+        setenv("GRAB_STUB", "private", 1)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        if let failing = model.startDownloadFromComposer() {
+            let failed = await waitUntil(10) { failing.state == .failed }
+            check("a failing download shows a short reason", failed && failing.errorMessage == "This video is private.", failing.errorMessage)
+            unsetenv("GRAB_STUB")
+            model.retry(failing)
+            let retried = await waitUntil(15) { failing.state == .done }
+            check("Retry finishes the same row", retried && failing.errorMessage.isEmpty)
+        }
+        unsetenv("GRAB_STUB")
+
+        // S-007 Finder
+        check("a finished row can show its file", downloads().contains { $0.state == .done && $0.fileExists })
+        if let done = downloads().first(where: { $0.state == .done }), let url = done.fileURL {
+            try? fm.removeItem(at: url)
+            check("a removed file is reported as not found", !done.fileExists)
+        }
+
+        // S-008 persistence
+        let fresh = ModelContext(model.container)
+        let saved = (try? fresh.fetch(FetchDescriptor<Download>())) ?? []
+        check("downloads are saved in the database", saved.count == downloads().count && saved.count >= 4, "\(saved.count)")
+        check("saved rows keep their choices", saved.contains { $0.options.kind == .audio && $0.options.audioFormat == .mp3High })
+        let running = Download(url: URL(string: "https://example.com/v")!, title: "Left running", thumbnail: nil, durationSeconds: nil, options: DownloadOptions())
+        running.state = .downloading
+        context.insert(running)
+        try? context.save()
+        check("a download left running comes back as Interrupted", model.markInterrupted() == 1 && running.state == .interrupted)
+    }
+
+    // MARK: Tool fetch
+
+    /// Fetches fake tools from file:// links: a good checksum installs, a bad one installs nothing.
+    private static func checkToolFetch() async {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: "/tmp/Grab-fetch-test", isDirectory: true)
+        try? fm.removeItem(at: root)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+
+        let plain = root.appending(path: "yt-dlp_macos")
+        try? "#!/bin/bash\necho ok\n".write(to: plain, atomically: true, encoding: .utf8)
+        let hash = (try? Checksum.sha256Hex(of: plain)) ?? ""
+        let sums = root.appending(path: "SHA2-256SUMS")
+        try? "\(hash)  yt-dlp_macos\n".write(to: sums, atomically: true, encoding: .utf8)
+        let badSums = root.appending(path: "BAD-SUMS")
+        try? "\(String(repeating: "0", count: 64))  yt-dlp_macos\n".write(to: badSums, atomically: true, encoding: .utf8)
+
+        let staging = root.appending(path: "zipsrc", directoryHint: .isDirectory)
+        try? fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        try? "#!/bin/bash\necho ffmpeg\n".write(to: staging.appending(path: "ffmpeg"), atomically: true, encoding: .utf8)
+        let zip = root.appending(path: "ffmpeg.zip")
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["-c", "-k", staging.path, zip.path]
+        try? ditto.run()
+        ditto.waitUntilExit()
+        let zipHash = root.appending(path: "ffmpeg.zip.sha256")
+        try? "\((try? Checksum.sha256Hex(of: zip)) ?? "")  ffmpeg.zip\n".write(to: zipHash, atomically: true, encoding: .utf8)
+
+        let good = [
+            ToolSource(fileName: "yt-dlp", label: "Downloader", url: plain, check: .sums(sums, entry: "yt-dlp_macos"), isZip: false),
+            ToolSource(fileName: "ffmpeg", label: "Converter", url: zip, check: .single(zipHash), isZip: true),
+        ]
+        let goodDir = root.appending(path: "good-tools", directoryHint: .isDirectory)
+        let manager = ToolsManager(directory: goodDir, sources: good)
+        await manager.prepare()
+        check("fetching tools installs them and marks them ready", manager.isReady && manager.isInstalled)
+        check("a fetched tool can run", fm.isExecutableFile(atPath: manager.ytDlp.path) && fm.isExecutableFile(atPath: manager.ffmpeg.path))
+
+        let badDir = root.appending(path: "bad-tools", directoryHint: .isDirectory)
+        let bad = ToolsManager(directory: badDir, sources: [
+            ToolSource(fileName: "yt-dlp", label: "Downloader", url: plain, check: .sums(badSums, entry: "yt-dlp_macos"), isZip: false),
+        ])
+        await bad.prepare()
+        var failed = false
+        if case .failed = bad.state { failed = true }
+        let left = ((try? fm.contentsOfDirectory(atPath: badDir.path)) ?? []).filter { !$0.hasPrefix(".") }
+        check("a wrong checksum installs nothing and reports an error", failed && left.isEmpty, left.joined(separator: ", "))
+    }
+
+    // MARK: Helpers
+
+    private static func waitUntil(_ seconds: Double, _ condition: () -> Bool) async -> Bool {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return condition()
+    }
+
+    private static func toolIsRunning(_ directory: URL) -> Bool {
+        let pgrep = Process()
+        pgrep.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        pgrep.arguments = ["-f", directory.appending(path: "yt-dlp").path]
+        pgrep.standardOutput = FileHandle.nullDevice
+        try? pgrep.run()
+        pgrep.waitUntilExit()
+        return pgrep.terminationStatus == 0
     }
 
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
