@@ -179,6 +179,9 @@ struct ComposerView: View {
 
             Spacer()
 
+            Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
+                .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
+
             Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
                 .buttonStyle(.borderedProminent)
                 .disabled(!composer.canDownload)

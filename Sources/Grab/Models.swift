@@ -102,6 +102,23 @@ final class AppModel {
     var selection: UUID?
     /// Snapshot mode shows the setup page on request.
     var showSetupPreview = false
+    /// Where downloads go now. Changing it here also saves the choice.
+    private(set) var saveFolder = Preferences.saveFolder
+
+    /// Asks for a folder and uses it for new downloads.
+    func chooseSaveFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.message = "Choose where Grab saves downloads"
+        panel.directoryURL = saveFolder
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Preferences.chooseSaveFolder(url)
+        saveFolder = url
+    }
+
     /// While true, nothing new starts and running downloads are held.
     private(set) var queuePaused = false
     /// Downloads finished after this moment count toward the Dock bar of the current run.

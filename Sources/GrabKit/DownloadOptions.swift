@@ -77,7 +77,7 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
             "--print", "after_move:\(Self.filePrefix)%(filepath)s",
             "-P", "home:\(saveFolder)",
             "-P", "temp:\(tempFolder)",
-            "-o", "%(title).150B.%(ext)s",
+            "-o", kind == .audio ? "%(artist,creator,uploader|)s - %(title).120B.%(ext)s" : "%(title).150B.%(ext)s",
         ]
         if let ffmpegDirectory { args += ["--ffmpeg-location", ffmpegDirectory] }
 
@@ -91,7 +91,11 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
             // H.264 plays everywhere on a Mac; AV1 in an MP4 often does not.
             args += ["-S", "vcodec:h264,res,acodec:m4a", "--merge-output-format", "mp4"]
         case .audio:
-            args += ["-f", "ba/b", "-x", "--audio-format", audioFormat.fileExtension]
+            // M4A takes YouTube's own AAC stream when there is one, so nothing is converted twice.
+            let source = audioFormat == .m4a ? "ba[ext=m4a]/ba/b" : "ba/b"
+            args += ["-f", source, "-x", "--audio-format", audioFormat.fileExtension]
+            // Cover picture and tags (title, artist, album) inside the file.
+            args += ["--embed-thumbnail", "--convert-thumbnails", "jpg", "--embed-metadata"]
             switch audioFormat {
             case .mp3High: args += ["--audio-quality", "320K"]
             case .mp3Low: args += ["--audio-quality", "128K"]

@@ -69,12 +69,12 @@ struct GeneralSettings: View {
         Section("Downloads") {
             LabeledContent("Save folder") {
                 HStack(spacing: Space.sm) {
-                    Text(folder.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    Text(model.saveFolder.path(percentEncoded: false).replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .textSelection(.enabled)
-                    Button("Choose…") { chooseFolder() }
+                    Button("Choose…") { model.chooseSaveFolder() }
                         .help("Pick the folder downloads are saved in")
                 }
             }
@@ -100,19 +100,6 @@ struct GeneralSettings: View {
         }
     }
 
-    @State private var folder = Preferences.saveFolder
-
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.prompt = "Choose"
-        panel.directoryURL = folder
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        Preferences.chooseSaveFolder(url)
-        folder = url
-    }
 }
 
 struct DownloaderSettings: View {
