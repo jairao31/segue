@@ -1,0 +1,344 @@
+# Grab: user stories
+
+Source: `docs/BRIEF.md`. No research or screen index exists, so `Screens:` names the snapshot pages that will show each story. Snapshot pages: `home`, `home-playlist`, `history`, `settings`, `tools-setup`, `about`.
+
+## M1 Core loop
+
+Paste a link, pick video or audio, download it, and find the file. Data survives a restart.
+
+### S-001 Set up the download tools on first launch
+As the user, I open Grab for the first time and it fetches yt-dlp and ffmpeg so downloads can work.
+Screens: tools-setup
+Acceptance:
+- [snap] A setup page shows "Getting ready" with a progress bar and the name of the tool being fetched.
+- [unit] The fetcher saves each tool under the app's Application Support folder and marks it executable.
+- [unit] A failed fetch reports an error and offers Retry; no half-written file is left behind.
+- [self] After setup, `yt-dlp --version` and `ffmpeg -version` both run from the saved paths.
+UX:
+- Flow: first launch -> setup page "Getting ready" -> Downloader, then Converter fetched -> Home opens by itself. Error -> Retry. Quit at any time is safe and resumes next launch.
+- Surface: inline state of the main window that replaces Home until the tools exist (nothing else works without them); no modal.
+- States: loading "Getting the Downloader…" then "Getting the Converter…" with a determinate bar; error "Unable to get the Downloader. Check your connection, then try again." with Retry; done opens Home.
+- Words: "Getting ready", "Retry"; the sidebar is disabled during setup.
+- Access: Retry is the default button (Return); VoiceOver reads the step and percent.
+Status: todo
+
+### S-002 Paste a link and see what it is
+As the user, I paste a link into the field on Home and see its title, thumbnail, and length.
+Screens: home
+Depends: S-001
+Acceptance:
+- [snap] The Home page shows a link field with a Paste button; with a valid link it shows a preview row with thumbnail, title, and duration.
+- [unit] A watch URL, a short URL, and a URL with tracking parameters all resolve to one video id.
+- [unit] An invalid or unsupported link returns a clear error value, not a crash.
+- [self] Pasting a known short test link fills the preview within 15 seconds.
+UX:
+- Flow: Command-V, Paste Link button, or typing in the field -> preview row appears (thumbnail, title, length) -> Download enabled. Escape or the clear button empties the field.
+- Surface: inline on Home, above the Queue (changes what is already on screen).
+- States: empty field shows "Paste a link" with a Paste Link button; loading shows a small spinner and "Looking up link…" after half a second; error "This link isn't supported. Check it and try again." under the field; too long titles truncate with the full title in a tooltip.
+- Words: "Paste Link", placeholder "Paste a link", tooltip on the clear button "Clear the link (⎋)".
+- Access: the field has focus on launch; VoiceOver label "Link".
+Status: todo
+
+### S-003 Choose video or audio
+As the user, I switch between Video and Audio before downloading.
+Screens: home
+Depends: S-002
+Acceptance:
+- [snap] A segmented control reads Video | Audio; the chosen one is selected in both light and dark.
+- [unit] The choice maps to yt-dlp arguments: Video to best up to 1080p MP4, Audio to MP3 at 320 kbps.
+- [unit] The last choice is remembered after a restart.
+UX:
+- Flow: after the preview appears, choose Video or Audio -> Quality menu updates to match -> Download.
+- Surface: inline segmented control beside the Quality menu (changes one value on screen).
+- States: default is the last choice used; Audio hides picture-size options and shows MP3 and M4A.
+- Words: "Video", "Audio", "Quality"; tooltip "Choose whether to save picture and sound or sound only".
+- Access: Control-Tab moves between controls; VoiceOver reads "Video, selected, 1 of 2".
+Status: todo
+
+### S-004 Download one link
+As the user, I press Download and the video or audio is saved to my folder.
+Screens: home
+Depends: S-003
+Acceptance:
+- [snap] A queue row shows the title, a progress bar, speed, and time left while it downloads.
+- [unit] yt-dlp progress lines parse into percent, speed, and ETA.
+- [self] A short Creative Commons test video downloads as an MP4 file in the save folder.
+- [self] An audio download produces an MP3 file with the title as its name.
+UX:
+- Flow: Download button, or Return in the link field -> a Queue row appears at once -> progress bar, speed, time left -> row shows Done.
+- Surface: inline Queue row on Home; no sheet or alert.
+- States: Queued, Downloading with bar and "12.4 MB/s · 1 min left", Converting (bar becomes indeterminate), Done with file size; empty Queue shows nothing extra below the field.
+- Words: "Download", "Queued", "Downloading", "Converting", "Done"; tooltip on Download "Save this link to your Save folder (↩)".
+- Access: Return starts the Download; progress is announced to VoiceOver every 10 percent.
+Status: todo
+
+### S-005 Cancel a download
+As the user, I cancel a running download and its partial file is removed.
+Screens: home
+Depends: S-004
+Acceptance:
+- [snap] A running row shows a Cancel button; after cancelling it shows "Cancelled".
+- [self] After cancel, the yt-dlp process is gone and no partial file remains.
+UX:
+- Flow: Cancel button on a running row (or Escape with the row selected) -> process stops -> partial file removed -> row shows "Cancelled" with Retry.
+- Surface: inline button on the row; no confirmation, because nothing the user kept is lost.
+- States: Cancelling shows a small spinner for under a second; Cancelled stays in the Queue until cleared.
+- Words: "Cancel", "Cancelled"; tooltip "Stop this download and remove the unfinished file".
+- Access: Escape cancels the selected row; VoiceOver announces "Cancelled".
+Status: todo
+
+### S-006 See an error and retry
+As the user, I see a plain reason when a download fails and I can retry it.
+Screens: home
+Depends: S-004
+Acceptance:
+- [snap] A failed row shows a short message and a Retry button.
+- [unit] Common yt-dlp errors (private video, unavailable, no network) map to short human messages.
+- [self] Retry on a failed test row starts a new attempt for the same link.
+UX:
+- Flow: Download fails -> row turns to a failed state with a short reason -> Retry -> a new attempt starts on the same row.
+- Surface: inline on the Queue row, next to the problem.
+- States: error text examples: "This video is private.", "This video is unavailable.", "No internet connection."; unknown errors show "Download failed. Retry, or update the Downloader." and a Details link that shows the raw message.
+- Words: "Retry", "Details"; no blame wording.
+- Access: Retry is reachable with Tab; the reason is read before the button.
+Status: todo
+
+### S-007 Open a finished download in Finder
+As the user, I click "Show in Finder" on a finished row.
+Screens: home
+Depends: S-004
+Acceptance:
+- [snap] A finished row shows "Done", the file size, and a Show in Finder button.
+- [self] The button reveals the saved file in Finder.
+UX:
+- Flow: Done row -> Show in Finder (button, double-click, or context menu) -> Finder opens with the file selected.
+- Surface: inline button on the row plus a context-menu item.
+- States: if the file was moved or deleted, the row shows "File not found" and disables Show in Finder.
+- Words: "Show in Finder", "Done · 48 MB"; tooltip "Reveal the file in Finder (⌘R)".
+- Access: Command-R shows the selected file in Finder; VoiceOver reads "Show in Finder".
+Status: todo
+
+### S-008 Keep downloads after a restart
+As the user, I quit and reopen Grab and my queue and history are still there.
+Screens: home, history
+Depends: S-004
+Acceptance:
+- [unit] Downloads save to SwiftData and load again with the same fields.
+- [unit] A download that was running when the app quit comes back as "Interrupted" with Retry.
+- [self] Quit and relaunch shows the same rows.
+UX:
+- Flow: quit while downloading -> relaunch -> Queue and History are back; running downloads appear as Interrupted with Retry. No prompt on quit.
+- Surface: no new surface; restores Home and History as they were.
+- States: Interrupted row shows "Interrupted" and Retry; if the data cannot be read, an alert says "Unable to load your downloads." with "Start Fresh" and "Quit".
+- Words: "Interrupted", "Retry", "Start Fresh".
+- Access: the previous selection is restored; focus lands on the link field.
+Status: todo
+
+## M2 Playlists
+
+Paste a playlist, choose items, and download them in bulk.
+
+### S-009 Recognize a playlist link
+As the user, I paste a playlist link and Grab tells me it is a playlist and how many items it has.
+Screens: home-playlist
+Depends: S-002
+Acceptance:
+- [snap] The preview row shows the playlist title, "Playlist · N items", and a View items button.
+- [unit] A playlist URL, and a watch URL that carries a playlist, are told apart; the watch URL asks which one to use.
+- [self] A known small public playlist reports the right item count.
+Status: todo
+
+### S-010 Choose which playlist items to download
+As the user, I tick or untick items in a playlist before downloading.
+Screens: home-playlist
+Depends: S-009
+Acceptance:
+- [snap] A sheet lists items with thumbnail, title, duration, and a checkbox, with "Select all" and "Select none".
+- [unit] The selection state keeps order and reports the count of chosen items.
+- [snap] The Download button reads "Download N items".
+Status: todo
+
+### S-011 Download a whole playlist in bulk
+As the user, I press Download and every chosen item is queued and downloaded.
+Screens: home-playlist, home
+Depends: S-010, S-004
+Acceptance:
+- [snap] The queue shows one batch row with "3 of 12 done" and an overall bar; expanding it shows each item.
+- [unit] N chosen items create N downloads that share one batch.
+- [self] A 3-item test playlist produces 3 files.
+Status: todo
+
+### S-012 Run a few downloads at once
+As the user, I set how many downloads run together and the rest wait their turn.
+Screens: home, settings
+Depends: S-011
+Acceptance:
+- [unit] With a limit of 2 and 5 queued items, never more than 2 run at once.
+- [snap] Waiting rows show "Queued".
+- [snap] Settings has a stepper for "Downloads at once" from 1 to 4, default 2.
+Status: todo
+
+### S-013 Pause and resume the whole queue
+As the user, I pause all downloads and resume them later.
+Screens: home
+Depends: S-012
+Acceptance:
+- [snap] A toolbar Pause button toggles to Resume; rows show "Paused".
+- [self] After resume, paused downloads continue and finish.
+Status: todo
+
+### S-014 Retry only the failed items in a batch
+As the user, I retry just the items that failed in a playlist.
+Screens: home-playlist
+Depends: S-011, S-006
+Acceptance:
+- [snap] A batch with failures shows "2 failed" and a "Retry failed" button.
+- [unit] Retry failed requeues only failed items, not finished ones.
+Status: todo
+
+## M3 Settings and tools
+
+### S-015 Choose the save folder
+As the user, I pick where downloads are saved.
+Screens: settings
+Depends: S-004
+Acceptance:
+- [snap] Settings shows the current folder path and a Choose button.
+- [unit] The default is `~/Downloads/Grab`, created on first use.
+- [self] After choosing a new folder, a download lands there.
+Status: todo
+
+### S-016 Choose default quality and format
+As the user, I set my default video quality and audio format.
+Screens: settings
+Depends: S-003
+Acceptance:
+- [snap] Settings has a Video quality menu (Best, 1080p, 720p, 480p) and an Audio format menu (MP3 320, MP3 128, M4A).
+- [unit] Each choice maps to the right yt-dlp arguments.
+Status: todo
+
+### S-017 Keep yt-dlp up to date
+As the user, I see which yt-dlp version I have and update it when sites change.
+Screens: settings
+Depends: S-001
+Acceptance:
+- [snap] Settings shows "yt-dlp 2026.12.02", a "Check for update" button, and the last check time.
+- [unit] A newer release tag than the installed one is detected; an equal one is not.
+- [unit] An update downloads to a temp file, is checked, then replaces the old one; a failure keeps the old one.
+- [self] "Check for update" runs without error and reports the version.
+Status: todo
+
+### S-018 Update automatically in the background
+As the user, I let Grab check for a new yt-dlp once a day and update it when a download fails because the site changed.
+Screens: settings
+Depends: S-017
+Acceptance:
+- [snap] Settings has a toggle "Update automatically" that is on by default.
+- [unit] The daily check does not run twice within 24 hours.
+- [unit] A failure that looks like an extractor change triggers one update and one retry, not a loop.
+Status: todo
+
+## M4 History
+
+### S-019 Browse past downloads
+As the user, I open History and see everything I downloaded.
+Screens: history
+Depends: S-008
+Acceptance:
+- [snap] History lists rows with thumbnail, title, kind, size, and date, newest first.
+- [snap] An empty History shows a short message and a Paste a link button.
+Status: todo
+
+### S-020 Search and filter history
+As the user, I search by title and filter by Video, Audio, or Failed.
+Screens: history
+Depends: S-019
+Acceptance:
+- [snap] A search field and a filter menu sit in the toolbar.
+- [unit] Search ignores case and accents; filters combine with search.
+Status: todo
+
+### S-021 Delete from history
+As the user, I remove an entry, and I can choose to delete its file too.
+Screens: history
+Depends: S-019
+Acceptance:
+- [snap] The context menu has "Remove from history" and "Remove and move file to Trash".
+- [unit] Removing an entry never touches the file; the second option moves it to Trash.
+- [self] Moved files appear in the Trash.
+Status: todo
+
+### S-022 Download again from history
+As the user, I download an item again with the same settings.
+Screens: history
+Depends: S-019
+Acceptance:
+- [snap] The context menu has "Download again".
+- [self] It adds a new queue row for the same link and options.
+Status: todo
+
+## M5 Polish
+
+### S-023 Paste with one shortcut
+As the user, I press Command-V on Home and the link is pasted and previewed.
+Screens: home
+Depends: S-002
+Acceptance:
+- [snap] The Edit menu shows "Paste Link" with its shortcut.
+- [self] With a link on the clipboard, the shortcut fills the field and loads the preview.
+Status: todo
+
+### S-024 Drop a link onto the window or Dock icon
+As the user, I drag a link from the browser onto Grab and it is pasted.
+Screens: home
+Depends: S-002
+Acceptance:
+- [snap] While dragging over the window, a "Drop link to add" overlay shows.
+- [manual] Dragging a link from Safari onto the Dock icon opens Grab with that link filled.
+Status: todo
+
+### S-025 Show Dock progress and notify when done
+As the user, I see overall progress on the Dock icon and a notification when a batch finishes.
+Screens: home
+Depends: S-011
+Acceptance:
+- [self] The Dock icon shows a progress bar while downloads run.
+- [manual] A notification says "12 downloads finished" when a batch completes while Grab is in the background.
+Status: todo
+
+### S-026 Empty states, window size, and menu commands
+As the user, I find a clear Home on first run, and every action is in the menu bar.
+Screens: home, about
+Depends: S-004
+Acceptance:
+- [snap] An empty Home shows one line of help and the paste field; no empty list frame.
+- [snap] The About page shows the name, version, and the yt-dlp and ffmpeg versions with their licenses.
+- [self] File and Edit menus hold Paste Link, Download, Cancel, and Show in Finder.
+Status: todo
+
+### S-027 App icon
+As the user, I see a Grab icon in the Dock and Finder.
+Screens: about
+Depends: S-004
+Acceptance:
+- [snap] The icon renders in light, dark, and tinted looks.
+Status: todo
+
+## Dropped
+
+- Accounts, licenses, plans, and daily quotas: Save4K's business model, not a personal app's need.
+- Premium, Stripe and PayPal flows, and Messages or Support pages: vendor features.
+- Embedded browser and "Following" channels: out of scope for version one.
+- Studio (editing and converting existing files): out of scope for version one.
+- Subtitles and separate thumbnail files: out of scope for version one.
+- Telemetry and crash reporting (Sentry): not needed for a one-person app.
+- White-label brands and multiple backends: not needed.
+- Any bypass of site protections, logins, or paid or private content: not built.
+
+## Later
+
+- Subtitle download.
+- Menu bar item with paste-to-download.
+- A command line tool so agents and scripts can queue downloads.
+- Audio extras: normalize loudness, cover art, tags.
+- iCloud sync of history.
