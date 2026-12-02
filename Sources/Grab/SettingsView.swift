@@ -184,7 +184,7 @@ struct AboutSettings: View {
         Section("Built on") {
             LabeledContent("yt-dlp", value: model.tools.ytDlpVersion ?? "Not installed")
             LabeledContent("License", value: "The Unlicense")
-            LabeledContent("FFmpeg", value: model.tools.ffmpegVersion ?? "Not installed")
+            LabeledContent("FFmpeg", value: model.tools.ffmpegVersion ?? (model.tools.isInstalled ? "Installed" : "Not installed"))
             LabeledContent("License", value: "GPL 3 or later")
         }
         Section {

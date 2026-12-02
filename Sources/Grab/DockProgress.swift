@@ -40,7 +40,7 @@ final class DockProgress {
             tile.image = NSApp.applicationIconImage
             let size = dock.size
             tile.frame = NSRect(origin: .zero, size: size)
-            bar.frame = NSRect(x: 8, y: 8, width: size.width - 16, height: 14)
+            bar.frame = NSRect(x: 8, y: 8, width: size.width - 16, height: 16)
             tile.addSubview(bar)
             dock.contentView = tile
             isShowing = true

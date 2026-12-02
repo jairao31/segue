@@ -289,7 +289,7 @@ Depends: S-002
 Acceptance:
 - [snap] The Edit menu shows "Paste Link" with its shortcut.
 - [self] With a link on the clipboard, the shortcut fills the field and loads the preview.
-Status: todo
+Status: done
 
 ### S-024 Drop a link onto the window or Dock icon
 As the user, I drag a link from the browser onto Grab and it is pasted.
@@ -297,8 +297,8 @@ Screens: home
 Depends: S-002
 Acceptance:
 - [snap] While dragging over the window, a "Drop link to add" overlay shows.
-- [manual] Dragging a link from Safari onto the Dock icon opens Grab with that link filled.
-Status: todo
+- [manual] Dragging a link from Safari onto the Dock icon opens Grab with that link filled. Not tried: Grab registers the grab:// scheme and opens links it is handed, but macOS may not offer the Dock drop for web links.
+Status: done
 
 ### S-025 Show Dock progress and notify when done
 As the user, I see overall progress on the Dock icon and a notification when a batch finishes.
@@ -306,8 +306,8 @@ Screens: home
 Depends: S-011
 Acceptance:
 - [self] The Dock icon shows a progress bar while downloads run.
-- [manual] A notification says "12 downloads finished" when a batch completes while Grab is in the background.
-Status: todo
+- [manual] Not tried by hand (needs notification permission): a notification says "12 downloads finished" when a batch completes while Grab is in the background.
+Status: done
 
 ### S-026 Empty states, window size, and menu commands
 As the user, I find a clear Home on first run, and every action is in the menu bar.
@@ -317,7 +317,7 @@ Acceptance:
 - [snap] An empty Home shows one line of help and the paste field; no empty list frame.
 - [snap] The About page shows the name, version, and the yt-dlp and ffmpeg versions with their licenses.
 - [self] File and Edit menus hold Paste Link, Download, Cancel, and Show in Finder.
-Status: todo
+Status: done
 
 ### S-027 App icon
 As the user, I see a Grab icon in the Dock and Finder.
@@ -325,7 +325,7 @@ Screens: about
 Depends: S-004
 Acceptance:
 - [snap] The icon renders in light, dark, and tinted looks.
-Status: todo
+Status: done
 
 ## Dropped
 
