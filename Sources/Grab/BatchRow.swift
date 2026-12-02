@@ -29,6 +29,35 @@ enum QueueEntry: Identifiable {
     }
 }
 
+/// Where a queue entry sits on Home.
+enum QueueSection: CaseIterable {
+    case running, waiting, finished
+
+    var title: String {
+        switch self {
+        case .running: "Downloading"
+        case .waiting: "Up Next"
+        case .finished: "Finished"
+        }
+    }
+}
+
+extension QueueEntry {
+    var downloads: [Download] {
+        switch self {
+        case .single(let download): [download]
+        case .batch(_, let items): items
+        }
+    }
+
+    var section: QueueSection {
+        let states = downloads.map(\.state)
+        if states.contains(where: \.isRunning) { return .running }
+        if states.contains(where: \.isActive) { return .waiting }
+        return .finished
+    }
+}
+
 /// One playlist in the queue: a title, "3 of 12 done", an overall bar, and its items when opened.
 struct BatchRow: View {
     @Environment(AppModel.self) private var model

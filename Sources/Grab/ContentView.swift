@@ -31,10 +31,14 @@ struct ContentView: View {
         }
     }
 
+    @Query private var all: [Download]
+    private var activeCount: Int { all.filter { $0.state.isActive }.count }
+
     private var sidebar: some View {
         @Bindable var model = model
         return List(SidebarItem.allCases, selection: $model.sidebar) { page in
             Label(page.title, systemImage: page.symbol)
+                .badge(page == .home ? activeCount : 0)
                 .tag(page)
         }
         .navigationSplitViewColumnWidth(min: 180, ideal: 212)

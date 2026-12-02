@@ -27,12 +27,34 @@ struct HomeView: View {
         return nil
     }
 
+    /// The Pause All button sits on the first section that still has work.
+    private func isFirstActive(_ section: QueueSection, _ entries: [QueueEntry]) -> Bool {
+        let active = QueueSection.allCases.filter { candidate in candidate != .finished && entries.contains { $0.section == candidate } }
+        return active.first == section
+    }
+
+    private func sectionHeader(_ section: QueueSection, count: Int, isFirstActive: Bool) -> some View {
+        HStack {
+            Text(section.title)
+            Text("\(count)").foregroundStyle(.tertiary).monospacedDigit()
+            Spacer()
+            if isFirstActive {
+                Button(model.queuePaused ? "Resume All" : "Pause All",
+                       systemImage: model.queuePaused ? "play.fill" : "pause.fill") {
+                    if model.queuePaused { model.resumeQueue() } else { model.pauseQueue() }
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .help(model.queuePaused ? "Continue every download (⌥⌘P)" : "Hold every download until you resume (⌥⌘P)")
+            }
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
             ComposerView()
                 .padding(Space.margin)
-            Divider()
             if queue.isEmpty {
                 ContentUnavailableView(
                     "No Downloads",
@@ -40,16 +62,26 @@ struct HomeView: View {
                     description: Text("Paste a link above to save a video or just its audio.")
                 )
             } else {
-            List(selection: $model.selection) {
-                ForEach(QueueEntry.group(queue)) { entry in
-                    switch entry {
-                    case .single(let download):
-                        DownloadRow(download: download).tag(download.uuid)
-                    case .batch(let id, let items):
-                        BatchRow(batchID: id, items: items)
+                List(selection: $model.selection) {
+                    let entries = QueueEntry.group(queue)
+                    ForEach(QueueSection.allCases, id: \.self) { section in
+                        let items = entries.filter { $0.section == section }
+                        if !items.isEmpty {
+                            Section {
+                                ForEach(items) { entry in
+                                    switch entry {
+                                    case .single(let download):
+                                        DownloadRow(download: download).tag(download.uuid)
+                                    case .batch(let id, let batch):
+                                        BatchRow(batchID: id, items: batch)
+                                    }
+                                }
+                            } header: {
+                                sectionHeader(section, count: items.count, isFirstActive: isFirstActive(section, entries))
+                            }
+                        }
                     }
                 }
-            }
             }
         }
         .onPasteCommand(of: [.plainText, .url]) { providers in
@@ -78,14 +110,6 @@ struct HomeView: View {
             }
         }
         .navigationTitle("Home")
-        .toolbar {
-            ToolbarItem {
-                Button(model.queuePaused ? "Resume" : "Pause", systemImage: model.queuePaused ? "play.fill" : "pause.fill") {
-                    if model.queuePaused { model.resumeQueue() } else { model.pauseQueue() }
-                }
-                .help(model.queuePaused ? "Continue all downloads (⌥⌘P)" : "Hold all downloads until you resume (⌥⌘P)")
-            }
-        }
         .gridArea("home")
     }
 }
@@ -96,10 +120,15 @@ struct ComposerView: View {
 
     var body: some View {
         @Bindable var composer = model.composer
-        VStack(alignment: .leading, spacing: Space.md) {
-            HStack(spacing: Space.sm) {
-                TextField("Paste a link", text: $composer.text)
-                    .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: Space.lg) {
+            HStack(spacing: Space.md) {
+                Image(systemName: "link")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField("Paste a video or playlist link", text: $composer.text)
+                    .textFieldStyle(.plain)
+                    .font(.title3)
                     .accessibilityLabel("Link")
                     .onSubmit { submit() }
                     .onExitCommand { composer.clear() }
@@ -113,9 +142,14 @@ struct ComposerView: View {
                 Button("Paste Link", systemImage: "doc.on.clipboard") { model.pasteLink() }
                     .help("Paste the link from the clipboard (⇧⌘V)")
             }
+            .padding(.horizontal, Space.lg)
+            .padding(.vertical, Space.md)
+            .background(.background, in: .rect(cornerRadius: Space.md))
             lookup
             controls
         }
+        .padding(Space.lg)
+        .background(.fill.quaternary, in: .rect(cornerRadius: Space.lg))
     }
 
     @ViewBuilder
@@ -327,7 +361,7 @@ struct Thumbnail: View {
                 .fill(.quaternary)
                 .overlay { Image(systemName: "play.rectangle").foregroundStyle(.secondary) }
         }
-        .frame(width: square ? 40 : 64, height: square ? 40 : 36)
+        .frame(width: square ? 48 : 80, height: square ? 48 : 45)
         .clipShape(.rect(cornerRadius: Space.xs))
         .accessibilityHidden(true)
     }

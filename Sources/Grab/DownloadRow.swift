@@ -13,8 +13,10 @@ struct DownloadRow: View {
     var body: some View {
         HStack(spacing: Space.md) {
             Thumbnail(url: download.thumbnailURL, square: download.squareArt)
+                .overlay(alignment: .bottomTrailing) { badge }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(download.title)
+                    .fontWeight(.medium)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(download.title)
@@ -26,7 +28,7 @@ struct DownloadRow: View {
                     if download.state == .converting {
                         ProgressView().progressViewStyle(.linear)
                     } else {
-                        ProgressView(value: download.progress)
+                        ProgressView(value: download.progress).controlSize(.small)
                     }
                 }
             }
@@ -36,6 +38,19 @@ struct DownloadRow: View {
         .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
         .contextMenu { menu }
+    }
+
+    /// A small mark on the picture, so the state reads before the words do.
+    @ViewBuilder
+    private var badge: some View {
+        switch download.state {
+        case .done where download.fileExists:
+            Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .green)
+        case .failed:
+            Image(systemName: "exclamationmark.triangle.fill").symbolRenderingMode(.palette).foregroundStyle(.black, .yellow)
+        default:
+            EmptyView()
+        }
     }
 
     // MARK: Words
