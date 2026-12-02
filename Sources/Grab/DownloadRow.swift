@@ -7,6 +7,8 @@ import GrabKit
 struct DownloadRow: View {
     @Environment(AppModel.self) private var model
     let download: Download
+    /// History adds the kind and the date to the status line.
+    var showsDetails = false
 
     var body: some View {
         HStack(spacing: Space.md) {
@@ -16,7 +18,7 @@ struct DownloadRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(download.title)
-                Label(status, systemImage: statusSymbol)
+                Label(showsDetails ? "\(status) · \(details)" : status, systemImage: statusSymbol)
                     .font(.callout)
                     .foregroundStyle(statusStyle)
                     .lineLimit(1)
@@ -37,6 +39,10 @@ struct DownloadRow: View {
     }
 
     // MARK: Words
+
+    private var details: String {
+        "\(download.options.kind.title) · \(download.createdAt.formatted(date: .abbreviated, time: .shortened))"
+    }
 
     private var showsBar: Bool { download.state == .downloading || download.state == .converting }
 
@@ -101,6 +107,15 @@ struct DownloadRow: View {
         }
         if download.state.canRetry { Button("Retry") { model.retry(download) } }
         if download.state.isActive { Button("Cancel") { model.cancel(download) } }
+        if showsDetails {
+            Divider()
+            Button("Download Again") { model.downloadAgain(download) }
+            Divider()
+            Button("Remove from History") { model.remove(download, trashFile: false) }
+                .disabled(download.state.isActive)
+            Button("Remove and Move File to Trash") { model.remove(download, trashFile: true) }
+                .disabled(download.state.isActive || !download.fileExists)
+        }
     }
 
     private func reveal() {
@@ -109,24 +124,46 @@ struct DownloadRow: View {
     }
 }
 
-/// History: every download Grab has made, newest first.
+/// History: every download Grab has made, newest first, with search and a filter.
 struct HistoryView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \Download.createdAt, order: .reverse) private var downloads: [Download]
+    @State private var query = ""
+    @State private var filter = HistoryFilter.all
+
+    private var shown: [Download] {
+        downloads.filter {
+            HistorySearch.matches(title: $0.title, kind: $0.options.kind, state: $0.state, query: query, filter: filter)
+        }
+    }
 
     var body: some View {
         @Bindable var model = model
-        List(downloads, selection: $model.selection) { download in
-            DownloadRow(download: download)
+        List(shown, selection: $model.selection) { download in
+            DownloadRow(download: download, showsDetails: true)
                 .tag(download.uuid)
         }
         .overlay {
             if downloads.isEmpty {
-                ContentUnavailableView(
-                    "No History",
-                    systemImage: "clock",
-                    description: Text("Downloads you make will show up here.")
-                )
+                ContentUnavailableView {
+                    Label("No History", systemImage: "clock")
+                } description: {
+                    Text("Downloads you make will show up here.")
+                } actions: {
+                    Button("Paste a Link") { model.sidebar = .home; model.pasteLink() }
+                }
+            } else if shown.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+        .searchable(text: $query, prompt: "Search History")
+        .toolbar {
+            ToolbarItem {
+                Picker("Filter", selection: $filter) {
+                    ForEach(HistoryFilter.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .help("Show only video, audio, or failed downloads")
             }
         }
         .navigationTitle("History")

@@ -46,6 +46,13 @@ struct GrabApp: App {
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
                 Divider()
+                Button("Download Again") { if let d = model.selectedDownload { model.downloadAgain(d) } }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Button("Remove from History") { if let d = model.selectedDownload { model.remove(d, trashFile: false) } }
+                    .keyboardShortcut(.delete, modifiers: .command)
+                Button("Remove and Move File to Trash") { if let d = model.selectedDownload { model.remove(d, trashFile: true) } }
+                    .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                Divider()
                 Button("Update Downloader") { Task { if await model.tools.checkForUpdate() != nil { await model.tools.updateDownloader() } } }
                     .keyboardShortcut("u", modifiers: [.command, .option])
                 Button(model.queuePaused ? "Resume Queue" : "Pause Queue") {

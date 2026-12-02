@@ -128,6 +128,9 @@ enum SelfTest {
         // S-015 to S-018 settings and tools
         await checkSettingsAndUpdates(model)
 
+        // S-021 and S-022 history
+        await checkHistory(model)
+
         // S-007 Finder
         check("a finished row can show its file", downloads().contains { $0.state == .done && $0.fileExists })
         if let done = downloads().first(where: { $0.state == .done }), let url = done.fileURL {
@@ -324,6 +327,61 @@ enum SelfTest {
         }
         unsetenv("GRAB_STUB")
         live.sources = liveSources
+    }
+
+
+    // MARK: History
+
+    private static func checkHistory(_ model: AppModel) async {
+        let fm = FileManager.default
+        let context = model.context
+        func all() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
+        func fileRow(_ name: String) -> Download {
+            let url = Preferences.saveFolder.appending(path: name)
+            try? fm.createDirectory(at: Preferences.saveFolder, withIntermediateDirectories: true)
+            try? Data(count: 10).write(to: url)
+            let row = Download(url: URL(string: "https://youtu.be/aqz-KE-bpKQ")!, title: name, thumbnail: nil, durationSeconds: 1,
+                               options: DownloadOptions(kind: .audio, audioFormat: .m4a))
+            row.state = .done
+            row.filePath = url.path
+            context.insert(row)
+            try? context.save()
+            return row
+        }
+
+        let keep = fileRow("history-keep-\(UUID().uuidString).m4a")
+        let keepPath = keep.filePath
+        let before = all().count
+        model.remove(keep, trashFile: false)
+        check("Remove from History deletes the entry and keeps the file", all().count == before - 1 && fm.fileExists(atPath: keepPath))
+        try? fm.removeItem(atPath: keepPath)
+
+        let trash = fileRow("history-trash-\(UUID().uuidString).m4a")
+        let trashPath = trash.filePath
+        let name = (trashPath as NSString).lastPathComponent
+        model.remove(trash, trashFile: true)
+        let inTrash = fm.fileExists(atPath: NSHomeDirectory() + "/.Trash/" + name)
+        check("Remove and Move File to Trash puts the file in the Trash", !fm.fileExists(atPath: trashPath) && inTrash)
+        try? fm.removeItem(atPath: NSHomeDirectory() + "/.Trash/" + name)
+
+        let busy = Download(url: URL(string: "https://example.com/x")!, title: "busy", thumbnail: nil, durationSeconds: nil, options: DownloadOptions())
+        busy.state = .downloading
+        context.insert(busy)
+        model.remove(busy, trashFile: false)
+        check("an active download cannot be removed", all().contains { $0.uuid == busy.uuid })
+        busy.state = .cancelled
+        context.delete(busy)
+        try? context.save()
+
+        let source = fileRow("history-again-\(UUID().uuidString).m4a")
+        let count = all().count
+        let again = model.downloadAgain(source)
+        check("Download Again adds a row with the same link and options",
+              again != nil && all().count == count + 1 && again?.urlString == source.urlString && again?.options == source.options)
+        if let again { _ = await waitUntil(20) { again.state == .done } ; check("the new row finishes", again.state == .done) }
+        try? fm.removeItem(atPath: source.filePath)
+        context.delete(source)
+        try? context.save()
     }
 
     // MARK: Tool fetch

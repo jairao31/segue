@@ -278,6 +278,32 @@ final class AppModel {
         pump()
     }
 
+    /// Removes an entry from History. The file stays unless `trashFile` is true, and then it goes to the Trash.
+    /// A download that is still active is left alone: cancel it first.
+    func remove(_ download: Download, trashFile: Bool) {
+        guard !download.state.isActive else { return }
+        if trashFile, let url = download.fileURL, FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        }
+        if selection == download.uuid { selection = nil }
+        context.delete(download)
+        try? context.save()
+    }
+
+    /// Adds a new queued download for the same link and choices.
+    @discardableResult
+    func downloadAgain(_ download: Download) -> Download? {
+        guard let url = URL(string: download.urlString) else { return nil }
+        let again = Download(url: url, title: download.title, thumbnail: download.thumbnailURL,
+                             durationSeconds: download.durationSeconds, options: download.options)
+        again.state = .queued
+        context.insert(again)
+        try? context.save()
+        selection = again.uuid
+        pump()
+        return again
+    }
+
     func cancel(_ download: Download) {
         engine.cancel(download)
     }

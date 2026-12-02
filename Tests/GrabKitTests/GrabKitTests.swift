@@ -297,3 +297,23 @@ import Testing
         #expect(audio(.m4a).contains("m4a") && !audio(.m4a).contains("--audio-quality"))
     }
 }
+
+@Suite("History") struct HistoryTests {
+    @Test func searchIgnoresCaseAndAccents() {
+        #expect(HistorySearch.matches(title: "Café Société", query: "cafe"))
+        #expect(HistorySearch.matches(title: "Big Buck Bunny", query: "  BUCK "))
+        #expect(HistorySearch.matches(title: "anything", query: ""))
+        #expect(!HistorySearch.matches(title: "Sintel", query: "bunny"))
+    }
+
+    @Test func filtersCombineWithSearch() {
+        func m(_ kind: MediaKind, _ state: DownloadState, _ query: String, _ filter: HistoryFilter) -> Bool {
+            HistorySearch.matches(title: "Sintel", kind: kind, state: state, query: query, filter: filter)
+        }
+        #expect(m(.video, .done, "sin", .video))
+        #expect(!m(.audio, .done, "sin", .video))
+        #expect(m(.audio, .failed, "", .failed))
+        #expect(!m(.audio, .done, "", .failed))
+        #expect(!m(.video, .done, "zzz", .all))
+    }
+}
