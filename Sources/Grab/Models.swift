@@ -104,6 +104,8 @@ final class AppModel {
     var showSetupPreview = false
     /// While true, nothing new starts and running downloads are held.
     private(set) var queuePaused = false
+    /// Downloads finished after this moment count toward the Dock bar of the current run.
+    private var dockRunStart = Date.now
     /// Rows finished before this moment belong to History, not to Home.
     let launchedAt = Date.now
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
@@ -118,6 +120,27 @@ final class AppModel {
         engine.onChange = { [weak self] in self?.pump() }
         engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }
         markInterrupted()
+        Task { @MainActor [weak self] in
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                self?.refreshDock()
+            }
+        }
+    }
+
+    /// Overall progress for the Dock icon: finished items count as done.
+    func refreshDock() {
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        let run = all.filter { $0.state.isActive || ($0.finishedAt ?? .distantPast) >= dockRunStart }
+        let active = run.filter { $0.state.isActive }
+        guard !active.isEmpty else {
+            let finished = run.filter { $0.state == .done }.count
+            DockProgress.shared.update(fraction: nil, finished: finished)
+            dockRunStart = .now
+            return
+        }
+        let summary = BatchSummary(items: run.map { (state: $0.state, progress: $0.progress) })
+        DockProgress.shared.update(fraction: summary.fraction, finished: run.filter { $0.state == .done }.count)
     }
 
     var context: ModelContext { container.mainContext }
@@ -248,6 +271,13 @@ final class AppModel {
         }
         try? context.save()
         pump()
+    }
+
+    /// Puts a link in the field and looks it up. Used by drop, the Dock icon, and the grab:// scheme.
+    func addLink(_ text: String) {
+        sidebar = .home
+        composer.text = text
+        composer.lookUpNow()
     }
 
     /// Puts the clipboard's link in the field and looks it up.

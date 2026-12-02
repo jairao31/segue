@@ -26,6 +26,15 @@ struct GrabApp: App {
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
                 .frame(minWidth: 760, minHeight: 480)
+                .onOpenURL { url in
+                    // A grab://add?url=<link> address, or a link handed over by the system.
+                    if url.scheme == "grab" {
+                        let link = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "url" }?.value
+                        if let link { model.addLink(link) }
+                    } else {
+                        model.addLink(url.absoluteString)
+                    }
+                }
         }
         .modelContainer(model.container)
         .defaultSize(width: 1100, height: 720)
@@ -33,9 +42,11 @@ struct GrabApp: App {
         .commands {
             SidebarCommands()
             ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
+            CommandGroup(after: .pasteboard) {
                 Button("Paste Link") { model.pasteLink() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
+            }
+            CommandGroup(replacing: .newItem) {
                 Button("Download") { model.startFromComposer() }
                     .keyboardShortcut(.return, modifiers: .command)
                 Divider()

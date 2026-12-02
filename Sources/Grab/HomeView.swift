@@ -13,12 +13,33 @@ struct HomeView: View {
         downloads.filter { $0.state != .done || ($0.finishedAt ?? .distantPast) >= model.launchedAt }
     }
 
+    @State private var dropTargeted = false
+
+    /// A link or text from a drop or paste.
+    private static func text(from provider: NSItemProvider) async -> String? {
+        if provider.canLoadObject(ofClass: URL.self) {
+            let url: URL? = await withCheckedContinuation { c in _ = provider.loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) } }
+            if let url { return url.absoluteString }
+        }
+        if provider.canLoadObject(ofClass: String.self) {
+            return await withCheckedContinuation { c in _ = provider.loadObject(ofClass: String.self) { t, _ in c.resume(returning: t) } }
+        }
+        return nil
+    }
+
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
             ComposerView()
                 .padding(Space.margin)
             Divider()
+            if queue.isEmpty {
+                ContentUnavailableView(
+                    "No Downloads",
+                    systemImage: "arrow.down.circle",
+                    description: Text("Paste a link above to save a video or just its audio.")
+                )
+            } else {
             List(selection: $model.selection) {
                 ForEach(QueueEntry.group(queue)) { entry in
                     switch entry {
@@ -29,14 +50,31 @@ struct HomeView: View {
                     }
                 }
             }
-            .overlay {
-                if queue.isEmpty {
-                    ContentUnavailableView(
-                        "No Downloads",
-                        systemImage: "arrow.down.circle",
-                        description: Text("Paste a link above to save a video or just its audio.")
-                    )
+            }
+        }
+        .onPasteCommand(of: [.plainText, .url]) { providers in
+            Task { @MainActor in
+                for provider in providers {
+                    if let text = await Self.text(from: provider) { model.addLink(text); return }
                 }
+            }
+        }
+        .onDrop(of: [.url, .plainText], isTargeted: $dropTargeted) { providers in
+            Task { @MainActor in
+                for provider in providers {
+                    if let text = await Self.text(from: provider) { model.addLink(text); return }
+                }
+            }
+            return true
+        }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: Space.md)
+                    .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2, dash: [8]))
+                    .background(.ultraThinMaterial, in: .rect(cornerRadius: Space.md))
+                    .overlay { Label("Drop link to add", systemImage: "link.badge.plus").font(.title2) }
+                    .padding(Space.margin)
+                    .allowsHitTesting(false)
             }
         }
         .navigationTitle("Home")

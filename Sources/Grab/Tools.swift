@@ -57,6 +57,7 @@ final class ToolsManager {
     private(set) var state: State = .checking
     private(set) var updateState: UpdateState = .idle
     private(set) var ytDlpVersion: String?
+    private(set) var ffmpegVersion: String?
     /// When Grab last asked for the newest release. Tests keep it in memory only.
     private(set) var lastChecked: Date? = Store.isOverridden ? nil : UserDefaults.standard.object(forKey: "tools.lastCheck") as? Date {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(lastChecked, forKey: "tools.lastCheck") } }
@@ -142,6 +143,13 @@ final class ToolsManager {
         let result = await ProcessRunner.run(ytDlp, arguments: ["--version"], toolsPath: directory.path, timeout: 30)
         let text = String(decoding: result.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         ytDlpVersion = result.status == 0 && !text.isEmpty ? text : nil
+        if FileManager.default.isExecutableFile(atPath: ffmpeg.path) {
+            let out = await ProcessRunner.run(ffmpeg, arguments: ["-version"], toolsPath: directory.path, timeout: 30)
+            let first = String(decoding: out.stdout, as: UTF8.self).split(separator: "\n").first.map(String.init) ?? ""
+            // "ffmpeg version 9.1-https://..." -> "9.1"
+            let parts = first.split(separator: " ")
+            ffmpegVersion = out.status == 0 && parts.count >= 3 ? String(parts[2].split(separator: "-").first ?? parts[2]) : nil
+        }
     }
 
     /// Looks for a newer release. Returns its version, or nil when this one is current.

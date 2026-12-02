@@ -131,6 +131,9 @@ enum SelfTest {
         // S-021 and S-022 history
         await checkHistory(model)
 
+        // S-023 to S-026 polish
+        await checkPolish(model)
+
         // S-007 Finder
         check("a finished row can show its file", downloads().contains { $0.state == .done && $0.fileExists })
         if let done = downloads().first(where: { $0.state == .done }), let url = done.fileURL {
@@ -382,6 +385,48 @@ enum SelfTest {
         try? fm.removeItem(atPath: source.filePath)
         context.delete(source)
         try? context.save()
+    }
+
+
+    // MARK: Polish
+
+    private static func checkPolish(_ model: AppModel) async {
+        let composer = model.composer
+        let board = NSPasteboard.general
+        let saved = board.string(forType: .string)
+        board.clearContents()
+        board.setString("https://youtu.be/aqz-KE-bpKQ?si=x", forType: .string)
+        composer.clear()
+        model.pasteLink()
+        let filled = await waitUntil(10) { composer.canDownload }
+        check("Paste Link fills the field and loads the preview", filled && composer.text.contains("youtu.be"))
+        board.clearContents()
+        if let saved { board.setString(saved, forType: .string) }
+
+        composer.clear()
+        model.addLink("https://youtu.be/aqz-KE-bpKQ")
+        check("a dropped or opened link fills the field", await waitUntil(10) { composer.canDownload })
+
+        setenv("GRAB_STUB_DELAY", "0.4", 1)
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        if let item = model.startDownloadFromComposer() {
+            model.refreshDock()
+            let showed = await waitUntil(10) { model.refreshDock(); return DockProgress.shared.isShowing }
+            check("the Dock icon shows progress while a download runs", showed)
+            _ = await waitUntil(20) { item.state == .done }
+            let hidden = await waitUntil(5) { model.refreshDock(); return !DockProgress.shared.isShowing }
+            check("the Dock progress goes away when downloads end", hidden)
+        }
+        unsetenv("GRAB_STUB_DELAY")
+
+        func titles(_ menu: NSMenu?) -> Set<String> {
+            var found = Set<String>()
+            for item in menu?.items ?? [] { found.insert(item.title); found.formUnion(titles(item.submenu)) }
+            return found
+        }
+        let all = titles(NSApp.mainMenu)
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Download Again", "Update Downloader"]
+        check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 
     // MARK: Tool fetch

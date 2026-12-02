@@ -26,6 +26,7 @@ struct SettingsView: View {
             switch tab {
             case .general: GeneralSettings()
             case .downloader: DownloaderSettings()
+            case .about: AboutSettings()
             case .appearance: AppearanceSettings()
             }
         }
@@ -37,7 +38,7 @@ struct SettingsView: View {
 
 /// The Settings tabs. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, downloader, appearance
+    case general, downloader, appearance, about
 
     var id: String { rawValue }
 
@@ -45,6 +46,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .downloader: "Downloader"
+        case .about: "About"
         case .appearance: "Appearance"
         }
     }
@@ -53,6 +55,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .downloader: "arrow.triangle.2.circlepath"
+        case .about: "info.circle"
         case .appearance: "paintpalette"
         }
     }
@@ -159,6 +162,34 @@ struct DownloaderSettings: View {
         case .upToDate: "Up to date"
         case .available(let version): "yt-dlp \(version) is available"
         case .failed(let message): message
+        }
+    }
+}
+
+struct AboutSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let info = Bundle.main.infoDictionary
+        Section {
+            HStack(spacing: Space.md) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Grab").font(.title2.bold())
+                    Text("Version \(info?["CFBundleShortVersionString"] as? String ?? "0.1")")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section("Built on") {
+            LabeledContent("yt-dlp", value: model.tools.ytDlpVersion ?? "Not installed")
+            LabeledContent("License", value: "The Unlicense")
+            LabeledContent("FFmpeg", value: model.tools.ffmpegVersion ?? "Not installed")
+            LabeledContent("License", value: "GPL 3 or later")
+        }
+        Section {
+            Text("Grab saves videos and audio you are allowed to keep. It does not bypass sign-ins, paywalls, or private videos.")
+                .foregroundStyle(.secondary)
         }
     }
 }
