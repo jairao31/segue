@@ -148,7 +148,7 @@ Acceptance:
 - [snap] The preview row shows the playlist title, "Playlist · N items", and a View items button.
 - [unit] A playlist URL, and a watch URL that carries a playlist, are told apart; the watch URL asks which one to use.
 - [self] A known small public playlist reports the right item count.
-Status: todo
+Status: done
 
 ### S-010 Choose which playlist items to download
 As the user, I tick or untick items in a playlist before downloading.
@@ -158,7 +158,7 @@ Acceptance:
 - [snap] A sheet lists items with thumbnail, title, duration, and a checkbox, with "Select all" and "Select none".
 - [unit] The selection state keeps order and reports the count of chosen items.
 - [snap] The Download button reads "Download N items".
-Status: todo
+Status: done
 
 ### S-011 Download a whole playlist in bulk
 As the user, I press Download and every chosen item is queued and downloaded.
@@ -168,7 +168,7 @@ Acceptance:
 - [snap] The queue shows one batch row with "3 of 12 done" and an overall bar; expanding it shows each item.
 - [unit] N chosen items create N downloads that share one batch.
 - [self] A 3-item test playlist produces 3 files.
-Status: todo
+Status: done
 
 ### S-012 Run a few downloads at once
 As the user, I set how many downloads run together and the rest wait their turn.
@@ -178,7 +178,7 @@ Acceptance:
 - [unit] With a limit of 2 and 5 queued items, never more than 2 run at once.
 - [snap] Waiting rows show "Queued".
 - [snap] Settings has a stepper for "Downloads at once" from 1 to 4, default 2.
-Status: todo
+Status: done
 
 ### S-013 Pause and resume the whole queue
 As the user, I pause all downloads and resume them later.
@@ -187,7 +187,7 @@ Depends: S-012
 Acceptance:
 - [snap] A toolbar Pause button toggles to Resume; rows show "Paused".
 - [self] After resume, paused downloads continue and finish.
-Status: todo
+Status: done
 
 ### S-014 Retry only the failed items in a batch
 As the user, I retry just the items that failed in a playlist.
@@ -196,7 +196,7 @@ Depends: S-011, S-006
 Acceptance:
 - [snap] A batch with failures shows "2 failed" and a "Retry failed" button.
 - [unit] Retry failed requeues only failed items, not finished ones.
-Status: todo
+Status: done
 
 ## M3 Settings and tools
 

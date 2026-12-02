@@ -101,6 +101,11 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
         return args
     }
 
+    /// Arguments that list a playlist's videos, without downloading anything.
+    public static func playlistLookupArguments() -> [String] {
+        ["--flat-playlist", "--dump-single-json", "--no-warnings", "--no-colors"]
+    }
+
     /// Arguments that only look a link up, without downloading.
     public static func lookupArguments() -> [String] {
         ["--dump-single-json", "--no-playlist", "--skip-download", "--no-warnings", "--no-colors"]

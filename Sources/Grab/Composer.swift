@@ -61,14 +61,22 @@ final class Composer {
         case idle
         case loading
         case loaded(ParsedLink, MediaPreview)
-        case playlist(ParsedLink)
+        case loadingPlaylist
+        case playlist(ParsedLink, PlaylistInfo)
         case failed(String)
     }
 
     var text = "" {
         didSet { if text != oldValue { scheduleLookup() } }
     }
-    private(set) var lookup: Lookup = .idle
+    private(set) var lookup: Lookup = .idle {
+        didSet {
+            if case .playlist(_, let info) = lookup { selection = ItemSelection(entries: info.entries) }
+        }
+    }
+    /// Which playlist items are ticked.
+    var selection = ItemSelection(entries: [])
+    var showsItems = false
     var options: DownloadOptions {
         didSet { if options != oldValue { saveOptions() } }
     }
@@ -92,14 +100,40 @@ final class Composer {
     }
 
     var canDownload: Bool {
-        if case .loaded = lookup { return true }
-        return false
+        switch lookup {
+        case .loaded: true
+        case .playlist: selection.count > 0
+        default: false
+        }
+    }
+
+    /// The ticked playlist items, in playlist order.
+    var chosenEntries: [PlaylistEntry] {
+        guard case .playlist(_, let info) = lookup else { return [] }
+        let chosen = Set(selection.chosenIDs)
+        return info.entries.filter { chosen.contains($0.id) }
+    }
+
+    /// A video link that also names a playlist: switch to the whole playlist.
+    func usePlaylist() {
+        guard let url = link?.asPlaylist?.url else { return }
+        text = url.absoluteString
+        lookUpNow()
+    }
+
+    /// The link the field holds now, when it is one.
+    var link: ParsedLink? {
+        switch lookup {
+        case .loaded(let link, _), .playlist(let link, _): link
+        default: nil
+        }
     }
 
     func clear() {
         generation += 1
         text = ""
         lookup = .idle
+        showsItems = false
     }
 
     /// Snapshot and self-test runs set what the field shows without a look-up.
@@ -128,14 +162,14 @@ final class Composer {
             }
             return
         }
-        if link.isPlaylist {
-            lookup = .playlist(link)
-            return
-        }
         Task { @MainActor in
             try? await Task.sleep(for: delay)
             guard mine == generation else { return }
-            await fetchPreview(for: link, generation: mine)
+            if link.isPlaylist {
+                await fetchPlaylist(for: link, generation: mine)
+            } else {
+                await fetchPreview(for: link, generation: mine)
+            }
         }
     }
 
@@ -157,6 +191,27 @@ final class Composer {
         } else {
             let message = FailureMessage.from(result.stderr)
             lookup = .failed(message == FailureMessage.generic ? "Unable to look up this link. Check it and try again." : message)
+        }
+    }
+
+    private func fetchPlaylist(for link: ParsedLink, generation mine: Int) async {
+        guard let tools, tools.isInstalled else {
+            lookup = .failed("Grab is still getting ready. Try again in a moment.")
+            return
+        }
+        lookup = .loadingPlaylist
+        let result = await ProcessRunner.run(
+            tools.ytDlp,
+            arguments: DownloadOptions.playlistLookupArguments() + [link.url.absoluteString],
+            toolsPath: tools.directory.path,
+            timeout: 120
+        )
+        guard mine == generation else { return }
+        if result.status == 0, let info = try? PlaylistParser.parse(result.stdout), !info.availableEntries.isEmpty {
+            lookup = .playlist(link, info)
+        } else {
+            let message = FailureMessage.from(result.stderr)
+            lookup = .failed(message == FailureMessage.generic ? "Unable to read this playlist. It may be private or empty." : message)
         }
     }
 }

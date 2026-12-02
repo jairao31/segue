@@ -26,7 +26,17 @@ final class Download {
     /// Speed and time left, shown while a download runs.
     var statusLine: String = ""
 
-    init(url: URL, title: String, thumbnail: URL?, durationSeconds: Int?, options: DownloadOptions) {
+    /// Downloads from one playlist share a batch. Empty for a single download.
+    var batchID: String = ""
+    var batchTitle: String = ""
+    /// Place in the playlist, so a batch lists its items in order.
+    var batchPosition: Int = 0
+
+    init(url: URL, title: String, thumbnail: URL?, durationSeconds: Int?, options: DownloadOptions,
+         batchID: String = "", batchTitle: String = "", batchPosition: Int = 0) {
+        self.batchID = batchID
+        self.batchTitle = batchTitle
+        self.batchPosition = batchPosition
         self.urlString = url.absoluteString
         self.title = title
         self.thumbnailURLString = thumbnail?.absoluteString ?? ""
@@ -92,6 +102,8 @@ final class AppModel {
     var selection: UUID?
     /// Snapshot mode shows the setup page on request.
     var showSetupPreview = false
+    /// While true, nothing new starts and running downloads are held.
+    private(set) var queuePaused = false
     /// Rows finished before this moment belong to History, not to Home.
     let launchedAt = Date.now
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
@@ -103,6 +115,7 @@ final class AppModel {
         self.container = container
         self.tools = tools
         composer.tools = tools
+        engine.onChange = { [weak self] in self?.pump() }
         markInterrupted()
     }
 
@@ -130,12 +143,92 @@ final class AppModel {
             url: link.url, title: preview.title, thumbnail: preview.thumbnail,
             durationSeconds: preview.durationSeconds, options: composer.options
         )
+        download.state = .queued
         context.insert(download)
         try? context.save()
         selection = download.uuid
-        engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, context: context)
         composer.clear()
+        pump()
         return download
+    }
+
+    /// Saves the chosen playlist items as one batch of queued downloads.
+    @discardableResult
+    func startBatchFromComposer() -> Int {
+        guard case .playlist(_, let info) = composer.lookup else { return 0 }
+        let chosen = composer.chosenEntries
+        guard !chosen.isEmpty else { return 0 }
+        let batch = UUID().uuidString
+        for (index, entry) in chosen.enumerated() {
+            let item = Download(
+                url: entry.url, title: entry.title, thumbnail: entry.thumbnail,
+                durationSeconds: entry.durationSeconds, options: composer.options,
+                batchID: batch, batchTitle: info.title, batchPosition: index
+            )
+            item.state = .queued
+            context.insert(item)
+        }
+        try? context.save()
+        composer.clear()
+        pump()
+        return chosen.count
+    }
+
+    /// The Download command: one video, or the chosen items of a playlist.
+    func startFromComposer() {
+        if case .playlist = composer.lookup { startBatchFromComposer() } else { startDownloadFromComposer() }
+    }
+
+    // MARK: Queue
+
+    /// Starts as many waiting downloads as the limit allows.
+    func pump() {
+        let all = (try? context.fetch(FetchDescriptor<Download>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.batchPosition)]))) ?? []
+        let states = all.map { (id: $0.uuid, state: $0.state) }
+        let planner = QueuePlanner(limit: Preferences.concurrentDownloads)
+        let ids = Set(planner.next(states: states, paused: queuePaused))
+        for download in all where ids.contains(download.uuid) {
+            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, context: context)
+        }
+    }
+
+    func pauseQueue() {
+        guard !queuePaused else { return }
+        queuePaused = true
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        for download in all {
+            if download.state.isRunning, engine.suspend(download) {
+                download.state = .paused
+            } else if download.state == .queued {
+                download.state = .paused
+            }
+        }
+        try? context.save()
+    }
+
+    func resumeQueue() {
+        guard queuePaused else { return }
+        queuePaused = false
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        for download in all where download.state == .paused {
+            download.state = engine.resume(download) ? .downloading : .queued
+        }
+        try? context.save()
+        pump()
+    }
+
+    /// Puts every failed item of a batch back in the queue.
+    func retryFailed(batch: String) {
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        let ids = all.filter { $0.batchID == batch }.map { (id: $0.uuid, state: $0.state) }
+        let failed = Set(RetryPlanner.failed(in: ids))
+        for download in all where failed.contains(download.uuid) {
+            download.state = .queued
+            download.progress = 0
+            download.errorMessage = ""
+        }
+        try? context.save()
+        pump()
     }
 
     /// Puts the clipboard's link in the field and looks it up.
@@ -159,7 +252,11 @@ final class AppModel {
     }
 
     func retry(_ download: Download) {
-        engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, context: context)
+        download.state = .queued
+        download.progress = 0
+        download.errorMessage = ""
+        try? context.save()
+        pump()
     }
 
     func cancel(_ download: Download) {
@@ -167,8 +264,23 @@ final class AppModel {
     }
 }
 
-/// Where downloads go.
+/// Where downloads go, and how many run together.
 enum Preferences {
+    static let concurrentRange = 1...4
+    /// The self-test sets this to check the limit.
+    static var testLimit: Int?
+
+    /// How many downloads run at once. 2 unless changed in Settings. Tests leave the saved value alone.
+    static var concurrentDownloads: Int {
+        get {
+            if let testLimit { return testLimit }
+            let saved = Store.isOverridden ? 0 : UserDefaults.standard.integer(forKey: "downloads.concurrent")
+            let value = saved == 0 ? 2 : saved
+            return min(max(value, concurrentRange.lowerBound), concurrentRange.upperBound)
+        }
+        set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "downloads.concurrent") } }
+    }
+
     /// GRAB_SAVE_DIR overrides it for tests. Otherwise ~/Downloads/Grab.
     static var saveFolder: URL {
         if let path = ProcessInfo.processInfo.environment["GRAB_SAVE_DIR"], !path.isEmpty {

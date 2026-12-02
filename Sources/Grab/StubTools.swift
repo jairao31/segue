@@ -4,7 +4,8 @@ import Foundation
 /// They never touch the network and only work on a /tmp store:
 ///   GRAB_STUB_TOOLS=1 GRAB_TOOLS_DIR=/tmp/Grab-stub-tools APP_STORE=/tmp/x.store Grab
 /// The fake yt-dlp follows the real one's arguments and output marks.
-/// GRAB_STUB=private makes a download fail. GRAB_STUB_DELAY sets the pause between progress lines.
+/// GRAB_STUB=private makes a download fail. GRAB_STUB_FAIL=stubitem2 fails just that playlist item.
+///  GRAB_STUB_DELAY sets the pause between progress lines.
 enum StubTools {
     static var requested: Bool {
         ProcessInfo.processInfo.environment["GRAB_STUB_TOOLS"] == "1" && Store.isOverridden
@@ -33,6 +34,12 @@ enum StubTools {
     #!/bin/bash
     # Stand-in for yt-dlp. Never touches the network.
     for a in "$@"; do
+      if [ "$a" = "--flat-playlist" ]; then
+        echo '{"title":"Stub Playlist","uploader":"Stub Channel","entries":[{"id":"stubitem1","title":"Stub One","url":"https://www.youtube.com/watch?v=stubitem1","duration":61},{"id":"stubitem2","title":"Stub Two","url":"https://www.youtube.com/watch?v=stubitem2","duration":62},{"id":"stubitem3","title":"Stub Three","url":"https://www.youtube.com/watch?v=stubitem3","duration":63},{"id":"stubitem4","title":"[Private video]"}]}'
+        exit 0
+      fi
+    done
+    for a in "$@"; do
       if [ "$a" = "--dump-single-json" ]; then
         if [ "$GRAB_STUB" = "unsupported" ]; then echo "ERROR: Unsupported URL: x" >&2; exit 1; fi
         echo '{"title":"Stub Video","thumbnail":null,"duration":61,"uploader":"Stub Channel"}'
@@ -43,7 +50,15 @@ enum StubTools {
       echo "ERROR: [youtube] abc: Private video. Sign in if you've been granted access" >&2
       exit 1
     fi
-    home=""; tmp=""; audio=""
+    home=""; tmp=""; audio=""; name="Stub Video"
+    for a in "$@"; do
+      case "$a" in
+        *v=stubitem*) id="${a##*v=}"; name="Stub $id"
+          if [ -n "$GRAB_STUB_FAIL" ] && [ "$GRAB_STUB_FAIL" = "$id" ]; then
+            echo "ERROR: [youtube] $id: Video unavailable" >&2; exit 1
+          fi;;
+      esac
+    done
     while [ $# -gt 0 ]; do
       case "$1" in
         -P) case "$2" in home:*) home="${2#home:}";; temp:*) tmp="${2#temp:}";; esac; shift;;
@@ -53,15 +68,15 @@ enum StubTools {
     done
     ext="mp4"; [ -n "$audio" ] && ext="$audio"
     mkdir -p "$home" "$tmp"
-    printf 'partial' > "$tmp/Stub Video.$ext.part"
+    printf 'partial' > "$tmp/$name.$ext.part"
     delay="${GRAB_STUB_DELAY:-0.05}"
     for i in 1 2 3 4 5; do
       printf 'GRAB\t%d\t100\tNA\t1000000\t%d\n' $((i*20)) $((5-i))
       sleep "$delay"
     done
-    [ -n "$audio" ] && echo "[ExtractAudio] Destination: Stub Video.$ext"
-    out="$home/Stub Video.$ext"
-    mv "$tmp/Stub Video.$ext.part" "$out"
+    [ -n "$audio" ] && echo "[ExtractAudio] Destination: $name.$ext"
+    out="$home/$name.$ext"
+    mv "$tmp/$name.$ext.part" "$out"
     printf 'GRABFILE\t%s\n' "$out"
     """#
 }

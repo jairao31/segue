@@ -1,0 +1,85 @@
+import Foundation
+
+/// Decides which waiting downloads start next. One rule in one place.
+public struct QueuePlanner: Equatable, Sendable {
+    public var limit: Int
+
+    public init(limit: Int) {
+        self.limit = max(1, limit)
+    }
+
+    /// The downloads to start now, in order. `states` is every download, oldest first.
+    /// Nothing starts while paused, and never more than `limit` run at once.
+    public func next(states: [(id: UUID, state: DownloadState)], paused: Bool) -> [UUID] {
+        guard !paused else { return [] }
+        let running = states.filter { $0.state.isRunning }.count
+        let free = limit - running
+        guard free > 0 else { return [] }
+        return states.filter { $0.state == .queued }.prefix(free).map(\.id)
+    }
+}
+
+/// How a batch (the downloads from one playlist) is doing, in words.
+public struct BatchSummary: Equatable, Sendable {
+    public var total: Int
+    public var done: Int
+    public var failed: Int
+    public var active: Int
+    /// Overall progress from 0 to 1.
+    public var fraction: Double
+
+    public init(items: [(state: DownloadState, progress: Double)]) {
+        total = items.count
+        done = items.filter { $0.state == .done }.count
+        failed = items.filter { $0.state == .failed }.count
+        active = items.filter { $0.state.isActive }.count
+        let sum = items.reduce(0.0) { $0 + ($1.state == .done ? 1 : $1.progress) }
+        fraction = total == 0 ? 0 : min(sum / Double(total), 1)
+    }
+
+    public var hasFailures: Bool { failed > 0 }
+    public var hasActive: Bool { active > 0 }
+
+    public var text: String {
+        var text = "\(done) of \(total) done"
+        if failed > 0 { text += " · \(failed) failed" }
+        return text
+    }
+}
+
+/// Which items of a batch to try again.
+public enum RetryPlanner {
+    /// Only failed items, in order. Finished and cancelled items stay as they are.
+    public static func failed(in items: [(id: UUID, state: DownloadState)]) -> [UUID] {
+        items.filter { $0.state == .failed }.map(\.id)
+    }
+}
+
+/// Which playlist items are ticked. Keeps the playlist's order.
+public struct ItemSelection: Equatable, Sendable {
+    public private(set) var ids: Set<String>
+    private let order: [String]
+
+    /// Everything that can be downloaded starts ticked.
+    public init(entries: [PlaylistEntry]) {
+        order = entries.filter(\.isAvailable).map(\.id)
+        ids = Set(order)
+    }
+
+    public var count: Int { ids.count }
+    public var total: Int { order.count }
+    public var chosenIDs: [String] { order.filter(ids.contains) }
+
+    public func contains(_ id: String) -> Bool { ids.contains(id) }
+    public mutating func toggle(_ id: String) {
+        guard order.contains(id) else { return }
+        if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
+    }
+    public mutating func selectAll() { ids = Set(order) }
+    public mutating func selectNone() { ids = [] }
+
+    /// "Download 3 Items", "Download 1 Item", or "Download" when nothing is ticked.
+    public var buttonTitle: String {
+        count == 0 ? "Download" : "Download \(count) \(count == 1 ? "Item" : "Items")"
+    }
+}

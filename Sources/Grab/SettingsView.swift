@@ -56,6 +56,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
+    @State private var limit = Preferences.concurrentDownloads
 
     var body: some View {
         Section("Downloads") {
@@ -64,6 +65,11 @@ struct GeneralSettings: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
+            Stepper("Downloads at once: \(limit)", value: $limit, in: Preferences.concurrentRange)
+                .onChange(of: limit) { _, value in
+                    Preferences.concurrentDownloads = value
+                    model.pump()
+                }
             Button("Show in Finder") {
                 let folder = Preferences.saveFolder
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

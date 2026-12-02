@@ -24,3 +24,7 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Update Downloader | Fetch the newest Downloader | Upgrade, Refresh |
 | Queued | Waiting for a free slot | Pending, Waiting |
 | Interrupted | Was running when the app quit | Failed, Crashed |
+| Item | One video inside a Playlist | entry, track |
+| View Items | Opens the list of a Playlist's items to tick or untick | Choose, Edit |
+| Pause Queue / Resume Queue | Holds every Download, then continues them | Stop, Suspend |
+| Retry Failed | Queues again only the items of a Batch that failed | Retry All |

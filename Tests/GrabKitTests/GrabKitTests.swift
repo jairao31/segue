@@ -163,3 +163,82 @@ import Testing
         #expect(try Checksum.sha256Hex(of: url) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
 }
+
+@Suite("Playlists") struct PlaylistTests {
+    private let json = """
+    {"title":"Open Movies","uploader":"Blender","entries":[
+      {"id":"aaaaaaaaaaa","title":"Sintel","url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":888,
+       "thumbnails":[{"url":"https://i.ytimg.com/small.jpg"},{"url":"https://i.ytimg.com/big.jpg"}]},
+      {"id":"bbbbbbbbbbb","title":"[Private video]"},
+      {"id":"ccccccccccc","title":"Spring","duration":464.5},
+      {"title":"no id"}
+    ]}
+    """
+
+    @Test func parsesEntries() throws {
+        let info = try PlaylistParser.parse(Data(json.utf8))
+        #expect(info.title == "Open Movies")
+        #expect(info.entries.count == 3)
+        #expect(info.availableEntries.map(\.id) == ["aaaaaaaaaaa", "ccccccccccc"])
+        #expect(info.entries[0].thumbnail?.lastPathComponent == "big.jpg")
+        #expect(info.entries[2].url.absoluteString == "https://www.youtube.com/watch?v=ccccccccccc")
+        #expect(info.entries[2].durationSeconds == 464)
+    }
+
+    @Test func rejectsEmptyOrBad() {
+        #expect(throws: PlaylistParser.ParseError.self) { try PlaylistParser.parse(Data("x".utf8)) }
+        #expect(throws: PlaylistParser.ParseError.self) { try PlaylistParser.parse(Data(#"{"entries":[]}"#.utf8)) }
+    }
+
+    @Test func linkInAPlaylistOffersBothWays() throws {
+        let link = try #require(LinkParser.parse("https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PLabc123XYZ"))
+        #expect(link.asVideo?.kind == .video(id: "aqz-KE-bpKQ"))
+        #expect(link.asPlaylist?.kind == .playlist(id: "PLabc123XYZ"))
+        #expect(link.asPlaylist?.url.absoluteString == "https://www.youtube.com/playlist?list=PLabc123XYZ")
+        let plain = try #require(LinkParser.parse("https://youtu.be/aqz-KE-bpKQ"))
+        #expect(plain.asPlaylist == nil)
+    }
+}
+
+@Suite("Queue") struct QueueTests {
+    private func ids(_ n: Int) -> [UUID] { (0..<n).map { _ in UUID() } }
+
+    @Test func neverMoreThanTheLimit() {
+        let a = ids(5)
+        let states: [(UUID, DownloadState)] = [(a[0], .downloading), (a[1], .queued), (a[2], .queued), (a[3], .queued), (a[4], .done)]
+        let planner = QueuePlanner(limit: 2)
+        #expect(planner.next(states: states.map { (id: $0.0, state: $0.1) }, paused: false) == [a[1]])
+    }
+
+    @Test func startsInOrderUpToTheLimit() {
+        let a = ids(4)
+        let states = a.map { (id: $0, state: DownloadState.queued) }
+        #expect(QueuePlanner(limit: 3).next(states: states, paused: false) == Array(a.prefix(3)))
+        #expect(QueuePlanner(limit: 1).next(states: states, paused: false) == [a[0]])
+    }
+
+    @Test func convertingStillUsesASlot() {
+        let a = ids(3)
+        let states: [(id: UUID, state: DownloadState)] = [(a[0], .converting), (a[1], .downloading), (a[2], .queued)]
+        #expect(QueuePlanner(limit: 2).next(states: states, paused: false).isEmpty)
+    }
+
+    @Test func pausedStartsNothing() {
+        let a = ids(2)
+        let states = a.map { (id: $0, state: DownloadState.queued) }
+        #expect(QueuePlanner(limit: 4).next(states: states, paused: true).isEmpty)
+    }
+
+    @Test func limitIsAtLeastOne() {
+        #expect(QueuePlanner(limit: 0).limit == 1)
+    }
+
+    @Test func batchWords() {
+        let summary = BatchSummary(items: [(.done, 1), (.done, 1), (.failed, 0.3), (.downloading, 0.5), (.queued, 0)])
+        #expect(summary.text == "2 of 5 done · 1 failed")
+        #expect(summary.hasFailures && summary.hasActive)
+        #expect(abs(summary.fraction - (2 + 0.3 + 0.5) / 5) < 0.0001)
+        #expect(BatchSummary(items: []).fraction == 0)
+        #expect(BatchSummary(items: [(.done, 1)]).text == "1 of 1 done")
+    }
+}

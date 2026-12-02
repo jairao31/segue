@@ -31,10 +31,12 @@ public enum PreviewParser {
 
 /// How far a download has got.
 public enum DownloadState: String, Codable, CaseIterable, Sendable {
-    case queued, downloading, converting, done, failed, cancelled, interrupted
+    case queued, downloading, converting, paused, done, failed, cancelled, interrupted
 
-    /// Running or waiting: Cancel applies.
-    public var isActive: Bool { self == .queued || self == .downloading || self == .converting }
+    /// Running, waiting, or paused: Cancel applies.
+    public var isActive: Bool { self == .queued || self == .downloading || self == .converting || self == .paused }
+    /// Using a download slot right now.
+    public var isRunning: Bool { self == .downloading || self == .converting }
     /// Ended without a file: Retry applies.
     public var canRetry: Bool { self == .failed || self == .cancelled || self == .interrupted }
 }
@@ -66,5 +68,64 @@ public enum StatusText {
     public static func duration(_ seconds: Int) -> String {
         let h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
+/// One video in a playlist.
+public struct PlaylistEntry: Equatable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var url: URL
+    public var thumbnail: URL?
+    public var durationSeconds: Int?
+    /// False for a private or deleted video: the playlist lists it, but it cannot be downloaded.
+    public var isAvailable: Bool
+
+    public init(id: String, title: String, url: URL, thumbnail: URL? = nil, durationSeconds: Int? = nil, isAvailable: Bool = true) {
+        self.id = id
+        self.title = title
+        self.url = url
+        self.thumbnail = thumbnail
+        self.durationSeconds = durationSeconds
+        self.isAvailable = isAvailable
+    }
+}
+
+public struct PlaylistInfo: Equatable, Sendable {
+    public var title: String
+    public var uploader: String?
+    public var entries: [PlaylistEntry]
+
+    public init(title: String, uploader: String? = nil, entries: [PlaylistEntry]) {
+        self.title = title
+        self.uploader = uploader
+        self.entries = entries
+    }
+
+    public var availableEntries: [PlaylistEntry] { entries.filter(\.isAvailable) }
+}
+
+public enum PlaylistParser {
+    public enum ParseError: Error { case notJSON, noEntries }
+
+    /// Reads the downloader's flat playlist listing.
+    public static func parse(_ data: Data) throws -> PlaylistInfo {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ParseError.notJSON }
+        guard let raw = object["entries"] as? [[String: Any]], !raw.isEmpty else { throw ParseError.noEntries }
+        let entries: [PlaylistEntry] = raw.compactMap { item in
+            guard let id = item["id"] as? String else { return nil }
+            let title = (item["title"] as? String) ?? id
+            var url = (item["url"] as? String).flatMap(URL.init(string:))
+            if url?.scheme == nil { url = URL(string: "https://www.youtube.com/watch?v=\(id)") }
+            guard let url else { return nil }
+            let thumbnails = item["thumbnails"] as? [[String: Any]]
+            let thumbnail = (thumbnails?.last?["url"] as? String).flatMap(URL.init(string:))
+            let duration = (item["duration"] as? NSNumber).map { Int(truncating: $0) }
+            let gone = ["[Private video]", "[Deleted video]"].contains(title)
+            return PlaylistEntry(id: id, title: title, url: url, thumbnail: thumbnail, durationSeconds: duration, isAvailable: !gone)
+        }
+        guard !entries.isEmpty else { throw ParseError.noEntries }
+        let title = (object["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return PlaylistInfo(title: (title?.isEmpty == false ? title : nil) ?? "Playlist", uploader: object["uploader"] as? String, entries: entries)
     }
 }

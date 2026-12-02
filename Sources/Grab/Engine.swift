@@ -18,6 +18,8 @@ final class DownloadEngine {
     }
 
     private var running: [UUID: Running] = [:]
+    /// Called when a download ends, so the queue can start the next one.
+    var onChange: (() -> Void)?
 
     func isRunning(_ download: Download) -> Bool { running[download.uuid] != nil }
 
@@ -33,6 +35,7 @@ final class DownloadEngine {
             try fm.createDirectory(at: temp, withIntermediateDirectories: true)
         } catch {
             fail(download, "Grab can't write to the Save folder.", context)
+            onChange?()
             return
         }
 
@@ -93,6 +96,7 @@ final class DownloadEngine {
             running[id] = nil
             try? fm.removeItem(at: temp)
             fail(download, "Unable to start the Downloader. Reopen Grab to get it again.", context)
+            onChange?()
         }
     }
 
@@ -143,6 +147,7 @@ final class DownloadEngine {
             download.state = .failed
         }
         try? run.context.save()
+        onChange?()
     }
 
     private func fail(_ download: Download, _ message: String, _ context: ModelContext) {
@@ -167,16 +172,36 @@ final class DownloadEngine {
             .max { $0.1 < $1.1 }?.0.path
     }
 
+    // MARK: Pause
+
+    /// Holds a running download (and the converter it started). False when nothing runs.
+    func suspend(_ download: Download) -> Bool { signal(SIGSTOP, download) }
+
+    func resume(_ download: Download) -> Bool { signal(SIGCONT, download) }
+
+    private func signal(_ sig: Int32, _ download: Download) -> Bool {
+        guard let run = running[download.uuid], run.process.isRunning else { return false }
+        let pid = run.process.processIdentifier
+        let children = Process()
+        children.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+        children.arguments = [sig == SIGSTOP ? "-STOP" : "-CONT", "-P", String(pid)]
+        try? children.run()
+        children.waitUntilExit()
+        kill(pid, sig)
+        return true
+    }
+
     // MARK: Cancel
 
     func cancel(_ download: Download) {
         let id = download.uuid
         guard running[id] != nil else {
             // Nothing is running: a row that only waits just becomes cancelled.
-            if download.state.isActive { download.state = .cancelled; download.statusLine = "" }
+            if download.state.isActive { download.state = .cancelled; download.statusLine = ""; onChange?() }
             return
         }
         running[id]?.cancelled = true
+        _ = signal(SIGCONT, download)
         let process = running[id]!.process
         let pid = process.processIdentifier
         // Stop the converter and anything else the downloader started.

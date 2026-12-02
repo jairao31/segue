@@ -45,6 +45,18 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.5))
                 }
             }
+            if only == nil || only?.contains("playlist-sheet") == true, case .playlist = model.composer.lookup {
+                model.sidebar = .home
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    model.composer.showsItems = true
+                    try? await Task.sleep(for: .seconds(1))
+                    let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                    capture(to: "\(dir)/playlist-sheet-\(mode).png", window: main?.attachedSheet ?? main)
+                    model.composer.showsItems = false
+                    try? await Task.sleep(for: .seconds(0.6))
+                }
+            }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
                 openSettings()

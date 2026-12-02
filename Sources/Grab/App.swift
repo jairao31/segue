@@ -36,7 +36,7 @@ struct GrabApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Paste Link") { model.pasteLink() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
-                Button("Download") { model.startDownloadFromComposer() }
+                Button("Download") { model.startFromComposer() }
                     .keyboardShortcut(.return, modifiers: .command)
                 Divider()
                 Button("Cancel Download") { if let d = model.selectedDownload { model.cancel(d) } }
@@ -45,6 +45,11 @@ struct GrabApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
+                Divider()
+                Button(model.queuePaused ? "Resume Queue" : "Pause Queue") {
+                    if model.queuePaused { model.resumeQueue() } else { model.pauseQueue() }
+                }
+                .keyboardShortcut("p", modifiers: [.command, .option])
             }
         }
 

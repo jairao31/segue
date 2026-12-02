@@ -20,6 +20,29 @@ public struct ParsedLink: Equatable, Sendable {
         return false
     }
 
+    /// The address of the playlist, when the link names one.
+    public var playlistURL: URL? {
+        switch kind {
+        case .playlist(let id), .videoInPlaylist(_, let id): URL(string: "https://www.youtube.com/playlist?list=\(id)")
+        default: nil
+        }
+    }
+
+    /// The same link with the playlist part dropped, as one video.
+    public var asVideo: ParsedLink? {
+        guard case .videoInPlaylist(let video, _) = kind else { return self }
+        return ParsedLink(url: url, kind: .video(id: video))
+    }
+
+    /// The same link as a whole playlist.
+    public var asPlaylist: ParsedLink? {
+        switch kind {
+        case .playlist: return self
+        case .videoInPlaylist(_, let id): return playlistURL.map { ParsedLink(url: $0, kind: .playlist(id: id)) }
+        default: return nil
+        }
+    }
+
     /// The video id, when the link names one.
     public var videoID: String? {
         switch kind {

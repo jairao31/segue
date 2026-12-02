@@ -55,6 +55,21 @@ enum SeedData {
              minutesAgo: 6, error: "This video is private.")
         make("Elephants Dream", .video, .cancelled, minutesAgo: 8)
         make("Cosmos Laundromat - First Cycle", .video, .interrupted, minutesAgo: 10)
+        // A playlist in progress: two done, one failed, one running, two waiting.
+        let batch = UUID().uuidString
+        let items: [(String, DownloadState, Double)] = [
+            ("Sintel", .done, 1), ("Spring", .done, 1), ("Cosmos Laundromat", .failed, 0.3),
+            ("Caminandes 1: Llama Drama", .downloading, 0.5), ("Caminandes 2: Gran Dillama", .queued, 0), ("Agent 327: Operation Barbershop", .queued, 0),
+        ]
+        for (index, item) in items.enumerated() {
+            let download = make(item.0, .video, item.1, minutesAgo: 12 - Double(index) * 0.1, progress: item.2,
+                                status: item.1 == .downloading ? "9.1 MB/s · 40 s left" : "",
+                                error: item.1 == .failed ? "This video is unavailable." : "")
+            download.batchID = batch
+            download.batchTitle = "Blender Open Movies"
+            download.batchPosition = index
+            if item.1 == .done { download.finishedAt = .now }
+        }
         // Older downloads show only in History.
         make("Spring", .video, .done, minutesAgo: 60 * 26, progress: 1,
              path: file("Spring.mp4", bytes: 31_000_000), size: 31_000_000, finished: true)
@@ -62,6 +77,21 @@ enum SeedData {
              path: file("Caminandes 3.mp3", bytes: 4_800_000), size: 4_800_000, finished: true)
         try? context.save()
 
+        if ProcessInfo.processInfo.environment["APP_SEED_PLAYLIST"] == "1" {
+            let link = LinkParser.parse("https://www.youtube.com/playlist?list=PLstub123")!
+            let titles = ["Sintel", "Tears of Steel", "Spring", "Big Buck Bunny", "Elephants Dream", "Cosmos Laundromat",
+                          "Caminandes 1: Llama Drama", "Caminandes 2: Gran Dillama"]
+            let entries = titles.enumerated().map { index, title in
+                PlaylistEntry(id: "seed\(index)", title: title, url: URL(string: "https://www.youtube.com/watch?v=seed\(index)")!,
+                              thumbnail: nil, durationSeconds: 300 + index * 97, isAvailable: index != 5)
+            }
+            model.composer.setLookupForTesting(
+                .playlist(link, PlaylistInfo(title: "Blender Open Movies", uploader: "Blender", entries: entries)),
+                text: link.url.absoluteString
+            )
+            model.composer.selection.toggle("seed3")
+            return
+        }
         let link = LinkParser.parse("https://www.youtube.com/watch?v=aqz-KE-bpKQ")!
         model.composer.setLookupForTesting(
             .loaded(link, MediaPreview(title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",

@@ -19,9 +19,15 @@ struct HomeView: View {
             ComposerView()
                 .padding(Space.margin)
             Divider()
-            List(queue, selection: $model.selection) { download in
-                DownloadRow(download: download)
-                    .tag(download.uuid)
+            List(selection: $model.selection) {
+                ForEach(QueueEntry.group(queue)) { entry in
+                    switch entry {
+                    case .single(let download):
+                        DownloadRow(download: download).tag(download.uuid)
+                    case .batch(let id, let items):
+                        BatchRow(batchID: id, items: items)
+                    }
+                }
             }
             .overlay {
                 if queue.isEmpty {
@@ -34,6 +40,14 @@ struct HomeView: View {
             }
         }
         .navigationTitle("Home")
+        .toolbar {
+            ToolbarItem {
+                Button(model.queuePaused ? "Resume" : "Pause", systemImage: model.queuePaused ? "play.fill" : "pause.fill") {
+                    if model.queuePaused { model.resumeQueue() } else { model.pauseQueue() }
+                }
+                .help(model.queuePaused ? "Continue all downloads (⌥⌘P)" : "Hold all downloads until you resume (⌥⌘P)")
+            }
+        }
         .gridArea("home")
     }
 }
@@ -76,11 +90,26 @@ struct ComposerView: View {
                 ProgressView().controlSize(.small)
                 Text("Looking up link…").foregroundStyle(.secondary)
             }
-        case .loaded(_, let preview):
-            PreviewRow(preview: preview)
-        case .playlist:
-            Label("This is a playlist. Playlist downloads are coming in the next update.", systemImage: "list.bullet")
-                .foregroundStyle(.secondary)
+        case .loadingPlaylist:
+            HStack(spacing: Space.sm) {
+                ProgressView().controlSize(.small)
+                Text("Reading playlist…").foregroundStyle(.secondary)
+            }
+        case .loaded(let link, let preview):
+            VStack(alignment: .leading, spacing: Space.sm) {
+                PreviewRow(preview: preview)
+                if link.asPlaylist != nil {
+                    HStack(spacing: Space.sm) {
+                        Label("This video is part of a playlist.", systemImage: "list.bullet")
+                            .foregroundStyle(.secondary)
+                        Button("Use Playlist") { model.composer.usePlaylist() }
+                            .controlSize(.small)
+                            .help("Download the whole playlist instead of this video")
+                    }
+                }
+            }
+        case .playlist(_, let info):
+            PlaylistRow(info: info)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.red)
@@ -112,20 +141,108 @@ struct ComposerView: View {
 
             Spacer()
 
-            Button("Download", systemImage: "arrow.down.circle.fill") { model.startDownloadFromComposer() }
+            Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
                 .buttonStyle(.borderedProminent)
                 .disabled(!composer.canDownload)
                 .help("Save this link to your Save folder (↩)")
         }
     }
 
+    private var downloadTitle: String {
+        if case .playlist = model.composer.lookup { return model.composer.selection.buttonTitle }
+        return "Download"
+    }
+
     /// Return downloads when the link is ready, and looks the link up when it is not.
     private func submit() {
         if model.composer.canDownload {
-            model.startDownloadFromComposer()
+            model.startFromComposer()
         } else {
             model.composer.lookUpNow()
         }
+    }
+}
+
+/// A playlist found by a link: its title, how many items, and a way to choose them.
+struct PlaylistRow: View {
+    @Environment(AppModel.self) private var model
+    let info: PlaylistInfo
+
+    var body: some View {
+        @Bindable var composer = model.composer
+        HStack(spacing: Space.md) {
+            Thumbnail(url: info.entries.first?.thumbnail)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(info.title).lineLimit(2).help(info.title)
+                Text(details).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button("View Items") { composer.showsItems = true }
+                .help("Choose which videos to download")
+        }
+        .sheet(isPresented: $composer.showsItems) { PlaylistSheet(info: info) }
+    }
+
+    private var details: String {
+        let count = info.entries.count
+        var parts = ["Playlist · \(count) \(count == 1 ? "item" : "items")"]
+        let chosen = model.composer.selection.count
+        if chosen != model.composer.selection.total { parts.append("\(chosen) selected") }
+        if let uploader = info.uploader { parts.append(uploader) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The list of a playlist's videos with a checkbox each.
+struct PlaylistSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let info: PlaylistInfo
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(info.title).font(.headline).lineLimit(1)
+                Spacer()
+                Button("Select All") { model.composer.selection.selectAll() }
+                Button("Select None") { model.composer.selection.selectNone() }
+            }
+            .padding(Space.margin)
+            Divider()
+            List(info.entries) { entry in
+                HStack(spacing: Space.md) {
+                    Toggle(entry.title, isOn: binding(for: entry))
+                        .toggleStyle(.checkbox)
+                        .labelsHidden()
+                        .disabled(!entry.isAvailable)
+                    Thumbnail(url: entry.thumbnail)
+                    Text(entry.title).lineLimit(1).help(entry.title)
+                        .foregroundStyle(entry.isAvailable ? .primary : .secondary)
+                    Spacer(minLength: Space.md)
+                    Text(entry.isAvailable ? (entry.durationSeconds.map(StatusText.duration) ?? "") : "Unavailable")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            Divider()
+            HStack {
+                Text("\(model.composer.selection.count) of \(model.composer.selection.total) selected")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(Space.margin)
+        }
+        .frame(width: 560, height: 480)
+        .noInitialFocus()
+    }
+
+    private func binding(for entry: PlaylistEntry) -> Binding<Bool> {
+        Binding(
+            get: { model.composer.selection.contains(entry.id) },
+            set: { _ in model.composer.selection.toggle(entry.id) }
+        )
     }
 }
 

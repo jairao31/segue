@@ -45,6 +45,7 @@ struct DownloadRow: View {
         case .queued: "Queued"
         case .downloading: download.statusLine.isEmpty ? "Downloading…" : "Downloading · \(download.statusLine)"
         case .converting: "Converting"
+        case .paused: "Paused"
         case .done:
             if !download.fileExists { "File not found" } else {
                 ["Done", download.fileSize > 0 ? StatusText.size(download.fileSize) : nil]
@@ -61,6 +62,7 @@ struct DownloadRow: View {
         case .queued: "clock"
         case .downloading: "arrow.down.circle"
         case .converting: "gearshape"
+        case .paused: "pause.circle"
         case .done: download.fileExists ? "checkmark.circle" : "questionmark.circle"
         case .failed: "exclamationmark.triangle"
         case .cancelled: "xmark.circle"

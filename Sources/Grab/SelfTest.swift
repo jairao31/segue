@@ -122,6 +122,9 @@ enum SelfTest {
         }
         unsetenv("GRAB_STUB")
 
+        // S-009 to S-014 playlists
+        await checkPlaylists(model, save: save)
+
         // S-007 Finder
         check("a finished row can show its file", downloads().contains { $0.state == .done && $0.fileExists })
         if let done = downloads().first(where: { $0.state == .done }), let url = done.fileURL {
@@ -139,6 +142,94 @@ enum SelfTest {
         context.insert(running)
         try? context.save()
         check("a download left running comes back as Interrupted", model.markInterrupted() == 1 && running.state == .interrupted)
+    }
+
+
+    // MARK: Playlists
+
+    private static func checkPlaylists(_ model: AppModel, save: URL) async {
+        let fm = FileManager.default
+        let composer = model.composer
+        let context = model.context
+        func batch(_ id: String) -> [Download] {
+            ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID == id }
+        }
+        func lookUpPlaylist() async -> Bool {
+            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.text = "https://www.youtube.com/playlist?list=PLstub123"
+            composer.lookUpNow()
+            return await waitUntil(10) { if case .playlist = composer.lookup { return true } else { return false } }
+        }
+        func runningCount() -> Int {
+            ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.state.isRunning }.count
+        }
+        defer { unsetenv("GRAB_STUB_DELAY"); unsetenv("GRAB_STUB_FAIL"); Preferences.testLimit = nil }
+
+        // S-009 and S-010: recognize, count, choose
+        check("a playlist link is read into items", await lookUpPlaylist())
+        if case .playlist(_, let info) = composer.lookup {
+            check("the playlist reports its title and items", info.title == "Stub Playlist" && info.entries.count == 4)
+        }
+        check("a private item is not ticked", composer.selection.total == 3 && composer.selection.count == 3)
+        composer.selection.toggle("stubitem3")
+        check("unticking an item lowers the count", composer.selection.count == 2 && composer.selection.buttonTitle == "Download 2 Items")
+        check("chosen items keep playlist order", composer.chosenEntries.map(\.id) == ["stubitem1", "stubitem2"])
+
+        // S-011: bulk download
+        let started = model.startBatchFromComposer()
+        check("Download queues the chosen items", started == 2 && composer.text.isEmpty)
+        let first = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).first { !$0.batchID.isEmpty }?.batchID ?? ""
+        let allDone = await waitUntil(30) { batch(first).count == 2 && batch(first).allSatisfy { $0.state == .done } }
+        check("a playlist of 2 chosen items produces 2 files", allDone && batch(first).allSatisfy { fm.fileExists(atPath: $0.filePath) })
+        check("a batch keeps the playlist title", batch(first).allSatisfy { $0.batchTitle == "Stub Playlist" })
+
+        // S-012: never more than the limit
+        Preferences.testLimit = 1
+        setenv("GRAB_STUB_DELAY", "0.3", 1)
+        _ = await lookUpPlaylist()
+        _ = model.startBatchFromComposer()
+        var peak = 0
+        let end = Date.now.addingTimeInterval(40)
+        while Date.now < end {
+            peak = max(peak, runningCount())
+            let all = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.state.isActive }
+            if all.isEmpty { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        check("with a limit of 1, never more than 1 download runs", peak == 1, "peak \(peak)")
+        Preferences.testLimit = nil
+
+        // S-013: pause and resume
+        setenv("GRAB_STUB_DELAY", "0.5", 1)
+        _ = await lookUpPlaylist()
+        _ = model.startBatchFromComposer()
+        let latest = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty }.max { $0.createdAt < $1.createdAt }?.batchID ?? ""
+        _ = await waitUntil(10) { batch(latest).contains { $0.progress > 0 } }
+        model.pauseQueue()
+        let held = batch(latest).map(\.progress)
+        try? await Task.sleep(for: .seconds(1.5))
+        check("Pause holds every download", batch(latest).allSatisfy { $0.state == .paused } && batch(latest).map(\.progress) == held)
+        model.resumeQueue()
+        let finished = await waitUntil(40) { batch(latest).allSatisfy { $0.state == .done } }
+        check("after Resume, paused downloads finish", finished && !model.queuePaused)
+        unsetenv("GRAB_STUB_DELAY")
+
+        // S-014: retry only the failed items
+        setenv("GRAB_STUB_FAIL", "stubitem2", 1)
+        _ = await lookUpPlaylist()
+        _ = model.startBatchFromComposer()
+        let retryID = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty }.max { $0.createdAt < $1.createdAt }?.batchID ?? ""
+        let settled = await waitUntil(30) { batch(retryID).count == 3 && batch(retryID).allSatisfy { !$0.state.isActive } }
+        check("a failing item leaves the rest of the batch done", settled && batch(retryID).filter { $0.state == .done }.count == 2 && batch(retryID).filter { $0.state == .failed }.count == 1)
+        let summary = BatchSummary(items: batch(retryID).map { (state: $0.state, progress: $0.progress) })
+        check("the batch reports its failure", summary.text == "2 of 3 done · 1 failed")
+        let doneTimes = batch(retryID).filter { $0.state == .done }.map(\.finishedAt)
+        unsetenv("GRAB_STUB_FAIL")
+        model.retryFailed(batch: retryID)
+        let healed = await waitUntil(20) { batch(retryID).allSatisfy { $0.state == .done } }
+        check("Retry Failed finishes the failed item", healed)
+        check("Retry Failed leaves finished items alone", batch(retryID).filter { $0.batchPosition != 1 }.map(\.finishedAt) == doneTimes)
+        check("a playlist leaves no partial files", ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".grab-") }.isEmpty)
     }
 
     // MARK: Tool fetch
