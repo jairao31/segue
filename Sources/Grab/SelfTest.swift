@@ -172,7 +172,7 @@ enum SelfTest {
 
         let good = [
             ToolSource(fileName: "yt-dlp", label: "Downloader", url: plain, check: .sums(sums, entry: "yt-dlp_macos"), isZip: false),
-            ToolSource(fileName: "ffmpeg", label: "Converter", url: zip, check: .single(zipHash), isZip: true),
+            ToolSource(fileName: "ffmpeg", label: "Converter", url: zip, check: .sidecar, isZip: true),
         ]
         let goodDir = root.appending(path: "good-tools", directoryHint: .isDirectory)
         let manager = ToolsManager(directory: goodDir, sources: good)

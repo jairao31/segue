@@ -25,6 +25,7 @@ struct ContentView: View {
             await model.tools.prepare()
             SeedData.insertIfRequested(into: model)
             SelfTest.runIfRequested(model: model)
+            RealCheck.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
     }

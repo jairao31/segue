@@ -1,0 +1,83 @@
+import AppKit
+import Foundation
+import GrabKit
+
+/// A hand check with the real tools and the real network. Not part of the self-test.
+///   APP_STORE=/tmp/Grab-real.store GRAB_TOOLS_DIR=/tmp/Grab-real-tools GRAB_SAVE_DIR=/tmp/Grab-real-save \
+///   ~/Applications/Grab.app/Contents/MacOS/Grab --realcheck <link>
+/// It fetches the tools, looks the link up, and downloads it once as audio and once as 480p video.
+/// Use a link you are allowed to download.
+@MainActor
+enum RealCheck {
+    static var requested: Bool { CommandLine.arguments.contains("--realcheck") }
+
+    static func runIfRequested(model: AppModel) {
+        guard requested else { return }
+        setvbuf(stdout, nil, _IOLBF, 0)
+        guard Store.isOverridden, !StubTools.requested,
+              let index = CommandLine.arguments.firstIndex(of: "--realcheck"),
+              CommandLine.arguments.indices.contains(index + 1) else {
+            print("REALCHECK refused: set APP_STORE to a file in /tmp, leave GRAB_STUB_TOOLS unset, and pass a link")
+            SelfTest.finish(code: 1)
+            return
+        }
+        let link = CommandLine.arguments[index + 1]
+        Task {
+            await run(model, link: link)
+            SelfTest.finish(code: 0)
+        }
+    }
+
+    private static func run(_ model: AppModel, link: String) async {
+        print("REALCHECK tools folder: \(model.tools.directory.path)")
+        print("REALCHECK tools state: \(model.tools.state)")
+        guard model.tools.isReady else { print("REALCHECK stop: the tools are not ready"); return }
+        for name in ["yt-dlp", "ffmpeg", "ffprobe"] {
+            let version = await ProcessRunner.run(
+                model.tools.directory.appending(path: name),
+                arguments: [name == "yt-dlp" ? "--version" : "-version"],
+                toolsPath: model.tools.directory.path, timeout: 30
+            )
+            let first = String(decoding: version.stdout, as: UTF8.self).split(separator: "\n").first ?? ""
+            print("REALCHECK \(name): exit \(version.status) \(first) \(version.stderr.prefix(200))")
+        }
+
+        let composer = model.composer
+        composer.text = link
+        composer.lookUpNow()
+        _ = await wait(60) { if case .loading = composer.lookup { return false }; return composer.lookup != .idle }
+        print("REALCHECK lookup: \(composer.lookup)")
+
+        let all = [DownloadOptions(kind: .audio, audioFormat: .mp3Low), DownloadOptions(kind: .video, videoQuality: .p480)]
+        let only = ProcessInfo.processInfo.environment["REALCHECK_ONLY"]
+        for options in all where only == nil || only == options.kind.rawValue {
+            guard composer.canDownload || { composer.text = link; composer.lookUpNow(); return true }() else { continue }
+            _ = await wait(60) { composer.canDownload }
+            composer.options = options
+            guard let download = model.startDownloadFromComposer() else { print("REALCHECK no download started"); continue }
+            print("REALCHECK start \(options.kind.rawValue)")
+            var lastPrinted = -1
+            _ = await wait(900) {
+                let percent = Int(download.progress * 100)
+                if percent / 10 != lastPrinted / 10 || !download.state.isActive {
+                    lastPrinted = percent
+                    print("REALCHECK \(download.state.rawValue) \(percent)% \(download.statusLine)")
+                }
+                return !download.state.isActive
+            }
+            print("REALCHECK result \(options.kind.rawValue): \(download.state.rawValue) file=\(download.filePath) size=\(download.fileSize) error=\(download.errorMessage)")
+            composer.text = ""
+        }
+        let left = ((try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? [])
+        print("REALCHECK save folder: \(left)")
+    }
+
+    private static func wait(_ seconds: Double, _ condition: () -> Bool) async -> Bool {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return condition()
+    }
+}

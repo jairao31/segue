@@ -88,7 +88,8 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
             } else {
                 args += ["-f", "bv*+ba/b"]
             }
-            args += ["-S", "ext:mp4:m4a", "--merge-output-format", "mp4"]
+            // H.264 plays everywhere on a Mac; AV1 in an MP4 often does not.
+            args += ["-S", "vcodec:h264,res,acodec:m4a", "--merge-output-format", "mp4"]
         case .audio:
             args += ["-f", "ba/b", "-x", "--audio-format", audioFormat.fileExtension]
             switch audioFormat {

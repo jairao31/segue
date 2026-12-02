@@ -20,8 +20,8 @@ UX:
 - States: loading "Getting the Downloader…" then "Getting the Converter…" with a determinate bar; error "Unable to get the Downloader. Check your connection, then try again." with Retry; done opens Home.
 - Words: "Getting ready", "Retry"; the sidebar is disabled during setup.
 - Access: Retry is the default button (Return); VoiceOver reads the step and percent.
-- [manual] On a fresh Mac with internet, first launch fetches the real yt-dlp, ffmpeg, and ffprobe, and Home opens. Not yet tried: only fake tools and file links were tested.
-Status: doing
+- [manual] On a fresh Mac with internet, first launch fetches the real yt-dlp, ffmpeg, and ffprobe, and Home opens. Tried on 2026-12-02 with the real hosts: yt-dlp 2026.11.23 and ffmpeg 9.1 fetched, checked, and run.
+Status: done
 
 ### S-002 Paste a link and see what it is
 As the user, I paste a link into the field on Home and see its title, thumbnail, and length.
@@ -71,8 +71,8 @@ UX:
 - States: Queued, Downloading with bar and "12.4 MB/s · 1 min left", Converting (bar becomes indeterminate), Done with file size; empty Queue shows nothing extra below the field.
 - Words: "Download", "Queued", "Downloading", "Converting", "Done"; tooltip on Download "Save this link to your Save folder (↩)".
 - Access: Return starts the Download; progress is announced to VoiceOver every 10 percent.
-- [manual] A short Creative Commons video downloads as MP4 and as MP3 with the real tools. Not yet tried: the self-test uses a fake yt-dlp that follows the real output marks.
-Status: doing
+- [manual] A short Creative Commons video downloads as MP4 and as MP3 with the real tools. Tried on 2026-12-02 with Big Buck Bunny (Blender, CC-BY): MP3 (10 MB) and 480p H.264 MP4 (39 MB), both valid with ffprobe.
+Status: done
 
 ### S-005 Cancel a download
 As the user, I cancel a running download and its partial file is removed.

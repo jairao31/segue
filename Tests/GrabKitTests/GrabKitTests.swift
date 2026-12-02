@@ -51,6 +51,7 @@ import Testing
         let a = args(DownloadOptions(kind: .video, videoQuality: .p720))
         #expect(a.contains("bv*[height<=?720]+ba/b[height<=?720]"))
         #expect(a.contains("mp4"))
+        #expect(a.contains("vcodec:h264,res,acodec:m4a"))
         #expect(!a.contains("-x"))
         #expect(a.contains("--no-playlist"))
     }

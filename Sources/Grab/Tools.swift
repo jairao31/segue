@@ -9,6 +9,8 @@ struct ToolSource {
         case sums(URL, entry: String)
         /// A file that holds one hash.
         case single(URL)
+        /// A hash file next to the final download address ("<address>.sha256"), after redirects.
+        case sidecar
     }
 
     /// The file name the tool gets in the tools folder.
@@ -79,10 +81,7 @@ final class ToolsManager {
         let release = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
         func ffmpegSource(_ name: String) -> ToolSource {
             let url = URL(string: "https://ffmpeg.martin-riedl.de/redirect/latest/macos/\(arch)/release/\(name).zip")!
-            return ToolSource(
-                fileName: name, label: "Converter", url: url,
-                check: .single(URL(string: url.absoluteString + ".sha256")!), isZip: true
-            )
+            return ToolSource(fileName: name, label: "Converter", url: url, check: .sidecar, isZip: true)
         }
         return [
             ToolSource(
@@ -130,7 +129,7 @@ final class ToolsManager {
         defer { try? fm.removeItem(at: temp) }
         try Self.checkStatus(response)
 
-        if let expected = try await expectedHash(for: source) {
+        if let expected = try await expectedHash(for: source, downloadedFrom: response.url ?? source.url) {
             guard try Checksum.sha256Hex(of: temp) == expected else { throw ToolError.checksum(source.label) }
         }
 
@@ -153,7 +152,7 @@ final class ToolsManager {
         try fm.moveItem(at: staged, to: final)
     }
 
-    private func expectedHash(for source: ToolSource) async throws -> String? {
+    private func expectedHash(for source: ToolSource, downloadedFrom final: URL) async throws -> String? {
         switch source.check {
         case .none:
             return nil
@@ -164,7 +163,9 @@ final class ToolsManager {
                 throw ToolError.checksum(source.label)
             }
             return hash
-        case .single(let url):
+        case .single, .sidecar:
+            let url: URL
+            if case .single(let explicit) = source.check { url = explicit } else { url = URL(string: final.absoluteString + ".sha256")! }
             let (data, response) = try await URLSession.shared.data(from: url)
             try Self.checkStatus(response)
             guard let hash = Checksum.single(in: String(decoding: data, as: UTF8.self)) else {
