@@ -61,6 +61,7 @@ struct HomeView: View {
                     systemImage: "arrow.down.circle",
                     description: Text("Paste a link above to save a video or just its audio.")
                 )
+                .frame(maxHeight: .infinity)
             } else {
                 List(selection: $model.selection) {
                     let entries = QueueEntry.group(queue)
@@ -84,6 +85,7 @@ struct HomeView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onPasteCommand(of: [.plainText, .url]) { providers in
             Task { @MainActor in
                 for provider in providers {
