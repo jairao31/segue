@@ -120,16 +120,3 @@ public struct Pager: Equatable, Sendable {
         return min(start, total)..<min(start + pageSize, total)
     }
 }
-
-/// Folder names made from playlist titles.
-public enum FolderName {
-    /// Safe on disk: no slashes or colons, no leading dots, trimmed, and not too long.
-    public static func sanitize(_ title: String, fallback: String = "Playlist") -> String {
-        let bad = CharacterSet(charactersIn: "/\\:\u{0}").union(.controlCharacters)
-        var name = title.components(separatedBy: bad).joined(separator: "-")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        while name.hasPrefix(".") { name.removeFirst() }
-        name = String(name.prefix(100)).trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? fallback : name
-    }
-}

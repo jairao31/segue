@@ -416,11 +416,6 @@ struct PlaylistSheet: View {
         @Bindable var composer = composer
         return VStack(spacing: Space.md) {
             HStack(spacing: Space.md) {
-                Toggle("Create a folder named after this playlist", isOn: Binding(
-                    get: { Preferences.folderPerPlaylist },
-                    set: { Preferences.folderPerPlaylist = $0 }
-                ))
-                .lineLimit(1)
                 Spacer()
                 Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
                     .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")

@@ -357,12 +357,4 @@ import Testing
         selection.toggle("v1")
         #expect(selection.count == 0)
     }
-
-    @Test func folderNamesAreSafe() {
-        #expect(FolderName.sanitize("Road/Trip: 2026") == "Road-Trip- 2026")
-        #expect(FolderName.sanitize("  ..hidden ") == "hidden")
-        #expect(FolderName.sanitize("///") == "---")
-        #expect(FolderName.sanitize("   ") == "Playlist")
-        #expect(FolderName.sanitize(String(repeating: "a", count: 300)).count == 100)
-    }
 }

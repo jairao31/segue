@@ -209,7 +209,7 @@ enum SelfTest {
         check("with a limit of 1, never more than 1 download runs", peak == 1, "peak \(peak)")
         let entire = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID != first && !$0.batchID.isEmpty && $0.state == .done }
         check("Download Entire Playlist queues every available item", entire.count >= 3)
-        check("a playlist saves into a folder named after it", !entire.isEmpty && entire.allSatisfy { $0.subfolder == "Stub Playlist" && $0.filePath.contains("/Stub Playlist/") })
+        check("a playlist saves straight into the chosen Save folder", !entire.isEmpty && entire.allSatisfy { ($0.filePath as NSString).deletingLastPathComponent == Preferences.saveFolder.path })
         Preferences.testLimit = nil
 
         // S-013: pause and resume
