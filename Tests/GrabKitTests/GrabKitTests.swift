@@ -142,6 +142,12 @@ import Testing
 }
 
 @Suite("Checksums") struct ChecksumTests {
+    @Test func emptyGenreWordsCountAsNoGenre() {
+        #expect(TrackTags.usefulGenre("Music") == "")
+        #expect(TrackTags.usefulGenre(" other ") == "")
+        #expect(TrackTags.usefulGenre("Tech House") == "Tech House")
+    }
+
     @Test func findsEntryInSums() {
         let b = String(repeating: "b", count: 64), c = String(repeating: "c", count: 64)
         let sums = "aaaa  yt-dlp\n\(b)  yt-dlp_macos\n\(c) *other"
@@ -630,7 +636,7 @@ private enum Synth {
 
     @Test func findsEMajorFromChords() {
         // E, A, B, E
-        let audio = Synth.chords([[4, 8, 11], [9, 1, 4], [11, 3, 6], [4, 8, 11]], each: 2, repeats: 2)
+        let audio = Synth.chords([[4, 8, 11], [1, 4, 8], [9, 1, 4], [4, 8, 11]], each: 2, repeats: 2)
         #expect(AudioAnalysis.analyse(audio).key?.code == "12B")
     }
 

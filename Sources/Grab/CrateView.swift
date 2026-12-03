@@ -14,7 +14,7 @@ struct CrateView: View {
     }
 
     private var genres: [String] {
-        Array(Set(tracks.map(\.genre).filter { !$0.isEmpty })).sorted()
+        Array(Set(tracks.map(\.shownGenre).filter { !$0.isEmpty })).sorted()
     }
 
     private var selection: Binding<PersistentIdentifier?> {
@@ -158,7 +158,7 @@ struct CrateView: View {
             }
             .width(min: 56, ideal: 64)
             TableColumn("Genre", value: \.genre) { track in
-                Text(track.genre).lineLimit(1).foregroundStyle(.secondary)
+                Text(track.shownGenre).lineLimit(1).foregroundStyle(.secondary)
             }
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
@@ -209,12 +209,13 @@ struct MixFinderPanel: View {
 
     private func header(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text(track.title).font(.headline).lineLimit(2)
-            if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary) }
-            HStack(spacing: Space.sm) {
+            Text(track.title).font(.title3.bold()).lineLimit(3)
+            if !track.artist.isEmpty { Text(track.artist).font(.body).foregroundStyle(.secondary).lineLimit(2) }
+            HStack(spacing: Space.md) {
                 KeyBadge(key: track.key)
-                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").monospacedDigit() }
+                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
             }
+            .padding(.top, Space.xs)
         }
     }
 
@@ -239,10 +240,18 @@ struct MixFinderPanel: View {
     }
 
     private func group(_ title: String, _ items: [MixSuggestion], _ byID: [String: Track]) -> some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            Text("\(title) (\(items.count))").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Space.md) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.headline)
+                Spacer()
+                Text("\(items.count)").foregroundStyle(.secondary).monospacedDigit()
+            }
+            Divider()
             ForEach(items.prefix(30), id: \.id) { item in
-                if let track = byID[item.id] { SuggestionRow(track: track, suggestion: item) }
+                if let track = byID[item.id] {
+                    SuggestionRow(track: track, suggestion: item)
+                    if item.id != items.prefix(30).last?.id { Divider() }
+                }
             }
             if items.count > 30 { Text("and \(items.count - 30) more").foregroundStyle(.secondary) }
         }
@@ -250,7 +259,7 @@ struct MixFinderPanel: View {
 
     private var practice: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            Text("Practice").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Practice").font(.headline)
             Button("Pick a Practice Pair", systemImage: "dice") { model.pickPracticePair() }
                 .help("Two tracks with close tempos and a safe key move (⇧⌘P)")
             if let message = model.practiceMessage {
@@ -270,10 +279,13 @@ private struct SuggestionRow: View {
     var body: some View {
         Button { model.crateSelection = track.uuid } label: {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(track.title).lineLimit(1)
-                Text("\(track.key?.code ?? "") · \(suggestion.move.reason)")
+                Text(track.title).font(.body.weight(.medium)).lineLimit(2)
+                HStack(spacing: Space.sm) {
+                    KeyBadge(key: track.key)
+                    tempo
+                }
+                Text(suggestion.move.reason.prefix(1).uppercased() + suggestion.move.reason.dropFirst())
                     .font(.callout).foregroundStyle(.secondary)
-                tempo
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
@@ -291,7 +303,7 @@ private struct SuggestionRow: View {
                       systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.secondary)
             } else {
-                Text(text).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                Text(text).font(.callout.weight(.medium)).monospacedDigit()
             }
         } else {
             Text("Tempo unknown").font(.callout).foregroundStyle(.secondary)

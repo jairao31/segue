@@ -104,13 +104,16 @@ final class Track {
         self.analysisState = (info.key != nil && info.bpm != nil) ? 1 : 0
     }
 
+    /// The genre without empty words like "Music".
+    var shownGenre: String { TrackTags.usefulGenre(genre) }
+
     var key: CamelotKey? { keyCode.isEmpty ? nil : CamelotKey(keyCode) }
     var bpmValue: Double? { bpm > 0 ? bpm : nil }
     var fileURL: URL { URL(fileURLWithPath: path) }
     var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
 
     var entry: CrateEntry {
-        CrateEntry(id: uuid.uuidString, title: title, artist: artist, genre: genre, key: key, bpm: bpmValue)
+        CrateEntry(id: uuid.uuidString, title: title, artist: artist, genre: shownGenre, key: key, bpm: bpmValue)
     }
 }
 

@@ -26,6 +26,13 @@ public enum TrackTags {
     /// File types Grab adds to the Crate from a folder.
     public static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "aif", "aiff", "ogg", "opus"]
 
+    /// Downloads and library apps often tag everything "Music" or "Other". That says nothing, so it counts as no genre.
+    public static func usefulGenre(_ genre: String) -> String {
+        let generic: Set = ["music", "other", "unknown", "genre", "none", "misc", "audio", "unclassified"]
+        let text = genre.trimmingCharacters(in: .whitespacesAndNewlines)
+        return generic.contains(text.lowercased()) ? "" : text
+    }
+
     public static func isAudio(_ path: String) -> Bool {
         audioExtensions.contains(URL(fileURLWithPath: path).pathExtension.lowercased())
     }
@@ -49,7 +56,7 @@ public enum TrackTags {
         func first(_ names: [String]) -> String? { names.compactMap { tags[$0] }.first { !$0.isEmpty } }
         if let title = first(["title"]) { info.title = title }
         info.artist = first(["artist", "album_artist"]) ?? ""
-        info.genre = first(["genre"]) ?? ""
+        info.genre = usefulGenre(first(["genre"]) ?? "")
         info.bpm = first(["tbpm", "bpm", "tempo"]).flatMap { Double($0) }.flatMap { $0 > 0 ? $0 : nil }
         info.key = first(["tkey", "initialkey", "initial_key", "key"]).flatMap { CamelotKey($0) }
         return info

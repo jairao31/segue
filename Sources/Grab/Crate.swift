@@ -283,6 +283,16 @@ extension AppModel {
     }
 
     /// The Analyse Again command: look at the selected track once more and replace its key and tempo.
+    /// Looks at every track once more and replaces its key and tempo. Use it after the analysis got better.
+    func analyseAllAgain() {
+        let all = tracks.filter { $0.fileExists }
+        analysisTask?.cancel()
+        analysisTask = Task { @MainActor [weak self] in
+            await self?.analyse(all, force: true)
+            self?.analysisTask = nil
+        }
+    }
+
     func analyseAgain(_ track: Track) {
         Task { await analyse([track], force: true) }
     }

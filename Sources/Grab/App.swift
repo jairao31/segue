@@ -83,6 +83,9 @@ struct GrabApp: App {
                 Button("Analyse Track Again") { if let t = model.selectedTrack { model.analyseAgain(t) } }
                     .keyboardShortcut("a", modifiers: [.command, .option])
                     .disabled(model.selectedTrack == nil)
+                Button("Analyse All Tracks Again") { model.analyseAllAgain() }
+                    .keyboardShortcut("a", modifiers: [.command, .option, .shift])
+                    .disabled(!model.hasTracks)
                 Button("Clear Crate…") { model.asksToClearCrate = true }
                     .keyboardShortcut(.delete, modifiers: [.command, .option, .shift])
                     .disabled(!model.hasTracks)
