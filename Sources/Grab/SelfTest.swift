@@ -462,6 +462,35 @@ enum SelfTest {
         model.pickPracticePair(showCrate: false)
         check("picking tracks for a drill does not change the page", model.sidebar == .crate && (model.practicePair != nil || model.practiceMessage != nil))
 
+        // Sets
+        let setTracks = tracks().filter { ["One", "Two", "Three", "Four"].contains($0.title) }
+        check("the Crate has tracks to plan a set with", setTracks.count == 4)
+        model.addToCurrentSet([setTracks[0]])
+        check("adding a track makes Set 1 when there is none", model.sets.count == 1 && model.currentSet?.name == "Set 1" && model.currentSet?.trackIDs.count == 1)
+        model.addToCurrentSet(setTracks)
+        check("a track already in the set is not added twice", model.currentSet?.trackIDs.count == 4)
+        if let set = model.currentSet {
+            let before = model.items(of: set).map(\.title)
+            model.moveTracks(in: set, from: IndexSet(integer: 0), to: 4)
+            check("a track can be moved to the end of the set", model.items(of: set).map(\.title) == Array(before.dropFirst()) + [before[0]])
+            model.suggestOrderForCurrentSet()
+            let ordered = model.items(of: set).map(\.setItem)
+            check("Suggest Order keeps every track and starts with the slowest",
+                  ordered.count == 4 && ordered.first?.bpm == ordered.compactMap(\.bpm).min())
+            let file = URL(fileURLWithPath: "/tmp/Grab-set-test.m3u8")
+            try? fm.removeItem(at: file)
+            check("a set exports as a playlist file", model.writePlaylist(for: set, to: file))
+            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            check("the playlist lists every track in order", text.hasPrefix("#EXTM3U") && ordered.allSatisfy { text.contains($0.path) })
+            if let first = ordered.first, let track = model.track(UUID(uuidString: first.id)!) {
+                model.remove(track, from: set)
+                check("a track can be removed from a set and stays in the Crate", set.trackIDs.count == 3 && model.track(track.uuid) != nil)
+            }
+            model.currentSetID = set.uuid
+            model.deleteCurrentSet()
+            check("deleting a set keeps the tracks", model.sets.isEmpty && tracks().count > 4)
+        }
+
         // Clear Crate
         model.asksToClearCrate = true
         check("Clear Crate asks first and removes nothing yet", model.asksToClearCrate && !tracks().isEmpty)

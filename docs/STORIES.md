@@ -463,6 +463,33 @@ Acceptance:
 - [unit] Related links point to real terms; search finds by name and text.
 Status: done
 
+## M9 Sets
+
+### S-043 Plan a set
+As the user, I make a set, add tracks from the Crate (⌥⌘S, the context menu, or Add Tracks), drag them into order, and see how each join will sound.
+Acceptance:
+- [unit] Joins are smooth, bold or risky by key move and tempo gap.
+- [self] Adding makes Set 1, never twice, move, remove, delete keep the tracks.
+- [snap] sets-light.png and sets-dark.png.
+Status: done
+
+### S-044 Suggest an order
+As the user, I press Suggest Order and the set starts at the slowest track and keeps every join as smooth as it can.
+Acceptance:
+- [unit] No risky joins when a smooth order exists.
+Status: done
+
+### S-045 Export a set as a playlist
+As the user, I save a set as an .m3u8 playlist and open it in rekordbox.
+Acceptance:
+- [unit] The file has an extended M3U header, a line per track, and skips tracks without a file.
+- [manual] Open the file in rekordbox and check the tracks load.
+Status: done (rekordbox loading not yet tried)
+
+### S-046 Practise a join
+As the user, I choose Practise on a join and the Learn drills open with those two tracks.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

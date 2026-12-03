@@ -704,3 +704,41 @@ private enum Synth {
         #expect(Glossary.search("", in: .keys).allSatisfy { $0.group == .keys })
     }
 }
+
+@Suite("Set planner") struct SetPlannerTests {
+    func item(_ id: String, _ key: String?, _ bpm: Double?, seconds: Int = 300) -> SetItem {
+        SetItem(id: id, title: id, artist: "A", key: key.flatMap { CamelotKey($0) }, bpm: bpm, durationSeconds: seconds, path: "/m/\(id).mp3")
+    }
+
+    @Test func joinsAreJudgedByKeyAndTempo() {
+        #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "9A", 126)).level == .smooth)
+        #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "10A", 126)).level == .bold)
+        #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "2B", 126)).level == .risky)
+        #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "8A", 140)).level == .risky)
+        #expect(SetPlanner.join(from: item("a", nil, 124), to: item("b", "8A", 124)).level == .risky)
+        #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "9A", 126)).bpmDifference == 2)
+    }
+
+    @Test func orderStartsSlowAndKeepsJoinsSmooth() {
+        let tracks = [item("hi", "8A", 130), item("lo", "7A", 122), item("mid", "8A", 126), item("odd", "2B", 128), item("mid2", "9A", 127)]
+        let order = SetPlanner.suggestedOrder(tracks)
+        #expect(order.first?.id == "lo" && Set(order.map(\.id)) == Set(tracks.map(\.id)))
+        #expect(SetPlanner.riskyCount(order) <= SetPlanner.riskyCount(tracks))
+        let smoothOnly = [item("a", "8A", 124), item("c", "9A", 128), item("b", "8A", 126), item("d", "9A", 124)]
+        #expect(SetPlanner.riskyCount(SetPlanner.suggestedOrder(smoothOnly)) == 0)
+    }
+
+    @Test func totalsAndExport() {
+        let tracks = [item("one", "8A", 124, seconds: 200), item("two", "9A", 126, seconds: 250)]
+        #expect(SetPlanner.totalSeconds(tracks) == 450)
+        let m3u = SetPlanner.m3u(tracks)
+        #expect(m3u.hasPrefix("#EXTM3U\n#EXTINF:200,A - one\n/m/one.mp3\n"))
+        #expect(m3u.hasSuffix("/m/two.mp3\n"))
+    }
+
+    @Test func tracksWithoutFilesAreLeftOutOfTheExport() {
+        let missing = SetItem(id: "x", title: "x")
+        #expect(SetPlanner.m3u([missing]) == "#EXTM3U\n")
+    }
+}
+

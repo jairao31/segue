@@ -122,6 +122,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case home
     case crate
     case learn
+    case sets
 
     var id: String { rawValue }
 
@@ -130,6 +131,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .home: "Downloads"
         case .crate: "Crate"
         case .learn: "Learn"
+        case .sets: "Sets"
         }
     }
 
@@ -138,8 +140,21 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .home: "arrow.down.circle"
         case .crate: "music.note.list"
         case .learn: "graduationcap"
+        case .sets: "list.number"
         }
     }
+}
+
+/// An ordered plan of tracks to play, made from the Crate.
+@Model
+final class MixSet {
+    var uuid: UUID = UUID()
+    var name: String = ""
+    var createdAt: Date = Date.now
+    /// `Track.uuid` strings, in play order.
+    var trackIDs: [String] = []
+
+    init(name: String) { self.name = name }
 }
 
 /// App-wide state that menus, toolbars, and views share.
@@ -185,6 +200,14 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    /// The set open on the Sets page.
+    var currentSetID: UUID?
+    var asksToDeleteSet = false
+    /// Name being typed for a new or renamed set. Nil when no alert is open.
+    var setNameDraft: String?
+    var setNameRenames = false
+    var showsAddToSet = false
+    var setStatus: String?
     /// Which part of the Learn page is open.
     var learnSection: LearnSection = .deck
     /// The drill open on the Drills section, by `Drill.id`.

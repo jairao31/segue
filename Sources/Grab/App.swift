@@ -49,6 +49,8 @@ struct GrabApp: App {
                     .keyboardShortcut("2")
                 Button("Show Learn") { model.sidebar = .learn }
                     .keyboardShortcut("3")
+                Button("Show Sets") { model.sidebar = .sets }
+                    .keyboardShortcut("4")
                 Divider()
                 Button("Deck Guide") { model.sidebar = .learn; model.learnSection = .deck }
                     .keyboardShortcut("1", modifiers: [.command, .option])
@@ -81,6 +83,23 @@ struct GrabApp: App {
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                 Button("Pick a Practice Pair") { model.pickPracticePair() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Add Track to Set") { if let t = model.selectedTrack { model.addToCurrentSet([t]) } }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .disabled(model.selectedTrack == nil)
+                Button("New Set…") { model.beginNewSet() }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
+                Button("Suggest Set Order") { model.suggestOrderForCurrentSet() }
+                    .keyboardShortcut("o", modifiers: [.command, .option])
+                    .disabled(model.currentSet == nil)
+                Button("Export Set as Playlist…") { model.exportCurrentSet() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    .disabled(model.currentSet == nil)
+                Button("Rename Set…") { model.beginRenameSet() }
+                    .disabled(model.currentSet == nil)
+                Button("Delete Set…") { model.asksToDeleteSet = true }
+                    .keyboardShortcut(.delete, modifiers: [.control, .command])
+                    .disabled(model.currentSet == nil)
+                Divider()
                 Button("Remove from Crate") { if let t = model.selectedTrack { model.removeFromCrate(t) } }
                     .keyboardShortcut(.delete, modifiers: [.command, .option])
                     .disabled(model.selectedTrack == nil)
@@ -155,7 +174,7 @@ enum Store {
 
     static func makeContainer() -> ModelContainer {
         do {
-            return try ModelContainer(for: Download.self, Track.self, configurations: ModelConfiguration(url: url))
+            return try ModelContainer(for: Download.self, Track.self, MixSet.self, configurations: ModelConfiguration(url: url))
         } catch {
             fatalError("Could not open the database at \(url.path): \(error)")
         }

@@ -85,6 +85,14 @@ enum SeedData {
                                            bpm: item.4 > 0 ? item.4 : nil, key: CamelotKey(item.3), durationSeconds: item.5)))
         }
         try? context.save()
+        // A set with one join of each kind.
+        let seeded = (try? context.fetch(FetchDescriptor<Track>())) ?? []
+        let order = ["Sunday Light", "Low Tide", "Midnight Drive", "Backseat", "Paper Planes", "Static", "Warehouse 12"]
+        let warmUp = MixSet(name: "Friday Warm-Up")
+        warmUp.trackIDs = order.compactMap { title in seeded.first { $0.title == title }?.uuid.uuidString }
+        context.insert(warmUp)
+        model.currentSetID = warmUp.uuid
+        try? context.save()
         if let first = (try? context.fetch(FetchDescriptor<Track>()))?.first(where: { $0.title == "Midnight Drive" }) {
             model.crateSelection = first.uuid
         }

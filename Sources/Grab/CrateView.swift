@@ -153,6 +153,16 @@ struct CrateView: View {
             if let track = tracks.first(where: { ids.contains($0.persistentModelID) }) {
                 Button("Show in Finder") { model.revealTrack(track) }
                     .disabled(!track.fileExists)
+                Menu("Add to Set") {
+                    ForEach(model.sets) { set in
+                        Button(set.name) { model.currentSetID = set.uuid; model.addToCurrentSet([track]) }
+                    }
+                    if !model.sets.isEmpty { Divider() }
+                    Button("New Set with This Track") {
+                        model.createSet(named: "Set \(model.sets.count + 1)")
+                        model.addToCurrentSet([track])
+                    }
+                }
                 Button("Analyse Again") { model.analyseAgain(track) }
                     .disabled(!track.fileExists)
                 Divider()

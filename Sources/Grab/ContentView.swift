@@ -20,6 +20,7 @@ struct ContentView: View {
                     case .home: HomeView()
                     case .crate: CrateView()
                     case .learn: LearnView()
+                    case .sets: SetsView()
                     }
                 }
             }
