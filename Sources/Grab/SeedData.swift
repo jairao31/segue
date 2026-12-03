@@ -70,6 +70,24 @@ enum SeedData {
             download.batchPosition = index
             if item.1 == .done { download.finishedAt = .now }
         }
+        // Tracks for the Crate: names are made up, keys and tempos are the kind a house set has.
+        let sampleTracks: [(String, String, String, String, Double, Int)] = [
+            ("Midnight Drive", "Nova Lane", "Tech House", "Am", 126, 372), ("Glass Rooms", "Nova Lane", "Tech House", "Em", 127, 330),
+            ("Low Tide", "Pier 9", "Deep House", "Dm", 124, 401), ("Paper Planes", "The Hollows", "House", "Am", 128, 359),
+            ("Static", "Pier 9", "Techno", "Fm", 132, 412), ("Sunday Light", "Mara Quill", "Melodic House", "Bbm", 122, 388),
+            ("Ocean Floor", "Mara Quill", "Deep House", "Bm", 125, 350), ("Neon Alley", "Kite & Co", "Tech House", "C", 126, 296),
+            ("Backseat", "Kite & Co", "House", "Em", 126, 341), ("Warehouse 12", "The Hollows", "Techno", "Abm", 135, 445),
+            ("Slow Burn", "Nova Lane", "Deep House", "Gm", 120, 367), ("Afterglow", "Mara Quill", "Melodic House", "F#m", 123, 402),
+            ("Untitled 4", "Unknown", "", "", 0, 280),
+        ]
+        for item in sampleTracks {
+            context.insert(Track(TrackInfo(path: "/tmp/Grab-seed-files/\(item.0).mp3", title: item.0, artist: item.1, genre: item.2,
+                                           bpm: item.4 > 0 ? item.4 : nil, key: CamelotKey(item.3), durationSeconds: item.5)))
+        }
+        try? context.save()
+        if let first = (try? context.fetch(FetchDescriptor<Track>()))?.first(where: { $0.title == "Midnight Drive" }) {
+            model.crateSelection = first.uuid
+        }
         // Older downloads do not show on Home.
         make("Spring", .video, .done, minutesAgo: 60 * 26, progress: 1,
              path: file("Spring.mp4", bytes: 31_000_000), size: 31_000_000, finished: true)

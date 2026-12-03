@@ -408,3 +408,172 @@ import Testing
         #expect(DuplicateFinder.uniqueName("Free.mp3") { taken.contains($0) } == "Free.mp3")
     }
 }
+
+@Suite("Camelot keys") struct CamelotTests {
+    @Test func rekordboxNamesMapToCodes() {
+        let expected = ["Em": "9A", "Am": "8A", "Fm": "4A", "F#m": "11A", "Abm": "1A", "Ebm": "2A", "Bbm": "3A",
+                        "Dbm": "12A", "Cm": "5A", "Dm": "7A", "Bm": "10A", "Gm": "6A", "Ab": "4B", "C": "8B",
+                        "G": "9B", "B": "1B", "F#": "2B", "E": "12B"]
+        for (name, code) in expected {
+            #expect(CamelotKey(name)?.code == code, "\(name)")
+        }
+    }
+
+    @Test func otherSpellingsMeanTheSameKey() {
+        #expect(CamelotKey("G#m")?.code == "1A")
+        #expect(CamelotKey("C#m")?.code == "12A")
+        #expect(CamelotKey("Gb")?.code == "2B")
+        #expect(CamelotKey("F♯ minor")?.code == "11A")
+        #expect(CamelotKey("E flat major")?.code == "5B")
+        #expect(CamelotKey("a minor")?.code == "8A")
+        #expect(CamelotKey("8a")?.code == "8A")
+        #expect(CamelotKey("12B")?.name == "E")
+    }
+
+    @Test func notKeysAreRejected() {
+        for text in ["", "H", "13A", "0B", "Hm", "H#", "X minor", "hello"] { #expect(CamelotKey(text) == nil, "\(text)") }
+    }
+
+    @Test func everyKeyRoundTrips() {
+        for number in 1...12 {
+            for minor in [true, false] {
+                let key = CamelotKey(number: number, isMinor: minor)!
+                #expect(CamelotKey(key.name) == key)
+                #expect(CamelotKey(key.code) == key)
+            }
+        }
+    }
+
+    @Test func movesWrapAroundTheWheel() {
+        let a12 = CamelotKey("12A")!
+        #expect(a12.shifted(by: 1).code == "1A")
+        #expect(CamelotKey("1A")!.shifted(by: -1).code == "12A")
+        #expect(CamelotKey("8A")!.shifted(by: 2).code == "10A")
+        #expect(CamelotKey("8A")!.shifted(by: -5).code == "3A")
+        #expect(CamelotKey("8A")!.shifted(by: -3).code == "5A")
+    }
+
+    @Test func safeMovesAreFourKeys() {
+        let eight = CamelotKey("8A")!
+        let safe = MixFinder.compatibleKeys(of: eight).map(\.code).sorted()
+        #expect(safe == ["7A", "8A", "8B", "9A"])
+        #expect(MixMove.between(eight, CamelotKey("9A")!) == .oneStepUp)
+        #expect(MixMove.between(eight, CamelotKey("8B")!) == .relative)
+        #expect(MixMove.between(eight, CamelotKey("10A")!) == .energyBoost)
+        #expect(MixMove.between(eight, CamelotKey("3A")!) == .jawsMix)
+        #expect(MixMove.between(eight, CamelotKey("5A")!) == .payAttention)
+        #expect(MixMove.between(eight, CamelotKey("4B")!) == nil)
+    }
+}
+
+@Suite("Mix Finder") struct MixFinderTests {
+    private func c(_ id: String, _ key: String?, _ bpm: Double?) -> MixCandidate {
+        MixCandidate(id: id, key: key.flatMap { CamelotKey($0) }, bpm: bpm)
+    }
+
+    @Test func safeFirstThenNearestTempo() {
+        let base = c("base", "8A", 126)
+        let all = [base, c("far", "9A", 140), c("same", "8A", 128), c("boost", "10A", 126), c("near", "9A", 127), c("none", "2B", 126)]
+        let result = MixFinder.suggestions(for: base, in: all)
+        #expect(result.map(\.id) == ["same", "near", "far", "boost"])
+        #expect(result[0].move == .sameKey && result[0].bpmDifference == 2)
+        #expect(result[2].tempoIsFar && !result[1].tempoIsFar)
+    }
+
+    @Test func advancedMovesCanBeHidden() {
+        let base = c("base", "8A", 126)
+        let all = [base, c("boost", "10A", 126), c("safe", "7A", 126)]
+        #expect(MixFinder.suggestions(for: base, in: all, includeAdvanced: false).map(\.id) == ["safe"])
+    }
+
+    @Test func tracksWithoutAKeyGiveNothing() {
+        let base = c("base", nil, 126)
+        #expect(MixFinder.suggestions(for: base, in: [base, c("x", "8A", 126)]).isEmpty)
+    }
+
+    @Test func unknownTempoGoesLast() {
+        let base = c("base", "8A", 126)
+        let all = [base, c("blank", "8A", nil), c("known", "8A", 130)]
+        #expect(MixFinder.suggestions(for: base, in: all).map(\.id) == ["known", "blank"])
+    }
+
+    @Test func practicePairNeedsCloseTempoAndSafeKey() {
+        var rng = SystemRandomNumberGenerator()
+        let all = [c("a", "8A", 126), c("b", "9A", 127), c("c", "3B", 126), c("d", "8A", 140)]
+        let pair = PracticePair.pick(from: all, using: &rng)
+        #expect(pair.map { Set([$0.0.id, $0.1.id]) } == ["a", "b"])
+        #expect(PracticePair.pick(from: [c("a", "8A", 126), c("d", "8A", 140)], using: &rng) == nil)
+        #expect(PracticePair.pick(from: [], using: &rng) == nil)
+    }
+}
+
+@Suite("Crate import") struct CrateImportTests {
+    @Test func readsTagsFromProbeOutput() {
+        let json = #"{"format":{"duration":"187.4","tags":{"title":"Ocean","artist":"FISHER","genre":"House","TBPM":"128","TKEY":"Am"}}}"#
+        let info = TrackTags.parse(probeJSON: Data(json.utf8), path: "/m/Ocean.mp3")
+        #expect(info.title == "Ocean" && info.artist == "FISHER" && info.genre == "House")
+        #expect(info.bpm == 128 && info.key?.code == "8A" && info.durationSeconds == 187)
+    }
+
+    @Test func missingTagsGiveNoKeyAndNoTempo() {
+        let json = #"{"format":{"tags":{"title":"X","TBPM":"0","TKEY":"nonsense"}}}"#
+        let info = TrackTags.parse(probeJSON: Data(json.utf8), path: "/m/X.mp3")
+        #expect(info.bpm == nil && info.key == nil)
+        let bare = TrackTags.parse(probeJSON: Data("{}".utf8), path: "/m/Some Song.flac")
+        #expect(bare.title == "Some Song" && bare.artist == "" && bare.key == nil)
+        #expect(TrackTags.parse(probeJSON: Data("oops".utf8), path: "/m/a.mp3").title == "a")
+    }
+
+    @Test func audioFilesAreRecognized() {
+        #expect(TrackTags.isAudio("/a/b.MP3") && TrackTags.isAudio("/a/b.flac") && TrackTags.isAudio("/a/b.aiff"))
+        #expect(!TrackTags.isAudio("/a/b.jpg") && !TrackTags.isAudio("/a/b.txt") && !TrackTags.isAudio("/a/b"))
+    }
+
+    @Test func readsARekordboxExport() {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="rekordbox"/>
+        <COLLECTION Entries="2">
+        <TRACK TrackID="1" Name="Zoolander (Extended Mix)" Artist="Beave" Genre="Tech House" TotalTime="396" AverageBpm="132.00" Tonality="Em" Location="file://localhost/Users/jai/Music/Zoolander%20(Extended%20Mix).mp3"/>
+        <TRACK TrackID="2" Name="No Key" Artist="" AverageBpm="0.00" Location="file://localhost/Users/jai/Music/No%20Key.mp3"/>
+        </COLLECTION>
+        <PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Name="Playlist 1" Type="1" KeyType="0" Entries="1"><TRACK Key="1"/></NODE></NODE></PLAYLISTS>
+        </DJ_PLAYLISTS>
+        """
+        let tracks = RekordboxLibrary.parse(xml: Data(xml.utf8))
+        #expect(tracks.count == 2)
+        #expect(tracks[0].path == "/Users/jai/Music/Zoolander (Extended Mix).mp3")
+        #expect(tracks[0].bpm == 132 && tracks[0].key?.code == "9A" && tracks[0].durationSeconds == 396)
+        #expect(tracks[1].bpm == nil && tracks[1].key == nil)
+    }
+}
+
+@Suite("Crate filter") struct CrateFilterTests {
+    private let rows = [
+        CrateEntry(id: "1", title: "Ocean", artist: "FISHER", genre: "House", key: CamelotKey("Am"), bpm: 128),
+        CrateEntry(id: "2", title: "Café del Mar", artist: "Energy 52", genre: "Trance", key: CamelotKey("Em"), bpm: 136),
+        CrateEntry(id: "3", title: "Nothing Known", artist: "", genre: "", key: nil, bpm: nil),
+    ]
+
+    @Test func emptyFilterShowsEverything() {
+        #expect(CrateFilter().apply(to: rows).count == 3 && !CrateFilter().isActive)
+    }
+
+    @Test func searchIgnoresCaseAndAccents() {
+        var filter = CrateFilter()
+        filter.search = "cafe MAR"
+        #expect(filter.apply(to: rows).map(\.id) == ["2"])
+        filter.search = "fisher ocean"
+        #expect(filter.apply(to: rows).map(\.id) == ["1"])
+    }
+
+    @Test func filtersCombine() {
+        var filter = CrateFilter()
+        filter.keys = [CamelotKey("Am")!, CamelotKey("Em")!]
+        filter.minBPM = 130
+        #expect(filter.apply(to: rows).map(\.id) == ["2"])
+        filter.genre = "house"
+        #expect(filter.apply(to: rows).isEmpty)
+        #expect(filter.isActive)
+    }
+}

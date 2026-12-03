@@ -75,21 +75,59 @@ final class Download {
     var fileExists: Bool { fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
 }
 
+/// One music file in the Crate, with the BPM and key Grab could read for it.
+@Model
+final class Track {
+    var uuid: UUID = UUID()
+    var path: String = ""
+    var title: String = ""
+    var artist: String = ""
+    var genre: String = ""
+    /// Beats per minute. 0 means unknown.
+    var bpm: Double = 0
+    /// The Camelot code, such as "9A". Empty means unknown.
+    var keyCode: String = ""
+    var durationSeconds: Int = 0
+    var addedAt: Date = Date.now
+
+    init(_ info: TrackInfo) {
+        self.path = info.path
+        self.title = info.title
+        self.artist = info.artist
+        self.genre = info.genre
+        self.bpm = info.bpm ?? 0
+        self.keyCode = info.key?.code ?? ""
+        self.durationSeconds = info.durationSeconds
+    }
+
+    var key: CamelotKey? { keyCode.isEmpty ? nil : CamelotKey(keyCode) }
+    var bpmValue: Double? { bpm > 0 ? bpm : nil }
+    var fileURL: URL { URL(fileURLWithPath: path) }
+    var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
+
+    var entry: CrateEntry {
+        CrateEntry(id: uuid.uuidString, title: title, artist: artist, genre: genre, key: key, bpm: bpmValue)
+    }
+}
+
 /// The sidebar pages. Snapshot mode walks through every case.
 enum SidebarItem: String, CaseIterable, Identifiable {
     case home
+    case crate
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .home: "Home"
+        case .home: "Downloads"
+        case .crate: "Crate"
         }
     }
 
     var symbol: String {
         switch self {
         case .home: "arrow.down.circle"
+        case .crate: "music.note.list"
         }
     }
 }
@@ -123,6 +161,21 @@ final class AppModel {
         saveFolder = url
     }
 
+    // MARK: Crate state (the logic is in Crate.swift)
+
+    /// The selected Track, by `Track.uuid`.
+    var crateSelection: UUID?
+    var crateFilter = CrateFilter()
+    /// The key last clicked on the wheel. While set, the list shows it and its safe neighbours.
+    var wheelKey: CamelotKey?
+    /// Words about a running import ("Reading 12 of 80…"), or nil.
+    var crateStatus: String?
+    /// The last Practice Pair, by `Track.uuid`.
+    var practicePair: (UUID, UUID)?
+    /// Said when a Practice Pair cannot be found.
+    var practiceMessage: String?
+    var showsMixFinder = true
+
     /// While true, nothing new starts and running downloads are held.
     private(set) var queuePaused = false
     /// Downloads finished after this moment count toward the Dock bar of the current run.
@@ -139,6 +192,7 @@ final class AppModel {
         self.tools = tools
         composer.tools = tools
         engine.onChange = { [weak self] in self?.pump() }
+        engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
         engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }
         markInterrupted()
         Task { @MainActor [weak self] in

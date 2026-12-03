@@ -136,7 +136,7 @@ struct HomeView: View {
                  ? "Keep Both: save a numbered copy.\nReplace: old file goes to the Trash.\nSkip: download nothing."
                  : "Keep Both: save a numbered copy.\nReplace: old files go to the Trash.\nSkip Existing: get only the other \(prompt.total - prompt.duplicates).")
         }
-        .navigationTitle("Home")
+        .navigationTitle("Downloads")
         .gridArea("home")
     }
 

@@ -41,6 +41,13 @@ struct GrabApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             ToolbarCommands()
+            SidebarCommands()
+            CommandGroup(after: .sidebar) {
+                Button("Show Downloads") { model.sidebar = .home }
+                    .keyboardShortcut("1")
+                Button("Show Crate") { model.sidebar = .crate }
+                    .keyboardShortcut("2")
+            }
             CommandGroup(after: .pasteboard) {
                 Button("Paste Link") { model.pasteLink() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
@@ -55,6 +62,16 @@ struct GrabApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
+                Divider()
+                Button("Add Folder to Crate…") { model.chooseFolderToAdd() }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("Import rekordbox Collection…") { model.chooseRekordboxFile() }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Pick a Practice Pair") { model.pickPracticePair() }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Remove from Crate") { if let t = model.selectedTrack { model.removeFromCrate(t) } }
+                    .keyboardShortcut(.delete, modifiers: [.command, .option])
+                    .disabled(model.selectedTrack == nil)
                 Divider()
                 Button("Download Again") { if let d = model.selectedDownload { model.downloadAgain(d) } }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
@@ -117,7 +134,7 @@ enum Store {
 
     static func makeContainer() -> ModelContainer {
         do {
-            return try ModelContainer(for: Download.self, configurations: ModelConfiguration(url: url))
+            return try ModelContainer(for: Download.self, Track.self, configurations: ModelConfiguration(url: url))
         } catch {
             fatalError("Could not open the database at \(url.path): \(error)")
         }

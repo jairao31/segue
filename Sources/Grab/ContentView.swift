@@ -5,13 +5,22 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
 
+    @Query private var all: [Download]
+    var activeCount: Int { all.filter { $0.state.isActive }.count }
+
     var body: some View {
         Group {
             if model.tools.state != .ready || model.showSetupPreview {
                 SetupView()
             } else {
-                // One page, so no sidebar.
-                HomeView()
+                NavigationSplitView {
+                    sidebar
+                } detail: {
+                    switch model.sidebar ?? .home {
+                    case .home: HomeView()
+                    case .crate: CrateView()
+                    }
+                }
             }
         }
         .task {
@@ -23,6 +32,18 @@ struct ContentView: View {
             RealCheck.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
+    }
+}
+
+extension ContentView {
+    var sidebar: some View {
+        @Bindable var model = model
+        return List(SidebarItem.allCases, selection: $model.sidebar) { page in
+            Label(page.title, systemImage: page.symbol)
+                .badge(page == .home ? activeCount : 0)
+                .tag(page)
+        }
+        .navigationSplitViewColumnWidth(min: 180, ideal: 212)
     }
 }
 

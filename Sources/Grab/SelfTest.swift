@@ -157,6 +157,9 @@ enum SelfTest {
         try? context.save()
         check("a download left running comes back as Interrupted", model.markInterrupted() == 1 && running.state == .interrupted)
 
+        // S-028 to S-035 the Crate
+        await checkCrate(model)
+
         // Clear Finished
         let finishedBefore = downloads().filter { !$0.state.isActive }.count
         let activeBefore = downloads().filter { $0.state.isActive }.count
@@ -352,6 +355,97 @@ enum SelfTest {
 
 
     // MARK: History
+
+    // MARK: Crate
+
+    private static func checkCrate(_ model: AppModel) async {
+        let fm = FileManager.default
+        let context = model.context
+        func tracks() -> [Track] { (try? context.fetch(FetchDescriptor<Track>())) ?? [] }
+        func named(_ title: String) -> Track? { tracks().first { $0.title == title } }
+        let folder = URL(fileURLWithPath: "/tmp/Grab-crate-test", isDirectory: true)
+        try? fm.removeItem(at: folder)
+        try? fm.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
+        for name in ["Ana - One [8A 126].mp3", "Ben - Two [9A 127].mp3", "Cy - Three [3B 90].flac", "sub/Di - Four [Em 128].m4a",
+                     "Dee - Five.mp3", "notes.txt"] {
+            fm.createFile(atPath: folder.appending(path: name).path, contents: Data("x".utf8))
+        }
+        let before = tracks().count
+
+        // S-028 add a folder
+        let added = await model.addFolder(folder)
+        check("adding a folder lists its music, including subfolders", added == 5 && tracks().count == before + 5, "\(added)")
+        check("the key and tempo come from the tags", named("One")?.keyCode == "8A" && named("One")?.bpm == 126 && named("Four")?.keyCode == "9A")
+        check("a track without tags has no key and no tempo", named("Dee - Five")?.key == nil && named("Dee - Five")?.bpmValue == nil)
+        let again = await model.addFolder(folder)
+        check("adding the same folder again adds nothing", again == 0 && tracks().count == before + 5)
+
+        // S-029 rekordbox
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="2">
+        <TRACK TrackID="1" Name="Dee - Five" Artist="Dee" Genre="Techno" TotalTime="300" AverageBpm="124.00" Tonality="Am" Location="file://localhost\(folder.path.replacingOccurrences(of: " ", with: "%20"))/Dee%20-%20Five.mp3"/>
+        <TRACK TrackID="2" Name="Six" Artist="Eve" AverageBpm="130.00" Tonality="Fm" Location="file://localhost\(folder.path)/Six.mp3"/>
+        </COLLECTION></DJ_PLAYLISTS>
+        """
+        let xmlFile = folder.appending(path: "collection.xml")
+        try? xml.write(to: xmlFile, atomically: true, encoding: .utf8)
+        let imported = model.importRekordbox(xmlFile)
+        check("importing rekordbox adds the new track and fills what was missing",
+              imported == 1 && named("Six")?.keyCode == "4A" && named("Dee - Five")?.keyCode == "8A" && named("Dee - Five")?.bpm == 124,
+              "added \(imported), six \(named("Six")?.keyCode ?? "none"), five \(named("Dee - Five")?.keyCode ?? "none") \(named("Dee - Five")?.bpm ?? -1), titles \(tracks().map(\.title))")
+        check("importing the same collection again adds nothing", model.importRekordbox(xmlFile) == 0)
+
+        // S-031 and S-032 filters and wheel
+        let all = tracks()
+        model.resetCrateFilter()
+        check("an empty filter shows every track", model.visibleEntries(all).count == all.count)
+        model.chooseWheelKey(CamelotKey("8A")!)
+        let wheel = model.visibleEntries(all).map(\.title).sorted()
+        check("choosing 8A lists 8A, 7A, 9A, and 8B only", wheel == ["Dee - Five", "Four", "One", "Two"], wheel.joined(separator: ", "))
+        model.chooseWheelKey(CamelotKey("8A")!)
+        check("choosing the same key again shows everything", model.wheelKey == nil && model.visibleEntries(all).count == all.count)
+        model.crateFilter.minBPM = 127
+        model.crateFilter.search = "FOUR"
+        check("filters and search combine", model.visibleEntries(all).map(\.title) == ["Four"])
+        model.resetCrateFilter()
+
+        // S-033 Mix Finder
+        if let one = named("One") {
+            let found = model.suggestions(for: one, includeAdvanced: true)
+            let titles = found.compactMap { suggestion in all.first { $0.uuid.uuidString == suggestion.id }?.title }
+            check("the Mix Finder puts the same key first, then the nearest step", titles.prefix(2) == ["Dee - Five", "Two"] && found.first?.move == .sameKey && found.dropFirst().first?.move == .oneStepUp && found.dropFirst().first?.bpmDifference == 1, titles.joined(separator: ", "))
+            check("the Mix Finder leaves out keys that do not fit", !titles.contains("Three"))
+        } else { check("the Mix Finder has a track to start from", false) }
+
+        // S-034 practice pair
+        model.pickPracticePair()
+        let pair = model.practicePair
+        let pairTitles = [pair?.0, pair?.1].compactMap { id in id.flatMap { model.track($0)?.title } }
+        check("a Practice Pair is two different tracks that fit", pair != nil && pair?.0 != pair?.1 && !pairTitles.contains("Three"), pairTitles.joined(separator: ", "))
+        check("the Practice Pair selects its first track", model.crateSelection == pair?.0)
+
+        // S-035 a finished audio download joins the Crate
+        let composer = model.composer
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+        composer.text = "https://youtu.be/crate-dl-01"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let countBefore = tracks().count
+        if let item = model.startDownloadFromComposer() {
+            _ = await waitUntil(15) { item.state == .done }
+            _ = await waitUntil(10) { tracks().count == countBefore + 1 }
+            check("a finished audio download joins the Crate", tracks().contains { $0.path == item.filePath })
+            check("adding the same file again does not duplicate it", model.addTracks([TrackInfo(path: item.filePath)]) == 0)
+        } else { check("an audio download starts for the Crate", false) }
+
+        // Remove
+        if let five = named("Dee - Five") {
+            let count = tracks().count
+            model.crateSelection = five.uuid
+            model.removeFromCrate(five)
+            check("Remove from Crate takes the track out and keeps the file", tracks().count == count - 1 && model.crateSelection == nil && fm.fileExists(atPath: folder.appending(path: "Dee - Five.mp3").path))
+        }
+    }
 
     // MARK: Duplicates and speed limit
 

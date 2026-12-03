@@ -21,7 +21,7 @@ enum StubTools {
         try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
         write(ytDlp, named: "yt-dlp", in: directory)
         write("#!/bin/bash\necho \"stub converter\"\n", named: "ffmpeg", in: directory)
-        write("#!/bin/bash\necho \"stub probe\"\n", named: "ffprobe", in: directory)
+        write(ffprobe, named: "ffprobe", in: directory)
     }
 
     private static func write(_ script: String, named name: String, in directory: URL) {
@@ -29,6 +29,25 @@ enum StubTools {
         try? script.write(to: url, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     }
+
+    /// Reads "Artist - Title [Em 126].mp3" and answers like the real probe tool, with a key and tempo tag.
+    private static let ffprobe = #"""
+    #!/bin/bash
+    for a in "$@"; do
+      if [ "$a" = "-show_format" ]; then
+        path="${@: -1}"
+        base="$(basename "$path")"; name="${base%.*}"
+        if [[ "$name" =~ ^(.*)\ -\ (.*)\ \[([^\ ]+)\ ([0-9.]+)\]$ ]]; then
+          printf '{"format":{"duration":"200.0","tags":{"title":"%s","artist":"%s","genre":"House","TBPM":"%s","TKEY":"%s"}}}\n' \
+            "${BASH_REMATCH[2]}" "${BASH_REMATCH[1]}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[3]}"
+        else
+          printf '{"format":{"duration":"60.0","tags":{}}}\n'
+        fi
+        exit 0
+      fi
+    done
+    echo "stub probe"
+    """#
 
     private static let ytDlp = #"""
     #!/bin/bash

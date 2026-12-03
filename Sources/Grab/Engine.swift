@@ -22,6 +22,8 @@ final class DownloadEngine {
     private var running: [UUID: Running] = [:]
     /// Called when a download ends, so the queue can start the next one.
     var onChange: (() -> Void)?
+    /// Called when a download ends with a file.
+    var onFinished: ((Download) -> Void)?
     /// Called once per download when a failure looks like a site change. The handler updates and requeues.
     var onSiteChange: ((Download) -> Void)?
     private var updateGuard = AutoUpdateGuard()
@@ -154,6 +156,8 @@ final class DownloadEngine {
                 download.progress = 1
                 download.finishedAt = .now
                 download.state = .done
+                try? run.context.save()
+                onFinished?(download)
             } else if staged != nil {
                 fail(download, "Grab can't write to the Save folder.", run.context)
                 onChange?()
