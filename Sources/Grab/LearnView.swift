@@ -63,7 +63,7 @@ struct DeckGuideView: View {
                                        description: Text("Click any part of the controller to see what it does."))
             }
             Spacer(minLength: 0)
-            Text("A simplified picture, based on Pioneer's layout. Your unit's manual has the last word.")
+            Text("A simplified drawing of the controller's top face. The manual that came with your unit has the last word.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,7 +93,7 @@ struct DeckDiagram: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(width: width * 0.06, height: height * 0.03)
-                        .offset(x: width * 0.47, y: height * (row.y - 0.015)) // grid: ok drawing positions come from fractions of the picture
+                        .offset(x: width * (DeckLayout.mixerRowLabelX - 0.03), y: height * (row.y - 0.015)) // grid: ok drawing positions come from fractions of the picture
                 }
                 ForEach(DeckLayout.controls.filter { DeckLayout.captioned[$0.id] != nil }) { control in
                     Text(DeckLayout.captioned[control.id] ?? "")
