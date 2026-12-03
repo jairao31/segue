@@ -38,6 +38,12 @@ struct HomeView: View {
             Text(section.title)
             Text("\(count)").foregroundStyle(.tertiary).monospacedDigit()
             Spacer()
+            if section == .finished {
+                Button("Clear", systemImage: "xmark.circle") { model.clearFinished() }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .help("Take finished downloads off this list. The files stay in your folder (⌘K)")
+            }
             if isFirstActive {
                 Button(model.queuePaused ? "Resume All" : "Pause All",
                        systemImage: model.queuePaused ? "play.fill" : "pause.fill") {

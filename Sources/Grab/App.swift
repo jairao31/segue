@@ -62,6 +62,9 @@ struct GrabApp: App {
                     .keyboardShortcut(.delete, modifiers: .command)
                 Button("Remove and Move File to Trash") { if let d = model.selectedDownload { model.remove(d, trashFile: true) } }
                     .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                Button("Clear Finished") { model.clearFinished() }
+                    .keyboardShortcut("k")
+                    .disabled(!model.hasFinished)
                 Divider()
                 Button("Update Downloader") { Task { if await model.tools.checkForUpdate() != nil { await model.tools.updateDownloader() } } }
                     .keyboardShortcut("u", modifiers: [.command, .option])

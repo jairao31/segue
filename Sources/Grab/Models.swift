@@ -439,6 +439,24 @@ final class AppModel {
         try? context.save()
     }
 
+    /// Whether anything on the list has ended, so Clear Finished has something to do.
+    var hasFinished: Bool {
+        ((try? context.fetch(FetchDescriptor<Download>())) ?? []).contains { !$0.state.isActive }
+    }
+
+    /// Takes every ended download (done, failed, cancelled) off the list. Files stay where they are.
+    /// Running and waiting downloads are left alone. Returns how many rows went.
+    @discardableResult
+    func clearFinished() -> Int {
+        let ended = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.state.isActive }
+        for download in ended {
+            if selection == download.uuid { selection = nil }
+            context.delete(download)
+        }
+        try? context.save()
+        return ended.count
+    }
+
     /// Adds a new queued download for the same link and choices.
     @discardableResult
     func downloadAgain(_ download: Download) -> Download? {

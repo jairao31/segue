@@ -156,6 +156,15 @@ enum SelfTest {
         context.insert(running)
         try? context.save()
         check("a download left running comes back as Interrupted", model.markInterrupted() == 1 && running.state == .interrupted)
+
+        // Clear Finished
+        let finishedBefore = downloads().filter { !$0.state.isActive }.count
+        let activeBefore = downloads().filter { $0.state.isActive }.count
+        let filesBefore = ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).count
+        let cleared = model.clearFinished()
+        check("Clear Finished removes every ended row", finishedBefore > 0 && cleared == finishedBefore && downloads().allSatisfy { $0.state.isActive })
+        check("Clear Finished leaves waiting and running rows", downloads().count == activeBefore)
+        check("Clear Finished keeps the files", ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).count == filesBefore)
     }
 
 
