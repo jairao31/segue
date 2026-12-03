@@ -32,9 +32,9 @@ struct CrateView: View {
                 ContentUnavailableView {
                     Label("No Tracks", systemImage: "music.note.list")
                 } description: {
-                    Text("Add a folder of music. Grab reads the key and BPM from its tags.")
+                    Text("Add music files or a folder. Grab works out each track's key and BPM.")
                 } actions: {
-                    Button("Add Folder…") { model.chooseFolderToAdd() }
+                    Button("Add Music…") { model.chooseMusicToAdd() }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -54,8 +54,13 @@ struct CrateView: View {
         }
         .toolbar {
             ToolbarItem {
-                Button("Add Folder", systemImage: "plus") { model.chooseFolderToAdd() }
-                    .help("Add a folder of music to the Crate (⇧⌘O)")
+                Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }
+                    .help("Add music files or a folder to the Crate (⇧⌘O)")
+            }
+            ToolbarItem {
+                Button("Clear Crate", systemImage: "trash") { model.asksToClearCrate = true }
+                    .help("Remove every track from the Crate (⌥⇧⌘⌫)")
+                    .disabled(tracks.isEmpty)
             }
             ToolbarItem {
                 Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
@@ -74,6 +79,16 @@ struct CrateView: View {
                 Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
                     .help("Show or hide the Mix Finder")
             }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            Task { await model.addMusic(urls) }
+            return !urls.isEmpty
+        }
+        .alert("Clear the Crate?", isPresented: $model.asksToClearCrate) {
+            Button("Clear Crate", role: .destructive) { model.clearCrate() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes all \(tracks.count) tracks from the Crate. Your music files are not touched.")
         }
         .navigationTitle("Crate")
         .navigationSubtitle(tracks.isEmpty ? "" : "\(shown.count) of \(tracks.count) tracks")
@@ -108,7 +123,7 @@ struct CrateView: View {
                 .help("Stop filtering by this key")
             }
             Spacer()
-            Button("Reset") { model.resetCrateFilter() }
+            Button("Reset Filters") { model.resetCrateFilter() }
                 .disabled(!model.crateFilter.isActive && model.wheelKey == nil)
                 .help("Clear every filter")
         }
@@ -122,10 +137,17 @@ struct CrateView: View {
             TableColumn("Artist", value: \.artist) { track in
                 Text(track.artist).lineLimit(1).foregroundStyle(.secondary)
             }
-            TableColumn("Key") { track in KeyBadge(key: track.key) }
+            TableColumn("Key") { track in
+                if model.analysingIDs.contains(track.uuid) && track.key == nil {
+                    Text("Analysing…").foregroundStyle(.secondary)
+                } else {
+                    KeyBadge(key: track.key)
+                }
+            }
                 .width(min: 100, ideal: 116)
             TableColumn("BPM", value: \.bpm) { track in
-                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "–")
+                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...1))) }
+                     ?? (model.analysingIDs.contains(track.uuid) ? "…" : "–"))
                     .monospacedDigit()
             }
             .width(min: 56, ideal: 64)
@@ -143,6 +165,8 @@ struct CrateView: View {
             if let track = tracks.first(where: { ids.contains($0.persistentModelID) }) {
                 Button("Show in Finder") { model.revealTrack(track) }
                     .disabled(!track.fileExists)
+                Button("Analyse Again") { model.analyseAgain(track) }
+                    .disabled(!track.fileExists)
                 Divider()
                 Button("Remove from Crate") { model.removeFromCrate(track) }
             }
@@ -150,7 +174,7 @@ struct CrateView: View {
         .overlay {
             if shown.isEmpty {
                 ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
-                                       description: Text("No track fits these filters. Press Reset to see them all."))
+                                       description: Text("No track fits these filters. Press Reset Filters to see them all."))
             }
         }
     }

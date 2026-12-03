@@ -63,7 +63,7 @@ struct GrabApp: App {
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
                 Divider()
-                Button("Add Folder to Crate…") { model.chooseFolderToAdd() }
+                Button("Add Music to Crate…") { model.chooseMusicToAdd() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                 Button("Pick a Practice Pair") { model.pickPracticePair() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -80,6 +80,12 @@ struct GrabApp: App {
                 Button("Clear Finished") { model.clearFinished() }
                     .keyboardShortcut("k")
                     .disabled(!model.hasFinished)
+                Button("Analyse Track Again") { if let t = model.selectedTrack { model.analyseAgain(t) } }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                    .disabled(model.selectedTrack == nil)
+                Button("Clear Crate…") { model.asksToClearCrate = true }
+                    .keyboardShortcut(.delete, modifiers: [.command, .option, .shift])
+                    .disabled(!model.hasTracks)
                 Divider()
                 Button("Update Downloader") { Task { if await model.tools.checkForUpdate() != nil { await model.tools.updateDownloader() } } }
                     .keyboardShortcut("u", modifiers: [.command, .option])

@@ -371,6 +371,10 @@ enum SelfTest {
             fm.createFile(atPath: folder.appending(path: name).path, contents: Data("x".utf8))
         }
         let before = tracks().count
+        // A fake analyser: "Six" is a 5A track at 100 BPM; every other file cannot be read.
+        model.analyseFile = { path, _ in
+            path.contains("Six") ? AudioAnalysis.Result(bpm: 100, key: CamelotKey("5A"), keyConfidence: 0.9) : nil
+        }
 
         // S-028 add a folder
         let added = await model.addFolder(folder)
@@ -379,6 +383,24 @@ enum SelfTest {
         check("a track without tags has no key and no tempo", named("Dee - Five")?.key == nil && named("Dee - Five")?.bpmValue == nil)
         let again = await model.addFolder(folder)
         check("adding the same folder again adds nothing", again == 0 && tracks().count == before + 5)
+
+        // Analysis: a track with tags is left alone; one without gets its key and tempo; one that cannot be read is marked.
+        _ = await waitUntil(10) { model.analysisTask == nil }
+        check("tracks with both tags are not analysed", named("One")?.keyCode == "8A" && named("One")?.bpm == 126)
+        check("a file that cannot be analysed is marked and left blank", named("Dee - Five")?.analysisState == 2 && named("Dee - Five")?.key == nil)
+        let six = folder.appending(path: "Eve - Six.mp3")
+        fm.createFile(atPath: six.path, contents: Data("x".utf8))
+        let sixAdded = await model.addMusic([six])
+        _ = await waitUntil(10) { named("Eve - Six")?.analysisState == 1 }
+        check("adding a single file adds it and analyses it", sixAdded == 1 && named("Eve - Six")?.keyCode == "5A" && named("Eve - Six")?.bpm == 100)
+        check("analysis leaves nothing marked as busy", model.analysingIDs.isEmpty && model.crateStatus == nil)
+        if let six = named("Eve - Six") {
+            six.keyCode = "1A"
+            await model.analyse([six], force: false)
+            check("analysis does not overwrite a key that is there", six.keyCode == "1A")
+            await model.analyse([six], force: true)
+            check("Analyse Again replaces the key and tempo", six.keyCode == "5A")
+        }
 
         // S-031 and S-032 filters and wheel
         let all = tracks()
@@ -430,6 +452,16 @@ enum SelfTest {
             model.removeFromCrate(five)
             check("Remove from Crate takes the track out and keeps the file", tracks().count == count - 1 && model.crateSelection == nil && fm.fileExists(atPath: folder.appending(path: "Dee - Five.mp3").path))
         }
+
+        // Clear Crate
+        model.asksToClearCrate = true
+        check("Clear Crate asks first and removes nothing yet", model.asksToClearCrate && !tracks().isEmpty)
+        model.asksToClearCrate = false
+        model.chooseWheelKey(CamelotKey("8A")!)
+        model.clearCrate()
+        check("Clear Crate empties the Crate and its filters", tracks().isEmpty && model.wheelKey == nil && !model.crateFilter.isActive)
+        check("Clear Crate keeps the music files", fm.fileExists(atPath: folder.appending(path: "Ana - One [8A 126].mp3").path))
+        model.analyseFile = nil
     }
 
     // MARK: Duplicates and speed limit

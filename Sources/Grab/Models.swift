@@ -89,6 +89,8 @@ final class Track {
     var keyCode: String = ""
     var durationSeconds: Int = 0
     var addedAt: Date = Date.now
+    /// 0: not looked at yet. 1: analysed, or nothing was missing. 2: the file could not be read.
+    var analysisState: Int = 0
 
     init(_ info: TrackInfo) {
         self.path = info.path
@@ -98,6 +100,8 @@ final class Track {
         self.bpm = info.bpm ?? 0
         self.keyCode = info.key?.code ?? ""
         self.durationSeconds = info.durationSeconds
+        // Tags that already hold both values leave nothing to analyse.
+        self.analysisState = (info.key != nil && info.bpm != nil) ? 1 : 0
     }
 
     var key: CamelotKey? { keyCode.isEmpty ? nil : CamelotKey(keyCode) }
@@ -175,6 +179,15 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    /// Tracks being analysed right now, by `Track.uuid`.
+    var analysingIDs: Set<UUID> = []
+    /// Asks the person before the whole Crate is cleared.
+    var asksToClearCrate = false
+    /// Reads a file and answers with its tempo and key. Nil uses the Converter; the self-test swaps in a fake.
+    var analyseFile: (@Sendable (_ path: String, _ durationSeconds: Int) async -> AudioAnalysis.Result?)?
+    var analysisTask: Task<Void, Never>?
+    /// Bumps when the Crate is cleared, so a running analysis stops quietly.
+    var analysisGeneration = 0
 
     /// While true, nothing new starts and running downloads are held.
     private(set) var queuePaused = false

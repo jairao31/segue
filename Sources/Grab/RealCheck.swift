@@ -13,6 +13,23 @@ enum RealCheck {
     static var requested: Bool { CommandLine.arguments.contains("--realcheck") }
 
     static func runIfRequested(model: AppModel) {
+        if let index = CommandLine.arguments.firstIndex(of: "--analyse"), Store.isOverridden, !StubTools.requested {
+            // Hand check: analyse the given files (read-only) and print tempo and key next to any tags.
+            setvbuf(stdout, nil, _IOLBF, 0)
+            let files = Array(CommandLine.arguments[(index + 1)...])
+            Task {
+                let ffmpeg = model.tools.directory.appending(path: "ffmpeg")
+                for path in files {
+                    let tags = await model.readTags(of: [path]).first
+                    let duration = tags?.durationSeconds ?? 0
+                    let r = await AppModel.decodeAndAnalyse(path: path, duration: duration, ffmpeg: ffmpeg, toolsPath: model.tools.directory.path)
+                    let name = URL(fileURLWithPath: path).lastPathComponent
+                    print("ANALYSE \(name) | found \(r?.bpm.map { String(format: "%.1f", $0) } ?? "-") \(r?.key?.code ?? "-") conf \(String(format: "%.2f", r?.keyConfidence ?? 0)) | tags \(tags?.bpm.map { String($0) } ?? "-") \(tags?.key?.code ?? "-")")
+                }
+                SelfTest.finish(code: 0)
+            }
+            return
+        }
         guard requested else { return }
         setvbuf(stdout, nil, _IOLBF, 0)
         guard Store.isOverridden, !StubTools.requested,

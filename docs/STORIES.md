@@ -420,9 +420,33 @@ Not tried by hand: reading tags from files that rekordbox wrote with "Write the 
 - White-label brands and multiple backends: not needed.
 - Any bypass of site protections, logins, or paid or private content: not built.
 
+## M7 Analyse our own tracks
+
+### S-037 Analyse music as it joins the Crate
+As the user, I add music and Grab works out its key and BPM when the file has none.
+Depends: S-028
+Acceptance:
+- [self] A track whose tags hold both values is not analysed; one without them gets a key and BPM; one that cannot be read stays blank.
+- [self] Analysis never overwrites a key or BPM that is already there; Analyse Again replaces them.
+- [unit] Steady dance loops at 100, 124, 128 and 140 BPM, and Am and E chords, give the right BPM and Camelot key.
+- [snap] The Key and BPM cells show "Analysing…" while a track is being looked at.
+Status: done
+
+### S-038 Add music files or a folder, or drop them
+As the user, I add single files, several files, or a folder with Add Music… (⇧⌘O) or by dropping them on the Crate.
+Status: done
+
+### S-039 Clear the Crate
+As the user, I choose Clear Crate and confirm in an alert (Clear Crate or Cancel); every track leaves the Crate and my music files stay.
+Acceptance:
+- [self] The alert comes first and nothing is removed until confirmed.
+- [snap] clear-crate-alert-light.png and -dark.png.
+- The filter button is named Reset Filters; it is disabled while no filter is on.
+Status: done
+
 ## Later
 
-DJ direction, in the order Jai chose after M6: analyse our own tracks (key and BPM found inside Grab for every track it adds), then Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
+DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
 
 - Subtitle download.
 - Menu bar item with paste-to-download.

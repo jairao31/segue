@@ -559,3 +559,93 @@ import Testing
         #expect(filter.isActive)
     }
 }
+
+/// Audio made in code, so the detectors can be checked against answers we know.
+private enum Synth {
+    static let rate = AudioAnalysis.sampleRate
+
+    /// A four-on-the-floor loop: kick on every beat, clap on 2 and 4, hat between beats.
+    static func dance(bpm: Double, seconds: Double) -> [Float] {
+        var out = [Float](repeating: 0, count: Int(seconds * rate))
+        let beat = 60 / bpm
+        var seed: UInt32 = 12345
+        func noise() -> Float { seed = seed &* 1664525 &+ 1013904223; return Float(seed >> 8) / Float(1 << 24) * 2 - 1 }
+        var n = 0
+        var t = 0.0
+        while t < seconds {
+            let start = Int(t * rate)
+            // Kick
+            for i in 0..<Int(0.18 * rate) where start + i < out.count {
+                let time = Double(i) / rate
+                out[start + i] += Float(sin(2 * .pi * (55 + 90 * exp(-time * 40)) * time) * exp(-time * 18)) * 0.9
+            }
+            // Hat halfway to the next beat
+            let hat = Int((t + beat / 2) * rate)
+            for i in 0..<Int(0.04 * rate) where hat + i < out.count { out[hat + i] += noise() * Float(exp(-Double(i) / rate * 90)) * 0.25 }
+            // Clap on beats 2 and 4
+            if n % 2 == 1 {
+                for i in 0..<Int(0.08 * rate) where start + i < out.count { out[start + i] += noise() * Float(exp(-Double(i) / rate * 45)) * 0.4 }
+            }
+            n += 1
+            t += beat
+        }
+        return out
+    }
+
+    /// Chords one after another, each with a bass note and a few overtones. `chords` hold note numbers (0 is C).
+    static func chords(_ chords: [[Int]], each seconds: Double, repeats: Int) -> [Float] {
+        var out: [Float] = []
+        for _ in 0..<repeats {
+            for chord in chords {
+                let count = Int(seconds * rate)
+                var block = [Float](repeating: 0, count: count)
+                for (index, note) in chord.enumerated() {
+                    let octave = index == 0 ? 2 : 4
+                    let frequency = 440 * pow(2, Double(note - 9 + 12 * (octave - 4)) / 12)
+                    for harmonic in 1...3 {
+                        let amplitude = Float(1 / Double(harmonic)) * (index == 0 ? 1.4 : 1)
+                        for i in 0..<count { block[i] += amplitude * Float(sin(2 * .pi * frequency * Double(harmonic) * Double(i) / rate)) }
+                    }
+                }
+                out += block
+            }
+        }
+        return out
+    }
+}
+
+@Suite("Audio analysis") struct AnalysisTests {
+    @Test func findsTempoOfADanceLoop() {
+        for bpm in [100.0, 124.0, 128.0, 140.0] {
+            let found = AudioAnalysis.analyse(Synth.dance(bpm: bpm, seconds: 20)).bpm
+            #expect(found != nil && abs(found! - bpm) <= 0.6, "wanted \(bpm), got \(String(describing: found))")
+        }
+    }
+
+    @Test func findsAMinorFromChords() {
+        // Am, Dm, E, Am
+        let audio = Synth.chords([[9, 0, 4], [2, 5, 9], [4, 8, 11], [9, 0, 4]], each: 2, repeats: 2)
+        #expect(AudioAnalysis.analyse(audio).key?.code == "8A")
+    }
+
+    @Test func findsEMajorFromChords() {
+        // E, A, B, E
+        let audio = Synth.chords([[4, 8, 11], [9, 1, 4], [11, 3, 6], [4, 8, 11]], each: 2, repeats: 2)
+        #expect(AudioAnalysis.analyse(audio).key?.code == "12B")
+    }
+
+    @Test func tooShortOrSilentGivesNothing() {
+        #expect(AudioAnalysis.analyse([Float](repeating: 0.3, count: 22_050 * 2)) == AudioAnalysis.Result())
+        let silent = AudioAnalysis.analyse([Float](repeating: 0, count: 22_050 * 10))
+        #expect(silent.key == nil && silent.bpm == nil)
+    }
+
+    @Test func transformFindsASineWave() {
+        let fft = FFT(size: 1024)
+        var re = (0..<1024).map { Float(sin(2 * Double.pi * 64 * Double($0) / 1024)) }
+        var im = [Float](repeating: 0, count: 1024)
+        fft.transform(re: &re, im: &im)
+        let magnitudes = (0..<512).map { (re[$0] * re[$0] + im[$0] * im[$0]).squareRoot() }
+        #expect(magnitudes.firstIndex(of: magnitudes.max()!) == 64)
+    }
+}

@@ -69,6 +69,18 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.6))
                 }
             }
+            if only == nil || only?.contains("clear-crate-alert") == true {
+                model.sidebar = .crate
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    model.asksToClearCrate = true
+                    try? await Task.sleep(for: .seconds(1))
+                    let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                    capture(to: "\(dir)/clear-crate-alert-\(mode).png", window: main)
+                    model.asksToClearCrate = false
+                    try? await Task.sleep(for: .seconds(0.6))
+                }
+            }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
                 openSettings()

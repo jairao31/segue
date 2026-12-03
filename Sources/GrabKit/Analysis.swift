@@ -1,0 +1,263 @@
+import Foundation
+
+/// Finds a track's tempo and key from its sound. Input is mono audio at `sampleRate`.
+/// Everything here runs on this Mac and needs nothing but the samples.
+public enum AudioAnalysis {
+    /// The rate the Converter is asked to decode to.
+    public static let sampleRate = 22_050.0
+
+    public struct Result: Equatable, Sendable {
+        public var bpm: Double?
+        public var key: CamelotKey?
+        /// 0 to 1: how clearly one key beat the others.
+        public var keyConfidence: Double
+
+        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0) {
+            self.bpm = bpm
+            self.key = key
+            self.keyConfidence = keyConfidence
+        }
+    }
+
+    /// Shorter than this and a file is a one-shot sample, not a track.
+    public static let minimumSeconds = 5.0
+
+    public static func analyse(_ samples: [Float]) -> Result {
+        guard Double(samples.count) / sampleRate >= minimumSeconds else { return Result() }
+        let normalized = normalize(samples)
+        let tempo = Tempo.estimate(normalized)
+        let key = KeyFinder.estimate(normalized)
+        return Result(bpm: tempo, key: key?.key, keyConfidence: key?.confidence ?? 0)
+    }
+
+    /// Scales the audio to a steady level so quiet and loud files behave alike.
+    static func normalize(_ samples: [Float]) -> [Float] {
+        var sum: Float = 0
+        for s in samples { sum += s * s }
+        let rms = (sum / Float(max(samples.count, 1))).squareRoot()
+        guard rms > 1e-6 else { return samples }
+        let gain = 0.1 / rms
+        return samples.map { $0 * gain }
+    }
+}
+
+/// A plain radix-2 Fourier transform. Slower than a tuned library but exact, and easy to test.
+final class FFT {
+    let size: Int
+    private let rev: [Int]
+    private let cosTable: [Float]
+    private let sinTable: [Float]
+
+    init(size: Int) {
+        precondition(size > 1 && size & (size - 1) == 0, "size must be a power of two")
+        self.size = size
+        let bits = size.trailingZeroBitCount
+        var reversed = [Int](repeating: 0, count: size)
+        for i in 0..<size {
+            var x = i, r = 0
+            for _ in 0..<bits { r = (r << 1) | (x & 1); x >>= 1 }
+            reversed[i] = r
+        }
+        rev = reversed
+        cosTable = (0..<size / 2).map { Float(cos(2 * Double.pi * Double($0) / Double(size))) }
+        sinTable = (0..<size / 2).map { Float(-sin(2 * Double.pi * Double($0) / Double(size))) }
+    }
+
+    /// In place. `re` and `im` hold `size` values each.
+    func transform(re: inout [Float], im: inout [Float]) {
+        let n = size
+        re.withUnsafeMutableBufferPointer { re in
+            im.withUnsafeMutableBufferPointer { im in
+                for i in 0..<n {
+                    let j = rev[i]
+                    if j > i { swap(&re[i], &re[j]); swap(&im[i], &im[j]) }
+                }
+                var length = 2
+                while length <= n {
+                    let half = length / 2
+                    let step = n / length
+                    var start = 0
+                    while start < n {
+                        var k = 0
+                        for j in start..<start + half {
+                            let wr = cosTable[k], wi = sinTable[k]
+                            let xr = re[j + half] * wr - im[j + half] * wi
+                            let xi = re[j + half] * wi + im[j + half] * wr
+                            re[j + half] = re[j] - xr
+                            im[j + half] = im[j] - xi
+                            re[j] += xr
+                            im[j] += xi
+                            k += step
+                        }
+                        start += length
+                    }
+                    length <<= 1
+                }
+            }
+        }
+    }
+
+    static func hann(_ n: Int) -> [Float] {
+        (0..<n).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(n))) }
+    }
+}
+
+enum Tempo {
+    static let window = 1024
+    static let hop = 256
+    static let lowest = 70.0
+    static let highest = 180.0
+    /// Dance music sits around here. It decides between a tempo and its double or half.
+    static let centre = 124.0
+
+    /// Beats per minute, to one decimal, or nil when the audio has no steady beat.
+    static func estimate(_ samples: [Float]) -> Double? {
+        let envelope = onsetEnvelope(samples)
+        guard envelope.count > 200 else { return nil }
+        let fps = AudioAnalysis.sampleRate / Double(hop)
+        let acf = autocorrelation(envelope, maxLag: Int(60 / lowest * fps * 4) + 8)
+        guard acf[0] > 0 else { return nil }
+
+        func value(at lag: Double) -> Double {
+            let i = Int(lag)
+            guard i >= 0, i + 1 < acf.count else { return 0 }
+            let f = lag - Double(i)
+            return acf[i] * (1 - f) + acf[i + 1] * f
+        }
+
+        var best: (bpm: Double, score: Double) = (0, -.infinity)
+        var bpm = lowest
+        while bpm <= highest {
+            let lag = 60 / bpm * fps
+            var score = 0.0
+            for k in 1...4 { score += value(at: lag * Double(k)) / Double(k).squareRoot() }
+            let octaves = log2(bpm / centre) / 0.7
+            score *= exp(-0.5 * octaves * octaves)
+            if score > best.score { best = (bpm, score) }
+            bpm += 0.1
+        }
+        guard best.score > 0 else { return nil }
+        var result = (best.bpm * 10).rounded() / 10
+        if abs(result - result.rounded()) < 0.15 { result = result.rounded() }
+        return result
+    }
+
+    /// How much new sound starts in each step: the rise in the low and middle part of the spectrum.
+    static func onsetEnvelope(_ samples: [Float]) -> [Double] {
+        let fft = FFT(size: window)
+        let hann = FFT.hann(window)
+        let highBin = Int(5_000 / (AudioAnalysis.sampleRate / Double(window)))
+        var re = [Float](repeating: 0, count: window)
+        var im = [Float](repeating: 0, count: window)
+        var previous = [Float](repeating: 0, count: highBin)
+        var flux: [Double] = []
+        var start = 0
+        while start + window <= samples.count {
+            for i in 0..<window { re[i] = samples[start + i] * hann[i]; im[i] = 0 }
+            fft.transform(re: &re, im: &im)
+            var rise: Float = 0
+            for b in 1..<highBin {
+                let level = log1p(0.5 * (re[b] * re[b] + im[b] * im[b]).squareRoot())
+                let diff = level - previous[b]
+                if diff > 0 { rise += diff }
+                previous[b] = level
+            }
+            flux.append(Double(rise))
+            start += hop
+        }
+        guard !flux.isEmpty else { return [] }
+        // Take away the slow average, so only the beats stand out.
+        let radius = 20
+        var cumulative = [Double](repeating: 0, count: flux.count + 1)
+        for i in 0..<flux.count { cumulative[i + 1] = cumulative[i] + flux[i] }
+        return flux.indices.map { i in
+            let lo = max(0, i - radius), hi = min(flux.count, i + radius + 1)
+            let mean = (cumulative[hi] - cumulative[lo]) / Double(hi - lo)
+            return max(0, flux[i] - mean)
+        }
+    }
+
+    static func autocorrelation(_ x: [Double], maxLag: Int) -> [Double] {
+        let n = x.count
+        var out = [Double](repeating: 0, count: maxLag + 2)
+        x.withUnsafeBufferPointer { p in
+            for lag in 0...maxLag where lag < n {
+                var sum = 0.0
+                for i in 0..<(n - lag) { sum += p[i] * p[i + lag] }
+                // Longer lags have fewer pairs; make them comparable.
+                out[lag] = sum * Double(n) / Double(n - lag)
+            }
+        }
+        return out
+    }
+}
+
+enum KeyFinder {
+    static let window = 8192
+    static let hop = 4096
+
+    // How much each of the 12 notes belongs to a major or minor key, starting from the key's own note.
+    // Temperley's profiles, which suit pop and dance music better than the older Krumhansl ones.
+    static let major: [Double] = [5.0, 2.0, 3.5, 2.0, 4.5, 4.0, 2.0, 4.5, 2.0, 3.5, 1.5, 4.0]
+    static let minor: [Double] = [5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 1.5, 4.0]
+
+    private static let minorNames = ["Cm", "Dbm", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "Abm", "Am", "Bbm", "Bm"]
+    private static let majorNames = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+
+    static func estimate(_ samples: [Float]) -> (key: CamelotKey, confidence: Double)? {
+        let chroma = chromagram(samples)
+        guard chroma.reduce(0, +) > 0 else { return nil }
+        var scores: [(CamelotKey, Double)] = []
+        for tonic in 0..<12 {
+            if let key = CamelotKey(majorNames[tonic]) { scores.append((key, correlation(chroma, major, tonic))) }
+            if let key = CamelotKey(minorNames[tonic]) { scores.append((key, correlation(chroma, minor, tonic))) }
+        }
+        scores.sort { $0.1 > $1.1 }
+        guard let best = scores.first, best.1 > 0 else { return nil }
+        let margin = best.1 - (scores.dropFirst().first?.1 ?? 0)
+        return (best.0, min(1, max(0, margin * 8)))
+    }
+
+    /// The strength of each of the 12 notes over the whole audio.
+    static func chromagram(_ samples: [Float]) -> [Double] {
+        let fft = FFT(size: window)
+        let hann = FFT.hann(window)
+        let binWidth = AudioAnalysis.sampleRate / Double(window)
+        let low = Int(80 / binWidth), high = Int(3_000 / binWidth)
+        // Which note each frequency bin belongs to.
+        let notes: [Int] = (0..<high + 1).map { bin in
+            guard bin >= low else { return -1 }
+            let midi = 69 + 12 * log2(Double(bin) * binWidth / 440)
+            return ((Int(midi.rounded()) % 12) + 12) % 12
+        }
+        var re = [Float](repeating: 0, count: window)
+        var im = [Float](repeating: 0, count: window)
+        var total = [Double](repeating: 0, count: 12)
+        var start = 0
+        while start + window <= samples.count {
+            for i in 0..<window { re[i] = samples[start + i] * hann[i]; im[i] = 0 }
+            fft.transform(re: &re, im: &im)
+            var frame = [Double](repeating: 0, count: 12)
+            for bin in low...high {
+                frame[notes[bin]] += Double((re[bin] * re[bin] + im[bin] * im[bin]).squareRoot()).squareRoot()
+            }
+            let sum = frame.reduce(0, +)
+            if sum > 0 { for n in 0..<12 { total[n] += frame[n] / sum } }
+            start += hop
+        }
+        return total
+    }
+
+    /// Pearson correlation of the chroma with a profile whose first value sits on `tonic`.
+    static func correlation(_ chroma: [Double], _ profile: [Double], _ tonic: Int) -> Double {
+        let rotated = (0..<12).map { profile[(($0 - tonic) % 12 + 12) % 12] }
+        let meanC = chroma.reduce(0, +) / 12, meanP = rotated.reduce(0, +) / 12
+        var num = 0.0, dc = 0.0, dp = 0.0
+        for i in 0..<12 {
+            let c = chroma[i] - meanC, p = rotated[i] - meanP
+            num += c * p; dc += c * c; dp += p * p
+        }
+        guard dc > 0, dp > 0 else { return 0 }
+        return num / (dc * dp).squareRoot()
+    }
+}
