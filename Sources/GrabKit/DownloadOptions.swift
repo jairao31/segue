@@ -62,13 +62,16 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
         self.audioFormat = audioFormat
     }
 
+    /// The extension of the file this download makes.
+    public var outputExtension: String { kind == .video ? "mp4" : audioFormat.fileExtension }
+
     /// Marks that the output parser looks for.
     public static let progressPrefix = "GRAB\t"
     public static let filePrefix = "GRABFILE\t"
 
     /// Arguments for one download of one video. The link goes last.
     /// Partial files live in `tempFolder`, which Grab removes when a download ends.
-    public func arguments(saveFolder: String, tempFolder: String, ffmpegDirectory: String?, squareCover: Bool = false) -> [String] {
+    public func arguments(saveFolder: String, tempFolder: String, ffmpegDirectory: String?, squareCover: Bool = false, rateLimit: String? = nil) -> [String] {
         var args = [
             "--no-playlist", "--newline", "--no-colors", "--progress",
             "--progress-template",
@@ -80,6 +83,7 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
             "-o", kind == .audio ? "%(artist,creator,uploader|)s - %(title).120B.%(ext)s" : "%(title).150B.%(ext)s",
         ]
         if let ffmpegDirectory { args += ["--ffmpeg-location", ffmpegDirectory] }
+        if let rateLimit { args += ["--limit-rate", rateLimit] }
 
         switch kind {
         case .video:

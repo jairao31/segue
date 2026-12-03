@@ -38,6 +38,8 @@ enum SelfTest {
         let save = Preferences.saveFolder
         try? fm.removeItem(at: save)
         let context = model.context
+        // The checks below download the same stub file many times: ask about duplicates only in their own block.
+        model.asksAboutDuplicates = false
         func downloads() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
         func leftovers() -> [String] {
             ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".grab-") || $0.hasSuffix(".part") }
@@ -127,6 +129,9 @@ enum SelfTest {
 
         // S-015 to S-018 settings and tools
         await checkSettingsAndUpdates(model)
+
+        // Duplicates and the speed limit
+        await checkDuplicatesAndSpeed(model)
 
         // S-021 and S-022 history
         await checkHistory(model)
@@ -338,6 +343,121 @@ enum SelfTest {
 
 
     // MARK: History
+
+    // MARK: Duplicates and speed limit
+
+    private static func checkDuplicatesAndSpeed(_ model: AppModel) async {
+        let fm = FileManager.default
+        let composer = model.composer
+        let context = model.context
+        let folder = URL(fileURLWithPath: "/tmp/Grab-duplicate-test", isDirectory: true)
+        try? fm.removeItem(at: folder)
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        Preferences.chooseSaveFolder(folder)
+        model.asksAboutDuplicates = true
+        defer {
+            model.asksAboutDuplicates = false
+            Preferences.chooseSaveFolder(nil)
+            Preferences.speedLimit = 0
+            unsetenv("GRAB_STUB_ARGS")
+        }
+        func all() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
+        func mp4s() -> [String] { ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".mp4") }.sorted() }
+        func lookUp() async {
+            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.text = "https://youtu.be/aqz-KE-bpKQ"
+            composer.lookUpNow()
+            _ = await waitUntil(10) { composer.canDownload }
+        }
+
+        // The first download has nothing to collide with.
+        await lookUp()
+        let first = model.startDownloadFromComposer()
+        check("a new file starts without asking", first != nil && model.duplicatePrompt == nil)
+        _ = await waitUntil(15) { first?.state == .done }
+        check("the first file is saved under its own name", mp4s() == ["Stub Video.mp4"], mp4s().joined(separator: ", "))
+        let before = all().count
+
+        // The same file again: ask, and keep the link in the field.
+        await lookUp()
+        let asked = model.startDownloadFromComposer()
+        check("a file that already exists asks first", asked == nil && model.duplicatePrompt?.isSingle == true && model.duplicatePrompt?.duplicates == 1)
+        check("asking leaves the link in the field", composer.canDownload)
+        model.cancelDuplicates()
+        check("Cancel adds nothing", all().count == before && model.duplicatePrompt == nil && composer.canDownload)
+
+        // Keep Both.
+        _ = model.startDownloadFromComposer()
+        model.resolveDuplicates(.keepBoth)
+        _ = await waitUntil(15) { all().filter { $0.state == .done }.count == before + 1 }
+        check("Keep Both saves the new file with a number", mp4s() == ["Stub Video 2.mp4", "Stub Video.mp4"], mp4s().joined(separator: ", "))
+        check("Keep Both clears the field", composer.text.isEmpty)
+
+        // Replace.
+        await lookUp()
+        _ = model.startDownloadFromComposer()
+        model.resolveDuplicates(.replace)
+        _ = await waitUntil(15) { all().filter { $0.state == .done }.count == before + 2 }
+        let replaced = all().first { $0.replacesExisting }
+        check("Replace keeps the original name and adds no third file", replaced?.state == .done && replaced?.filePath.hasSuffix("/Stub Video.mp4") == true && mp4s().count == 2, mp4s().joined(separator: ", "))
+
+        // Skip.
+        await lookUp()
+        _ = model.startDownloadFromComposer()
+        let count = all().count
+        model.resolveDuplicates(.skip)
+        check("Skip adds nothing and clears the field", all().count == count && composer.text.isEmpty)
+
+        // A playlist where one item is already on disk.
+        fm.createFile(atPath: folder.appending(path: "Stub One.mp4").path, contents: Data("old".utf8))
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        composer.text = "https://www.youtube.com/playlist?list=PLstub123"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { if case .playlist = composer.lookup { return true } else { return false } }
+        let queuedNow = model.startBatchFromComposer(all: true)
+        check("a playlist with an existing item asks before queuing", queuedNow == 0 && model.duplicatePrompt?.duplicates == 1 && model.duplicatePrompt?.isSingle == false)
+        let batchesBefore = Set(all().map(\.batchID))
+        model.resolveDuplicates(.skip)
+        _ = await waitUntil(20) { all().filter { !batchesBefore.contains($0.batchID) }.allSatisfy { $0.state == .done } }
+        let fresh = all().filter { !batchesBefore.contains($0.batchID) }
+        check("Skip Existing downloads only the other items", fresh.count == 2 && fresh.allSatisfy { $0.state == .done }, "\(fresh.count) items")
+
+        // The same link already waiting in the queue counts too.
+        setenv("GRAB_STUB_DELAY", "1", 1)
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .m4a)
+        composer.text = "https://youtu.be/queued-one1"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let waiting = model.startDownloadFromComposer()
+        composer.text = "https://youtu.be/queued-one1"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let again = model.startDownloadFromComposer()
+        check("a link already in the queue asks first", waiting != nil && again == nil && model.duplicatePrompt != nil, "waiting \(waiting != nil) again \(again != nil) prompt \(model.duplicatePrompt != nil) state \(String(describing: waiting?.state))")
+        model.cancelDuplicates()
+        if let waiting { model.cancel(waiting) }
+        unsetenv("GRAB_STUB_DELAY")
+        composer.clear()
+        _ = await waitUntil(10) { model.engine.runningCount == 0 }
+
+        // Speed limit reaches the downloader, shared by downloads that run together.
+        model.asksAboutDuplicates = false
+        let log = "/tmp/Grab-stub-args.txt"
+        try? fm.removeItem(atPath: log)
+        setenv("GRAB_STUB_ARGS", log, 1)
+        Preferences.speedLimit = 1_000
+        await lookUp()
+        let capped = model.startDownloadFromComposer()
+        _ = await waitUntil(15) { capped?.state == .done }
+        let args = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
+        check("a speed limit is passed to the downloader", args.contains("--limit-rate 1000K"), args)
+        try? fm.removeItem(atPath: log)
+        Preferences.speedLimit = 0
+        await lookUp()
+        let free = model.startDownloadFromComposer()
+        _ = await waitUntil(15) { free?.state == .done }
+        check("no limit means no flag", !((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").contains("--limit-rate"))
+    }
 
     private static func checkHistory(_ model: AppModel) async {
         let fm = FileManager.default

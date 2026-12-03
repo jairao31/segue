@@ -64,6 +64,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
     @State private var limit = Preferences.concurrentDownloads
+    @State private var speed = Preferences.speedLimit
 
     var body: some View {
         Section("Downloads") {
@@ -83,6 +84,11 @@ struct GeneralSettings: View {
                     Preferences.concurrentDownloads = value
                     model.pump()
                 }
+            Picker("Speed limit", selection: $speed) {
+                ForEach(SpeedLimit.presets, id: \.self) { Text(SpeedLimit.title($0)).tag($0) }
+            }
+            .onChange(of: speed) { _, value in Preferences.speedLimit = value }
+            .help("The most Grab downloads in total. It applies to downloads that start after you change it")
             Button("Show in Finder") {
                 let folder = Preferences.saveFolder
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

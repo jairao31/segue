@@ -11,6 +11,8 @@ final class DownloadEngine {
         let context: ModelContext
         let saveFolder: URL
         let temp: URL
+        /// The file is made here first, then moved into the Save folder.
+        let stage: URL
         let startedAt: Date
         let errors: TextCollector
         var file: String?
@@ -28,14 +30,20 @@ final class DownloadEngine {
 
     // MARK: Start
 
-    func start(_ download: Download, tools: ToolsManager, saveFolder: URL, context: ModelContext) {
+    var runningCount: Int { running.count }
+
+    /// `rateLimit` is the `--limit-rate` value for this download, or nil for no cap.
+    func start(_ download: Download, tools: ToolsManager, saveFolder: URL, rateLimit: String? = nil, context: ModelContext) {
         let id = download.uuid
         guard running[id] == nil else { return }
 
         let fm = FileManager.default
         let temp = saveFolder.appending(path: ".grab-\(id.uuidString)", directoryHint: .isDirectory)
+        let stage = temp.appending(path: "file", directoryHint: .isDirectory)
+        let partial = temp.appending(path: "partial", directoryHint: .isDirectory)
         do {
-            try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+            try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+            try fm.createDirectory(at: partial, withIntermediateDirectories: true)
         } catch {
             fail(download, "Grab can't write to the Save folder.", context)
             onChange?()
@@ -52,8 +60,8 @@ final class DownloadEngine {
         let process = Process()
         process.executableURL = tools.ytDlp
         process.arguments = download.options.arguments(
-            saveFolder: saveFolder.path, tempFolder: temp.path, ffmpegDirectory: tools.directory.path,
-            squareCover: download.squareArt
+            saveFolder: stage.path, tempFolder: partial.path, ffmpegDirectory: tools.directory.path,
+            squareCover: download.squareArt, rateLimit: rateLimit
         ) + [download.urlString]
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = tools.directory.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
@@ -90,7 +98,7 @@ final class DownloadEngine {
 
         running[id] = Running(
             process: process, download: download, context: context, saveFolder: saveFolder,
-            temp: temp, startedAt: .now, errors: errors
+            temp: temp, stage: stage, startedAt: .now, errors: errors
         )
         do {
             try process.run()
@@ -132,20 +140,31 @@ final class DownloadEngine {
     private func finish(_ id: UUID, status: Int32) {
         guard let run = running.removeValue(forKey: id) else { return }
         let download = run.download
-        try? FileManager.default.removeItem(at: run.temp)
+        defer { try? FileManager.default.removeItem(at: run.temp) }
         download.statusLine = ""
 
         if run.cancelled {
             download.state = .cancelled
             download.progress = 0
         } else if status == 0 {
-            let path = run.file ?? newestFile(in: run.saveFolder, since: run.startedAt)
-            download.filePath = path ?? ""
-            let size = path.flatMap { try? FileManager.default.attributesOfItem(atPath: $0)[.size] as? Int64 }
-            download.fileSize = size ?? 0
-            download.progress = 1
-            download.finishedAt = .now
-            download.state = .done
+            let staged = run.file ?? newestFile(in: run.stage, since: run.startedAt)
+            if let staged, let placed = place(staged, into: run.saveFolder, replace: download.replacesExisting) {
+                download.filePath = placed
+                download.fileSize = (try? FileManager.default.attributesOfItem(atPath: placed)[.size] as? Int64) ?? 0
+                download.progress = 1
+                download.finishedAt = .now
+                download.state = .done
+            } else if staged != nil {
+                fail(download, "Grab can't write to the Save folder.", run.context)
+                onChange?()
+                return
+            } else {
+                download.filePath = ""
+                download.fileSize = 0
+                download.progress = 1
+                download.finishedAt = .now
+                download.state = .done
+            }
         } else {
             download.errorMessage = FailureMessage.from(run.errors.value)
             download.state = .failed
@@ -164,6 +183,28 @@ final class DownloadEngine {
         download.state = .failed
         download.statusLine = ""
         try? context.save()
+    }
+
+    /// Moves a finished file into the Save folder. A file with the same name is replaced (the old one goes
+    /// to the Trash) when `replace` is true, and otherwise the new one gets a free name like "Song 2.mp3".
+    private func place(_ staged: String, into folder: URL, replace: Bool) -> String? {
+        let fm = FileManager.default
+        let name = (staged as NSString).lastPathComponent
+        var destination = folder.appending(path: name)
+        if fm.fileExists(atPath: destination.path) {
+            if replace {
+                if (try? fm.trashItem(at: destination, resultingItemURL: nil)) == nil { try? fm.removeItem(at: destination) }
+            } else {
+                let free = DuplicateFinder.uniqueName(name) { fm.fileExists(atPath: folder.appending(path: $0).path) }
+                destination = folder.appending(path: free)
+            }
+        }
+        do {
+            try fm.moveItem(atPath: staged, toPath: destination.path)
+            return destination.path
+        } catch {
+            return nil
+        }
     }
 
     /// Used only when the downloader reports no file name.

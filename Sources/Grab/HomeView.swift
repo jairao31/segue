@@ -111,8 +111,34 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
         }
+        .alert(
+            duplicateTitle,
+            isPresented: Binding(get: { model.duplicatePrompt != nil }, set: { if !$0 { model.cancelDuplicates() } }),
+            presenting: model.duplicatePrompt
+        ) { prompt in
+            Button("Keep Both") { model.resolveDuplicates(.keepBoth) }
+                .keyboardShortcut(.defaultAction)
+            Button("Replace", role: .destructive) { model.resolveDuplicates(.replace) }
+            if prompt.isSingle {
+                Button("Skip", role: .cancel) { model.resolveDuplicates(.skip) }
+            } else {
+                Button("Skip Existing") { model.resolveDuplicates(.skip) }
+                Button("Cancel", role: .cancel) { model.cancelDuplicates() }
+            }
+        } message: { prompt in
+            Text(prompt.isSingle
+                 ? "Replace moves the old file to the Trash. Keep Both saves the new one with a number added to its name."
+                 : "Replace moves the old files to the Trash. Keep Both saves new ones with a number added. Skip Existing downloads only the other \(prompt.total - prompt.duplicates).")
+        }
         .navigationTitle("Home")
         .gridArea("home")
+    }
+
+    private var duplicateTitle: String {
+        guard let prompt = model.duplicatePrompt else { return "Already Downloaded" }
+        return prompt.isSingle
+            ? "“\(prompt.firstTitle)” Already Exists in “\(prompt.folder)”"
+            : "\(prompt.duplicates) of \(prompt.total) Items Already Exist in “\(prompt.folder)”"
     }
 }
 

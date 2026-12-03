@@ -358,3 +358,53 @@ import Testing
         #expect(selection.count == 0)
     }
 }
+
+@Suite("Speed limit") struct SpeedLimitTests {
+    @Test func unlimitedHasNoArgument() {
+        #expect(SpeedLimit.argument(totalKilobytesPerSecond: 0, parallel: 2) == nil)
+        let args = DownloadOptions().arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil)
+        #expect(!args.contains("--limit-rate"))
+    }
+
+    @Test func capIsSharedByRunningDownloads() {
+        #expect(SpeedLimit.argument(totalKilobytesPerSecond: 2_000, parallel: 1) == "2000K")
+        #expect(SpeedLimit.argument(totalKilobytesPerSecond: 2_000, parallel: 4) == "500K")
+        #expect(SpeedLimit.argument(totalKilobytesPerSecond: 100, parallel: 4) == "50K")
+        let args = DownloadOptions().arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil, rateLimit: "500K")
+        #expect(args[args.firstIndex(of: "--limit-rate")! + 1] == "500K")
+    }
+
+    @Test func titlesAreReadable() {
+        #expect(SpeedLimit.title(0) == "Unlimited")
+        #expect(SpeedLimit.title(500) == "500 KB/s")
+        #expect(SpeedLimit.title(2_000) == "2 MB/s")
+    }
+}
+
+@Suite("Duplicates") struct DuplicateTests {
+    @Test func findsAVideoByTitle() {
+        let files = ["Other.mp4", "Big Buck Bunny.mp4", "Big Buck Bunny.mp3"]
+        #expect(DuplicateFinder.existing(title: "Big Buck Bunny", fileExtension: "mp4", in: files) == "Big Buck Bunny.mp4")
+        #expect(DuplicateFinder.existing(title: "Big Buck Bunny", fileExtension: "m4a", in: files) == nil)
+    }
+
+    @Test func findsAudioNamedWithTheArtist() {
+        let files = ["Lauren Marvellous - Oden & Fatzo (Official Video).mp3"]
+        #expect(DuplicateFinder.existing(title: "Oden & Fatzo (Official Video)", fileExtension: "mp3", in: files) != nil)
+        #expect(DuplicateFinder.existing(title: "Something Else", fileExtension: "mp3", in: files) == nil)
+    }
+
+    @Test func ignoresPunctuationAndHiddenFiles() {
+        #expect(DuplicateFinder.existing(title: "Tears: of Steel?", fileExtension: "mp4", in: ["Tears - of Steel.mp4"]) != nil)
+        #expect(DuplicateFinder.existing(title: "Song", fileExtension: "mp3", in: [".Song.mp3"]) == nil)
+        #expect(DuplicateFinder.existing(title: "!!!", fileExtension: "mp3", in: ["a.mp3"]) == nil)
+    }
+
+    @Test func keepBothPicksAFreeName() {
+        var taken: Set<String> = ["Song.mp3"]
+        #expect(DuplicateFinder.uniqueName("Song.mp3") { taken.contains($0) } == "Song 2.mp3")
+        taken.insert("Song 2.mp3")
+        #expect(DuplicateFinder.uniqueName("Song.mp3") { taken.contains($0) } == "Song 3.mp3")
+        #expect(DuplicateFinder.uniqueName("Free.mp3") { taken.contains($0) } == "Free.mp3")
+    }
+}

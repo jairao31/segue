@@ -29,6 +29,9 @@ final class Download {
     /// From YouTube Music: the picture is album art and shows square.
     var squareArt: Bool = false
 
+    /// When a file with the same name is already in the Save folder: true replaces it, false keeps both.
+    var replacesExisting: Bool = false
+
     /// Downloads from one playlist share a batch. Empty for a single download.
     var batchID: String = ""
     var batchTitle: String = ""
@@ -177,45 +180,137 @@ final class AppModel {
         return count
     }
 
+    // MARK: Duplicates
+
+    /// What Grab found before it queued anything: items whose file is already in the Save folder, or already waiting.
+    struct DuplicatePrompt: Identifiable {
+        let id = UUID()
+        let total: Int
+        let duplicates: Int
+        /// A name to show when only one item is involved.
+        let firstTitle: String
+        var isSingle: Bool { total == 1 }
+        var folder: String
+    }
+
+    enum DuplicateChoice { case replace, keepBoth, skip }
+
+    /// Set while the person decides. The Home page shows it as an alert.
+    var duplicatePrompt: DuplicatePrompt?
+    /// Off only in the self-test, which downloads the same stub file again and again.
+    var asksAboutDuplicates = true
+
+    private struct Candidate {
+        let url: URL
+        let title: String
+        let thumbnail: URL?
+        let duration: Int?
+        let position: Int
+    }
+
+    private struct PendingStart {
+        let candidates: [Candidate]
+        let duplicates: Set<Int>
+        let options: DownloadOptions
+        let square: Bool
+        let batchTitle: String?
+    }
+
+    private var pending: PendingStart?
+
+    /// Which candidates already exist on disk or are already waiting in the queue.
+    private func duplicateIndexes(_ candidates: [Candidate], options: DownloadOptions) -> Set<Int> {
+        guard asksAboutDuplicates else { return [] }
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
+        let active = Set(((try? context.fetch(FetchDescriptor<Download>())) ?? [])
+            .filter { $0.state.isActive }.map(\.urlString))
+        var found = Set<Int>()
+        for (index, candidate) in candidates.enumerated() {
+            if active.contains(candidate.url.absoluteString)
+                || DuplicateFinder.existing(title: candidate.title, fileExtension: options.outputExtension, in: files) != nil {
+                found.insert(index)
+            }
+        }
+        return found
+    }
+
+    /// Queues the candidates, or asks first when some already exist.
+    @discardableResult
+    private func begin(_ candidates: [Candidate], options: DownloadOptions, square: Bool, batchTitle: String?) -> [Download] {
+        let duplicates = duplicateIndexes(candidates, options: options)
+        let start = PendingStart(candidates: candidates, duplicates: duplicates, options: options, square: square, batchTitle: batchTitle)
+        guard !duplicates.isEmpty else { return queue(start, choice: .keepBoth) }
+        pending = start
+        duplicatePrompt = DuplicatePrompt(
+            total: candidates.count, duplicates: duplicates.count,
+            firstTitle: candidates[duplicates.min()!].title,
+            folder: Preferences.saveFolder.lastPathComponent
+        )
+        return []
+    }
+
+    /// The person's answer to the duplicate alert. Cancel is `cancelDuplicates()`.
+    func resolveDuplicates(_ choice: DuplicateChoice) {
+        guard let start = pending else { return }
+        pending = nil
+        duplicatePrompt = nil
+        let made = queue(start, choice: choice)
+        if let only = made.first, made.count == 1 { selection = only.uuid }
+    }
+
+    /// Leaves everything as it was, with the link still in the field.
+    func cancelDuplicates() {
+        pending = nil
+        duplicatePrompt = nil
+    }
+
+    @discardableResult
+    private func queue(_ start: PendingStart, choice: DuplicateChoice) -> [Download] {
+        let batch = start.batchTitle == nil ? "" : UUID().uuidString
+        var made: [Download] = []
+        for (index, candidate) in start.candidates.enumerated() {
+            let isDuplicate = start.duplicates.contains(index)
+            if isDuplicate && choice == .skip { continue }
+            let item = Download(
+                url: candidate.url, title: candidate.title, thumbnail: candidate.thumbnail,
+                durationSeconds: candidate.duration, options: start.options,
+                batchID: batch, batchTitle: start.batchTitle ?? "", batchPosition: candidate.position
+            )
+            item.state = .queued
+            item.squareArt = start.square
+            item.replacesExisting = isDuplicate && choice == .replace
+            context.insert(item)
+            made.append(item)
+        }
+        try? context.save()
+        composer.clear()
+        pump()
+        return made
+    }
+
     /// Saves what the composer shows as a new download and starts it.
     @discardableResult
     func startDownloadFromComposer() -> Download? {
         guard case .loaded(let link, let preview) = composer.lookup else { return nil }
-        let download = Download(
-            url: link.url, title: preview.title, thumbnail: preview.thumbnail,
-            durationSeconds: preview.durationSeconds, options: composer.options
-        )
-        download.state = .queued
-        download.squareArt = composer.isMusic
-        context.insert(download)
-        try? context.save()
-        selection = download.uuid
-        composer.clear()
-        pump()
-        return download
+        let candidate = Candidate(url: link.url, title: preview.title, thumbnail: preview.thumbnail,
+                                  duration: preview.durationSeconds, position: 0)
+        let made = begin([candidate], options: composer.options, square: composer.isMusic, batchTitle: nil)
+        if let item = made.first { selection = item.uuid }
+        return made.first
     }
 
     /// Saves playlist items as one batch of queued downloads: the ticked ones, or every item when `all` is true.
+    /// Returns how many were queued. With duplicates it returns 0 and asks first.
     @discardableResult
     func startBatchFromComposer(all: Bool = false) -> Int {
         guard case .playlist(_, let info) = composer.lookup else { return 0 }
         let chosen = all ? info.availableEntries : composer.chosenEntries
         guard !chosen.isEmpty else { return 0 }
-        let batch = UUID().uuidString
-        for (index, entry) in chosen.enumerated() {
-            let item = Download(
-                url: entry.url, title: entry.title, thumbnail: entry.thumbnail,
-                durationSeconds: entry.durationSeconds, options: composer.options,
-                batchID: batch, batchTitle: info.title, batchPosition: index
-            )
-            item.state = .queued
-            item.squareArt = composer.isMusic
-            context.insert(item)
+        let candidates = chosen.enumerated().map {
+            Candidate(url: $0.element.url, title: $0.element.title, thumbnail: $0.element.thumbnail,
+                      duration: $0.element.durationSeconds, position: $0.offset)
         }
-        try? context.save()
-        composer.clear()
-        pump()
-        return chosen.count
+        return begin(candidates, options: composer.options, square: composer.isMusic, batchTitle: info.title).count
     }
 
     /// The Download command: one video, or the chosen items of a playlist.
@@ -235,8 +330,11 @@ final class AppModel {
         let states = all.map { (id: $0.uuid, state: $0.state) }
         let planner = QueuePlanner(limit: Preferences.concurrentDownloads)
         let ids = Set(planner.next(states: states, paused: queuePaused))
+        // The cap is for all downloads together, so each running one gets an equal part.
+        let parallel = engine.runningCount + all.filter { ids.contains($0.uuid) && !engine.isRunning($0) }.count
+        let rate = SpeedLimit.argument(totalKilobytesPerSecond: Preferences.speedLimit, parallel: parallel)
         for download in all where ids.contains(download.uuid) {
-            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, context: context)
+            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
         }
     }
 
@@ -384,6 +482,13 @@ enum Preferences {
         }
         set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "downloads.concurrent") } }
     }
+
+    /// The most Grab downloads together, in KB/s. 0 is no cap.
+    static var speedLimit: Int {
+        get { Store.isOverridden ? testSpeedLimit : UserDefaults.standard.integer(forKey: "downloads.speedLimit") }
+        set { if Store.isOverridden { testSpeedLimit = newValue } else { UserDefaults.standard.set(newValue, forKey: "downloads.speedLimit") } }
+    }
+    static var testSpeedLimit = 0
 
     /// A folder the person chose. Tests keep it in memory only.
     static var chosenFolder: URL? = Store.isOverridden ? nil

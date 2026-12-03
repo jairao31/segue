@@ -55,6 +55,7 @@ enum StubTools {
       echo "ERROR: [youtube] abc: Private video. Sign in if you've been granted access" >&2
       exit 1
     fi
+    [ -n "$GRAB_STUB_ARGS" ] && echo "$@" >> "$GRAB_STUB_ARGS"
     home=""; tmp=""; audio=""; name="Stub Video"
     for a in "$@"; do
       case "$a" in
