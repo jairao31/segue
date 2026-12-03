@@ -740,5 +740,19 @@ private enum Synth {
         let missing = SetItem(id: "x", title: "x")
         #expect(SetPlanner.m3u([missing]) == "#EXTM3U\n")
     }
+
+    @Test func copiesAreNumberedAndSafe() {
+        let tracks = [item("a/b", "8A", 124), item("c", "9A", 126), item("c", "9A", 126)]
+        let plan = SetPlanner.copyPlan(tracks)
+        #expect(plan.map(\.fileName) == ["01 A - a-b.mp3", "02 A - c.mp3", "03 A - c.mp3"])
+        #expect(Set(plan.map(\.fileName)).count == 3)
+        #expect(SetPlanner.copyPlan([SetItem(id: "x", title: "no file")]).isEmpty)
+    }
+
+    @Test func folderPlaylistPointsAtTheCopies() {
+        let plan = SetPlanner.copyPlan([item("one", "8A", 124, seconds: 100)])
+        let text = SetPlanner.m3u(for: plan, in: "/out/Set 1")
+        #expect(text == "#EXTM3U\n#EXTINF:100,A - one\n/out/Set 1/01 A - one.mp3\n")
+    }
 }
 

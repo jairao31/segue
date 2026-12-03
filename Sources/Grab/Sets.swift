@@ -145,4 +145,59 @@ extension AppModel {
             return false
         }
     }
+
+    // MARK: Export as a folder
+
+    func exportCurrentSetAsFolder() {
+        guard let set = currentSet else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Export Here"
+        panel.message = "Choose where to put the folder. It holds the tracks in set order and a playlist. Drag the folder into rekordbox."
+        guard panel.runModal() == .OK, let parent = panel.url else { return }
+        Task { await exportSetAsFolder(set, into: parent) }
+    }
+
+    /// Copies the set's tracks, numbered in set order, into a new folder with a playlist that points at the copies.
+    /// The originals are never touched.
+    @discardableResult
+    func exportSetAsFolder(_ set: MixSet, into parent: URL, reveal: Bool = true) async -> (folder: URL, copied: Int, skipped: Int)? {
+        let all = items(of: set).map(\.setItem)
+        let plan = SetPlanner.copyPlan(all)
+        guard !plan.isEmpty else { setStatus = "No tracks to export"; return nil }
+        let name = SetPlanner.safeName(set.name)
+        setStatus = "Copying 0 of \(plan.count)…"
+        let progress: @Sendable (Int) -> Void = { [weak self] done in
+            Task { @MainActor in self?.setStatus = "Copying \(done) of \(plan.count)…" }
+        }
+        let result: (URL, [SetPlanner.Copy])? = await Task.detached {
+            let fm = FileManager.default
+            var folder = parent.appendingPathComponent(name, isDirectory: true)
+            var n = 2
+            while fm.fileExists(atPath: folder.path) {
+                folder = parent.appendingPathComponent("\(name) \(n)", isDirectory: true)
+                n += 1
+            }
+            do { try fm.createDirectory(at: folder, withIntermediateDirectories: false) } catch { return nil }
+            var done: [SetPlanner.Copy] = []
+            for (index, copy) in plan.enumerated() {
+                let target = folder.appendingPathComponent(copy.fileName)
+                if (try? fm.copyItem(atPath: copy.item.path, toPath: target.path)) != nil { done.append(copy) }
+                progress(index + 1)
+            }
+            let text = SetPlanner.m3u(for: done, in: folder.path)
+            let list = folder.appendingPathComponent("\(name).m3u8")
+            do { try text.write(to: list, atomically: true, encoding: .utf8) } catch { return nil }
+            return (folder, done)
+        }.value
+        guard let (folder, done) = result else { setStatus = "Could not export the folder"; return nil }
+        let skipped = plan.count - done.count
+        setStatus = skipped == 0 ? "Exported \(done.count) tracks to \(folder.lastPathComponent)"
+                                 : "Exported \(done.count) tracks to \(folder.lastPathComponent), \(skipped) could not be copied"
+        if reveal { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+        return (folder, done.count, skipped)
+    }
 }

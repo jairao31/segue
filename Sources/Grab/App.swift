@@ -94,6 +94,9 @@ struct GrabApp: App {
                 Button("Export Set as Playlist…") { model.exportCurrentSet() }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(model.currentSet == nil)
+                Button("Export Set as Folder…") { model.exportCurrentSetAsFolder() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift, .option])
+                    .disabled(model.currentSet == nil)
                 Button("Rename Set…") { model.beginRenameSet() }
                     .disabled(model.currentSet == nil)
                 Button("Delete Set…") { model.asksToDeleteSet = true }

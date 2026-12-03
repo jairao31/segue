@@ -490,6 +490,16 @@ Status: done (rekordbox loading not yet tried)
 As the user, I choose Practise on a join and the Learn drills open with those two tracks.
 Status: done
 
+### S-047 Export a set as a folder
+As the user, I export a set as one folder holding numbered copies of its tracks and a playlist, so I can drag the folder into rekordbox and the paths match.
+Screens: sets-light.png, sets-dark.png
+Acceptance:
+- [unit] Copies are named "01 Artist - Title.ext" in set order, safe for any folder, with no duplicate names.
+- [unit] The folder playlist points at the copies.
+- [self] The export makes a new folder (a second export makes another), copies every track, writes the playlist, and leaves the originals alone.
+- [snap] The Sets toolbar has an Export menu with Playlist File and Folder with Music.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

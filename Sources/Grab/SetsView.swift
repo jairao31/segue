@@ -54,9 +54,12 @@ struct SetsView: View {
             }
             ToolbarSpacer()
             ToolbarItem {
-                Button("Export Playlist", systemImage: "square.and.arrow.up") { model.exportCurrentSet() }
-                    .disabled((current?.trackIDs.isEmpty ?? true))
-                    .help("Save this set as a playlist file (⇧⌘E)")
+                Menu("Export", systemImage: "square.and.arrow.up") {
+                    Button("Playlist File…", systemImage: "music.note.list") { model.exportCurrentSet() }
+                    Button("Folder with Music…", systemImage: "folder") { model.exportCurrentSetAsFolder() }
+                }
+                .disabled((current?.trackIDs.isEmpty ?? true))
+                .help("Save this set as a playlist file (⇧⌘E) or as a folder with the music (⌥⇧⌘E)")
             }
             ToolbarItem {
                 Button("Delete Set", systemImage: "trash") { model.asksToDeleteSet = true }

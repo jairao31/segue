@@ -128,4 +128,47 @@ public enum SetPlanner {
         }
         return lines.joined(separator: "\n") + "\n"
     }
+
+    // MARK: Export as a folder
+
+    /// One track to copy into the export folder, with the name it gets there.
+    public struct Copy: Equatable, Sendable {
+        public let item: SetItem
+        public let fileName: String
+    }
+
+    /// Names for the copies: "01 Artist - Title.mp3" in set order, safe for any folder. Tracks with no file are left out.
+    public static func copyPlan(_ items: [SetItem]) -> [Copy] {
+        let playable = items.filter { !$0.path.isEmpty }
+        let width = max(2, String(playable.count).count)
+        var used: Set<String> = []
+        return playable.enumerated().map { index, item in
+            let ext = URL(fileURLWithPath: item.path).pathExtension
+            let base = item.artist.isEmpty ? item.title : "\(item.artist) - \(item.title)"
+            let number = String(format: "%0\(width)d", index + 1)
+            var name = "\(number) \(safeName(base))"
+            if name.count > 120 { name = String(name.prefix(120)).trimmingCharacters(in: .whitespaces) }
+            var file = ext.isEmpty ? name : "\(name).\(ext)"
+            var n = 2
+            while used.contains(file.lowercased()) { file = ext.isEmpty ? "\(name) \(n)" : "\(name) \(n).\(ext)"; n += 1 }
+            used.insert(file.lowercased())
+            return Copy(item: item, fileName: file)
+        }
+    }
+
+    /// The playlist for the export folder: every line points at the copy inside `folder`.
+    public static func m3u(for copies: [Copy], in folder: String) -> String {
+        let moved = copies.map { copy in
+            SetItem(id: copy.item.id, title: copy.item.title, artist: copy.item.artist, key: copy.item.key, bpm: copy.item.bpm,
+                    durationSeconds: copy.item.durationSeconds, path: (folder as NSString).appendingPathComponent(copy.fileName))
+        }
+        return m3u(moved)
+    }
+
+    /// Removes characters that file systems and playlists dislike.
+    public static func safeName(_ text: String) -> String {
+        let cleaned = text.map { "/\\:*?\"<>|\n\r\t".contains($0) ? "-" : $0 }
+        let joined = String(cleaned).split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        return joined.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).isEmpty ? "Track" : joined.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+    }
 }

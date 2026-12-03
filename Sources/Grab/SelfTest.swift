@@ -482,6 +482,28 @@ enum SelfTest {
             check("a set exports as a playlist file", model.writePlaylist(for: set, to: file))
             let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
             check("the playlist lists every track in order", text.hasPrefix("#EXTM3U") && ordered.allSatisfy { text.contains($0.path) })
+            // Export as a folder: copies in set order, a playlist beside them, originals untouched.
+            for item in ordered {
+                try? fm.createDirectory(atPath: (item.path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                if !fm.fileExists(atPath: item.path) { fm.createFile(atPath: item.path, contents: Data("audio".utf8)) }
+            }
+            let outParent = URL(fileURLWithPath: "/tmp/Grab-set-folder-test")
+            try? fm.removeItem(at: outParent)
+            try? fm.createDirectory(at: outParent, withIntermediateDirectories: true)
+            let exported = await model.exportSetAsFolder(set, into: outParent, reveal: false)
+            check("a set exports as a folder with every track", exported?.copied == ordered.count && exported?.skipped == 0)
+            if let folder = exported?.folder {
+                let names = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+                check("the folder holds numbered copies and a playlist",
+                      names.filter { !$0.hasSuffix(".m3u8") }.count == ordered.count && names.contains { $0.hasSuffix(".m3u8") } && names.first?.hasPrefix("01 ") == true)
+                let list = (try? String(contentsOf: folder.appendingPathComponent("\(set.name).m3u8"), encoding: .utf8)) ?? ""
+                check("the folder playlist points at the copies", list.contains(folder.path) && !ordered.contains { list.contains($0.path) })
+                check("the originals are untouched", ordered.allSatisfy { fm.fileExists(atPath: $0.path) })
+            } else {
+                check("the folder export returned a folder", false)
+            }
+            let again = await model.exportSetAsFolder(set, into: outParent, reveal: false)
+            check("exporting twice makes a second folder", again != nil && again?.folder != exported?.folder)
             if let first = ordered.first, let track = model.track(UUID(uuidString: first.id)!) {
                 model.remove(track, from: set)
                 check("a track can be removed from a set and stays in the Crate", set.trackIDs.count == 3 && model.track(track.uuid) != nil)
