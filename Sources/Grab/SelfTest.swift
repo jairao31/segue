@@ -380,28 +380,13 @@ enum SelfTest {
         let again = await model.addFolder(folder)
         check("adding the same folder again adds nothing", again == 0 && tracks().count == before + 5)
 
-        // S-029 rekordbox
-        let xml = """
-        <?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="2">
-        <TRACK TrackID="1" Name="Dee - Five" Artist="Dee" Genre="Techno" TotalTime="300" AverageBpm="124.00" Tonality="Am" Location="file://localhost\(folder.path.replacingOccurrences(of: " ", with: "%20"))/Dee%20-%20Five.mp3"/>
-        <TRACK TrackID="2" Name="Six" Artist="Eve" AverageBpm="130.00" Tonality="Fm" Location="file://localhost\(folder.path)/Six.mp3"/>
-        </COLLECTION></DJ_PLAYLISTS>
-        """
-        let xmlFile = folder.appending(path: "collection.xml")
-        try? xml.write(to: xmlFile, atomically: true, encoding: .utf8)
-        let imported = model.importRekordbox(xmlFile)
-        check("importing rekordbox adds the new track and fills what was missing",
-              imported == 1 && named("Six")?.keyCode == "4A" && named("Dee - Five")?.keyCode == "8A" && named("Dee - Five")?.bpm == 124,
-              "added \(imported), six \(named("Six")?.keyCode ?? "none"), five \(named("Dee - Five")?.keyCode ?? "none") \(named("Dee - Five")?.bpm ?? -1), titles \(tracks().map(\.title))")
-        check("importing the same collection again adds nothing", model.importRekordbox(xmlFile) == 0)
-
         // S-031 and S-032 filters and wheel
         let all = tracks()
         model.resetCrateFilter()
         check("an empty filter shows every track", model.visibleEntries(all).count == all.count)
         model.chooseWheelKey(CamelotKey("8A")!)
         let wheel = model.visibleEntries(all).map(\.title).sorted()
-        check("choosing 8A lists 8A, 7A, 9A, and 8B only", wheel == ["Dee - Five", "Four", "One", "Two"], wheel.joined(separator: ", "))
+        check("choosing 8A lists 8A, 7A, 9A, and 8B only", wheel == ["Four", "One", "Two"], wheel.joined(separator: ", "))
         model.chooseWheelKey(CamelotKey("8A")!)
         check("choosing the same key again shows everything", model.wheelKey == nil && model.visibleEntries(all).count == all.count)
         model.crateFilter.minBPM = 127
@@ -413,7 +398,7 @@ enum SelfTest {
         if let one = named("One") {
             let found = model.suggestions(for: one, includeAdvanced: true)
             let titles = found.compactMap { suggestion in all.first { $0.uuid.uuidString == suggestion.id }?.title }
-            check("the Mix Finder puts the same key first, then the nearest step", titles.prefix(2) == ["Dee - Five", "Two"] && found.first?.move == .sameKey && found.dropFirst().first?.move == .oneStepUp && found.dropFirst().first?.bpmDifference == 1, titles.joined(separator: ", "))
+            check("the Mix Finder puts the nearest safe tempo first", titles.first == "Two" && found.first?.move == .oneStepUp && found.first?.bpmDifference == 1, titles.joined(separator: ", "))
             check("the Mix Finder leaves out keys that do not fit", !titles.contains("Three"))
         } else { check("the Mix Finder has a track to start from", false) }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Grab learns about one music file, from the tool that reads its tags or from rekordbox.
+/// What Grab learns about one music file, from the tool that reads its tags.
 public struct TrackInfo: Equatable, Sendable {
     public var path: String
     public var title: String
@@ -53,53 +53,6 @@ public enum TrackTags {
         info.bpm = first(["tbpm", "bpm", "tempo"]).flatMap { Double($0) }.flatMap { $0 > 0 ? $0 : nil }
         info.key = first(["tkey", "initialkey", "initial_key", "key"]).flatMap { CamelotKey($0) }
         return info
-    }
-}
-
-/// Reads the XML that rekordbox writes with File > Export Collection in xml format.
-public enum RekordboxLibrary {
-    public static func parse(xml: Data) -> [TrackInfo] {
-        let delegate = Reader()
-        let parser = XMLParser(data: xml)
-        parser.delegate = delegate
-        parser.parse()
-        return delegate.tracks
-    }
-
-    private final class Reader: NSObject, XMLParserDelegate {
-        var tracks: [TrackInfo] = []
-        private var insideCollection = false
-
-        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
-                    qualifiedName: String?, attributes: [String: String] = [:]) {
-            if name == "COLLECTION" { insideCollection = true; return }
-            // Playlists repeat TRACK with only a Key attribute, so only the collection counts.
-            guard name == "TRACK", insideCollection, let location = attributes["Location"],
-                  let path = Self.path(from: location) else { return }
-            let bpm = attributes["AverageBpm"].flatMap { Double($0) }.flatMap { $0 > 0 ? $0 : nil }
-            tracks.append(TrackInfo(
-                path: path,
-                title: attributes["Name"] ?? URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent,
-                artist: attributes["Artist"] ?? "",
-                genre: attributes["Genre"] ?? "",
-                bpm: bpm,
-                key: attributes["Tonality"].flatMap { CamelotKey($0) },
-                durationSeconds: attributes["TotalTime"].flatMap { Int($0) } ?? 0
-            ))
-        }
-
-        func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
-            if name == "COLLECTION" { insideCollection = false }
-        }
-
-        /// "file://localhost/Users/a/My%20Song.mp3" becomes "/Users/a/My Song.mp3".
-        static func path(from location: String) -> String? {
-            if location.hasPrefix("/") { return location }
-            guard let url = URL(string: location), url.isFileURL else {
-                return location.removingPercentEncoding.flatMap { $0.hasPrefix("/") ? $0 : nil }
-            }
-            return url.path
-        }
     }
 }
 

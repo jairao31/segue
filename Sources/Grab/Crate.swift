@@ -96,12 +96,6 @@ extension AppModel {
         return addTracks(infos)
     }
 
-    @discardableResult
-    func importRekordbox(_ file: URL) -> Int {
-        guard let data = try? Data(contentsOf: file) else { return 0 }
-        return addTracks(RekordboxLibrary.parse(xml: data))
-    }
-
     func chooseFolderToAdd() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
@@ -110,17 +104,6 @@ extension AppModel {
         panel.message = "Choose a folder of music to add to the Crate"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await addFolder(url) }
-    }
-
-    func chooseRekordboxFile() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.xml]
-        panel.prompt = "Import"
-        panel.message = "Choose the XML file from rekordbox (File > Export Collection in xml format)"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        importRekordbox(url)
     }
 
     /// A finished audio download joins the Crate. Videos do not.

@@ -65,8 +65,6 @@ struct GrabApp: App {
                 Divider()
                 Button("Add Folder to Crate…") { model.chooseFolderToAdd() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
-                Button("Import rekordbox Collection…") { model.chooseRekordboxFile() }
-                    .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Pick a Practice Pair") { model.pickPracticePair() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
                 Button("Remove from Crate") { if let t = model.selectedTrack { model.removeFromCrate(t) } }

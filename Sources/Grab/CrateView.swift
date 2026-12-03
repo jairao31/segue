@@ -32,10 +32,9 @@ struct CrateView: View {
                 ContentUnavailableView {
                     Label("No Tracks", systemImage: "music.note.list")
                 } description: {
-                    Text("Add a folder of music, or import your rekordbox collection.")
+                    Text("Add a folder of music. Grab reads the key and BPM from its tags.")
                 } actions: {
                     Button("Add Folder…") { model.chooseFolderToAdd() }
-                    Button("Import rekordbox Collection…") { model.chooseRekordboxFile() }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -55,11 +54,8 @@ struct CrateView: View {
         }
         .toolbar {
             ToolbarItem {
-                Menu("Add", systemImage: "plus") {
-                    Button("Add Folder…") { model.chooseFolderToAdd() }
-                    Button("Import rekordbox Collection…") { model.chooseRekordboxFile() }
-                }
-                .help("Add music to the Crate (⇧⌘O)")
+                Button("Add Folder", systemImage: "plus") { model.chooseFolderToAdd() }
+                    .help("Add a folder of music to the Crate (⇧⌘O)")
             }
             ToolbarItem {
                 Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }

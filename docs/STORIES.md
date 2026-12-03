@@ -343,13 +343,8 @@ Acceptance:
 Status: done
 
 ### S-029 Import a rekordbox collection
-As the user, I choose the XML file rekordbox exports and its tracks join the Crate with rekordbox's key and BPM.
-Screens: crate
-Depends: S-028
-Acceptance:
-- [unit] A sample rekordbox XML gives title, artist, BPM, key, time, genre, and file path for each track.
-- [self] Importing the sample twice adds each Track once.
-Status: done
+Dropped on 2026-12-03: rekordbox exports the whole collection, not a playlist, and Jai prefers analysis inside Grab (see Later).
+Status: dropped
 
 ### S-030 See the Crate with keys in both notations
 As the user, I see every Track with its key as a name and a Camelot code, coloured by the code.
@@ -412,7 +407,7 @@ Acceptance:
 - [snap] The sidebar lists Downloads and Crate; the toolbar and menu show View commands for both.
 Status: done
 
-Not tried by hand: importing a real rekordbox export (the parser is tested on a sample in the format rekordbox writes), and reading tags from files that rekordbox wrote with "Write the value to the ID3 tag" on. The tag names (TBPM, TKEY) were checked against the real probe tool on a file made with them.
+Not tried by hand: reading tags from files that rekordbox wrote with "Write the value to the ID3 tag" on. The tag names (TBPM, TKEY) were checked against the real probe tool on a file made with them.
 
 ## Dropped
 
@@ -427,7 +422,7 @@ Not tried by hand: importing a real rekordbox export (the parser is tested on a 
 
 ## Later
 
-DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then analysing our own tracks (key and BPM written to tags), then Sets (order a playlist and export to rekordbox).
+DJ direction, in the order Jai chose after M6: analyse our own tracks (key and BPM found inside Grab for every track it adds), then Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
 
 - Subtitle download.
 - Menu bar item with paste-to-download.

@@ -4,10 +4,10 @@ A native Mac app where you paste a link, choose video or audio, and download it;
 
 ## Direction (2026-12-02): a DJ practice companion
 Jai is learning to DJ (Pioneer DDJ-FLEX4, rekordbox). Grab keeps downloading music for practice and grows DJ tools around it.
-Build order, chosen by Jai:
-1. **Crate and Mix Finder.** A library of tracks with BPM and key (musical name and Camelot code), filters, a Camelot wheel, and for any track a list of tracks that mix well with it, each with a plain reason. A practice-pair button. Downloads land in the Crate.
-2. **Learning.** A small glossary and short practice exercises for each pair.
-3. **Analyse our own tracks.** Detect key and BPM for files that lack them and write them into the tags.
+Build order, chosen by Jai (updated 2026-12-03):
+1. **Crate and Mix Finder.** Done. A library of tracks with BPM and key (musical name and Camelot code), filters, a Camelot wheel, and for any track a list of tracks that mix well with it, each with a plain reason. A practice-pair button. Downloads land in the Crate.
+2. **Analyse our own tracks.** Grab detects key and BPM for every track it adds, on this Mac. No rekordbox import: rekordbox only exports a whole collection, so Jai chose analysis inside Grab instead.
+3. **Learning.** A small glossary and short practice exercises for each pair.
 4. **Sets.** Order a playlist by key and tempo flow and export it to rekordbox.
 Out of scope for now: waveforms, energy ratings, automatic cue points, playing audio inside Grab, and any change to the rekordbox library (Grab only reads from it).
 

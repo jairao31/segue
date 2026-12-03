@@ -528,24 +528,6 @@ import Testing
         #expect(TrackTags.isAudio("/a/b.MP3") && TrackTags.isAudio("/a/b.flac") && TrackTags.isAudio("/a/b.aiff"))
         #expect(!TrackTags.isAudio("/a/b.jpg") && !TrackTags.isAudio("/a/b.txt") && !TrackTags.isAudio("/a/b"))
     }
-
-    @Test func readsARekordboxExport() {
-        let xml = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="rekordbox"/>
-        <COLLECTION Entries="2">
-        <TRACK TrackID="1" Name="Zoolander (Extended Mix)" Artist="Beave" Genre="Tech House" TotalTime="396" AverageBpm="132.00" Tonality="Em" Location="file://localhost/Users/jai/Music/Zoolander%20(Extended%20Mix).mp3"/>
-        <TRACK TrackID="2" Name="No Key" Artist="" AverageBpm="0.00" Location="file://localhost/Users/jai/Music/No%20Key.mp3"/>
-        </COLLECTION>
-        <PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Name="Playlist 1" Type="1" KeyType="0" Entries="1"><TRACK Key="1"/></NODE></NODE></PLAYLISTS>
-        </DJ_PLAYLISTS>
-        """
-        let tracks = RekordboxLibrary.parse(xml: Data(xml.utf8))
-        #expect(tracks.count == 2)
-        #expect(tracks[0].path == "/Users/jai/Music/Zoolander (Extended Mix).mp3")
-        #expect(tracks[0].bpm == 132 && tracks[0].key?.code == "9A" && tracks[0].durationSeconds == 396)
-        #expect(tracks[1].bpm == nil && tracks[1].key == nil)
-    }
 }
 
 @Suite("Crate filter") struct CrateFilterTests {
