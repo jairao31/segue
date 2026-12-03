@@ -253,7 +253,7 @@ struct ComposerView: View {
 
     private var downloadTitle: String {
         if case .playlist = model.composer.lookup {
-            return model.composer.selection.count == 0 ? "Choose Videos…" : model.composer.selection.buttonTitle
+            return model.composer.selection.count == 0 ? "Choose Items…" : model.composer.selection.buttonTitle
         }
         return "Download"
     }
@@ -283,7 +283,7 @@ struct PlaylistRow: View {
             }
             Spacer(minLength: 0)
             Button("View Items") { composer.showsItems = true }
-                .help("Choose which videos to download")
+                .help("Choose which items to download")
         }
         .sheet(isPresented: $composer.showsItems) { PlaylistSheet(info: info) }
     }
