@@ -47,6 +47,20 @@ struct GrabApp: App {
                     .keyboardShortcut("1")
                 Button("Show Crate") { model.sidebar = .crate }
                     .keyboardShortcut("2")
+                Button("Show Learn") { model.sidebar = .learn }
+                    .keyboardShortcut("3")
+                Divider()
+                Button("Deck Guide") { model.sidebar = .learn; model.learnSection = .deck }
+                    .keyboardShortcut("1", modifiers: [.command, .option])
+                Button("Mark Drill as Done") {
+                    guard let id = model.learnDrill else { return }
+                    if model.drillsDone.contains(id) { model.drillsDone.remove(id) } else { model.drillsDone.insert(id) }
+                }
+                .disabled(model.sidebar != .learn || model.learnSection != .drills)
+                Button("Drills") { model.sidebar = .learn; model.learnSection = .drills }
+                    .keyboardShortcut("2", modifiers: [.command, .option])
+                Button("Glossary") { model.sidebar = .learn; model.learnSection = .glossary }
+                    .keyboardShortcut("3", modifiers: [.command, .option])
             }
             CommandGroup(after: .pasteboard) {
                 Button("Paste Link") { model.pasteLink() }

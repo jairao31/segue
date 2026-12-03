@@ -453,6 +453,15 @@ enum SelfTest {
             check("Remove from Crate takes the track out and keeps the file", tracks().count == count - 1 && model.crateSelection == nil && fm.fileExists(atPath: folder.appending(path: "Dee - Five.mp3").path))
         }
 
+        // Learn: drills can be ticked off, and a drill that needs two tracks gets the Practice Pair
+        model.drillsDone.insert("beat")
+        check("a drill can be marked as done", model.drillsDone.contains("beat"))
+        model.drillsDone.remove("beat")
+        check("a drill can be marked as not done", !model.drillsDone.contains("beat"))
+        model.sidebar = .crate
+        model.pickPracticePair(showCrate: false)
+        check("picking tracks for a drill does not change the page", model.sidebar == .crate && (model.practicePair != nil || model.practiceMessage != nil))
+
         // Clear Crate
         model.asksToClearCrate = true
         check("Clear Crate asks first and removes nothing yet", model.asksToClearCrate && !tracks().isEmpty)

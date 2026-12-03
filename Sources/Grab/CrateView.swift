@@ -311,7 +311,7 @@ private struct SuggestionRow: View {
     }
 }
 
-private struct PairCard: View {
+struct PairCard: View {
     @Environment(AppModel.self) private var model
     let a: Track
     let b: Track

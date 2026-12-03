@@ -655,3 +655,52 @@ private enum Synth {
         #expect(magnitudes.firstIndex(of: magnitudes.max()!) == 64)
     }
 }
+
+@Suite("Learning content") struct LearningTests {
+    @Test func deckControlsHaveUniqueIDsAndStayInsidePicture() {
+        let ids = DeckLayout.controls.map(\.id)
+        #expect(Set(ids).count == ids.count)
+        for control in DeckLayout.controls {
+            #expect(control.x >= 0 && control.y >= 0 && control.x + control.width <= 1.0001 && control.y + control.height <= 1.0001, "\(control.id)")
+            #expect(!control.what.isEmpty)
+        }
+    }
+
+    @Test func deckControlsDoNotOverlap() {
+        let all = DeckLayout.controls
+        for (i, a) in all.enumerated() {
+            for b in all[(i + 1)...] {
+                let overlapX = min(a.x + a.width, b.x + b.width) - max(a.x, b.x)
+                let overlapY = min(a.y + a.height, b.y + b.height) - max(a.y, b.y)
+                #expect(!(overlapX > 0.0005 && overlapY > 0.0005), "\(a.id) overlaps \(b.id)")
+            }
+        }
+    }
+
+    @Test func bothDecksHaveTheSameControls() {
+        let left = DeckLayout.controls.filter { $0.place == .left }.map { String($0.id.dropFirst(5)) }
+        let right = DeckLayout.controls.filter { $0.place == .right }.map { String($0.id.dropFirst(6)) }
+        #expect(left == right && !left.isEmpty)
+    }
+
+    @Test func drillsAreComplete() {
+        let ids = Drills.all.map(\.id)
+        #expect(Set(ids).count == ids.count)
+        for drill in Drills.all { #expect(drill.steps.count >= 3 && !drill.goal.isEmpty, "\(drill.id)") }
+        #expect(Drills.all.contains { $0.needsPair } && Drills.all.contains { !$0.needsPair })
+    }
+
+    @Test func glossaryLinksPointToRealTerms() {
+        let names = Set(Glossary.all.map(\.name))
+        #expect(names.count == Glossary.all.count)
+        for term in Glossary.all {
+            for link in term.related { #expect(names.contains(link), "\(term.name) links to missing \(link)") }
+        }
+    }
+
+    @Test func glossarySearchFindsByNameAndText() {
+        #expect(Glossary.search("bass swap").first?.name == "Bass swap")
+        #expect(Glossary.search("kick").contains { $0.name == "Beat" })
+        #expect(Glossary.search("", in: .keys).allSatisfy { $0.group == .keys })
+    }
+}

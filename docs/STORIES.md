@@ -444,6 +444,25 @@ Acceptance:
 - The filter button is named Reset Filters; it is disabled while no filter is on.
 Status: done
 
+## M8 Learn
+
+### S-040 Learn page with the DDJ-FLX4 deck guide
+As the user, I open Learn (⌘3) and click any control on a picture of my Pioneer DJ DDJ-FLX4 to see what it does.
+Acceptance:
+- [unit] Every control has a unique id, sits inside the picture, and overlaps no other.
+- [snap] learn-light.png and learn-dark.png.
+Status: done
+
+### S-041 Guided drills
+As the user, I follow ten short drills (find the beat, beatmatch, bass swap, key-safe transition, phrase, hot cues, loops, filter) and tick them off. Drills that need two tracks use the Practice Pair.
+Status: done
+
+### S-042 Glossary
+As the user, I search a glossary of DJ words, filter by group, and jump between related terms.
+Acceptance:
+- [unit] Related links point to real terms; search finds by name and text.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

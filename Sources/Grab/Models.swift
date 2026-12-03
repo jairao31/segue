@@ -121,6 +121,7 @@ final class Track {
 enum SidebarItem: String, CaseIterable, Identifiable {
     case home
     case crate
+    case learn
 
     var id: String { rawValue }
 
@@ -128,6 +129,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Downloads"
         case .crate: "Crate"
+        case .learn: "Learn"
         }
     }
 
@@ -135,6 +137,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .home: "arrow.down.circle"
         case .crate: "music.note.list"
+        case .learn: "graduationcap"
         }
     }
 }
@@ -182,6 +185,14 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    /// Which part of the Learn page is open.
+    var learnSection: LearnSection = .deck
+    /// The drill open on the Drills section, by `Drill.id`.
+    var learnDrill: String? = Drills.all.first?.id
+    /// Drills the person has marked as done, by `Drill.id`.
+    var drillsDone: Set<String> = Set(Store.isOverridden ? [] : (UserDefaults.standard.stringArray(forKey: "learn.drillsDone") ?? [])) {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(Array(drillsDone).sorted(), forKey: "learn.drillsDone") } }
+    }
     /// Tracks being analysed right now, by `Track.uuid`.
     var analysingIDs: Set<UUID> = []
     /// Asks the person before the whole Crate is cleared.
@@ -594,5 +605,17 @@ enum Preferences {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
         return URL.downloadsDirectory.appending(path: "Grab", directoryHint: .isDirectory)
+    }
+}
+
+enum LearnSection: String, CaseIterable, Identifiable {
+    case deck, drills, glossary
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .deck: "Deck"
+        case .drills: "Drills"
+        case .glossary: "Glossary"
+        }
     }
 }

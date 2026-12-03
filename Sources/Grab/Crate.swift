@@ -183,7 +183,7 @@ extension AppModel {
     }
 
     /// Picks two tracks that are easy to practise on and selects the first.
-    func pickPracticePair() {
+    func pickPracticePair(showCrate: Bool = true) {
         var generator = SystemRandomNumberGenerator()
         let all = tracks
         guard let pair = PracticePair.pick(from: all.map { $0.entry.candidate }, using: &generator),
@@ -197,7 +197,7 @@ extension AppModel {
         practiceMessage = nil
         practicePair = (a, b)
         crateSelection = a
-        sidebar = .crate
+        if showCrate { sidebar = .crate }
     }
 }
 

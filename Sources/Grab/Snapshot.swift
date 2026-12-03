@@ -36,6 +36,15 @@ enum Snapshot {
                     model.sidebar = page
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    if page == .learn {
+                        for section in [LearnSection.drills, .glossary] {
+                            model.learnSection = section
+                            if section == .drills { model.learnDrill = "key-safe"; model.pickPracticePair(showCrate: false); model.sidebar = .learn }
+                            try? await Task.sleep(for: .seconds(0.8))
+                            capture(to: "\(dir)/learn-\(section.rawValue)-\(mode).png")
+                        }
+                        model.learnSection = .deck
+                    }
                 }
                 if only == nil || only?.contains("tools-setup") == true {
                     model.showSetupPreview = true

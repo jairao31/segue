@@ -19,6 +19,7 @@ struct ContentView: View {
                     switch model.sidebar ?? .home {
                     case .home: HomeView()
                     case .crate: CrateView()
+                    case .learn: LearnView()
                     }
                 }
             }
