@@ -40,7 +40,6 @@ struct GrabApp: App {
         .defaultSize(width: 1100, height: 720)
         .windowToolbarStyle(.unified)
         .commands {
-            SidebarCommands()
             ToolbarCommands()
             CommandGroup(after: .pasteboard) {
                 Button("Paste Link") { model.pasteLink() }

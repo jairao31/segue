@@ -303,14 +303,12 @@ final class AppModel {
 
     /// Puts a link in the field and looks it up. Used by drop, the Dock icon, and the grab:// scheme.
     func addLink(_ text: String) {
-        sidebar = .home
         composer.text = text
         composer.lookUpNow()
     }
 
     /// Puts the clipboard's link in the field and looks it up.
     func pasteLink() {
-        sidebar = .home
         guard let text = NSPasteboard.general.string(forType: .string) else { return }
         composer.text = text
         composer.lookUpNow()

@@ -10,13 +10,8 @@ struct ContentView: View {
             if model.tools.state != .ready || model.showSetupPreview {
                 SetupView()
             } else {
-                NavigationSplitView {
-                    sidebar
-                } detail: {
-                    switch model.sidebar ?? .home {
-                    case .home: HomeView()
-                    }
-                }
+                // One page, so no sidebar.
+                HomeView()
             }
         }
         .task {
@@ -28,19 +23,6 @@ struct ContentView: View {
             RealCheck.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
-    }
-
-    @Query private var all: [Download]
-    private var activeCount: Int { all.filter { $0.state.isActive }.count }
-
-    private var sidebar: some View {
-        @Bindable var model = model
-        return List(SidebarItem.allCases, selection: $model.sidebar) { page in
-            Label(page.title, systemImage: page.symbol)
-                .badge(page == .home ? activeCount : 0)
-                .tag(page)
-        }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 212)
     }
 }
 
