@@ -127,8 +127,8 @@ struct HomeView: View {
             }
         } message: { prompt in
             Text(prompt.isSingle
-                 ? "Replace moves the old file to the Trash. Keep Both saves the new one with a number added to its name."
-                 : "Replace moves the old files to the Trash. Keep Both saves new ones with a number added. Skip Existing downloads only the other \(prompt.total - prompt.duplicates).")
+                 ? "Keep Both: save a numbered copy.\nReplace: old file goes to the Trash.\nSkip: download nothing."
+                 : "Keep Both: save a numbered copy.\nReplace: old files go to the Trash.\nSkip Existing: get only the other \(prompt.total - prompt.duplicates).")
         }
         .navigationTitle("Home")
         .gridArea("home")
