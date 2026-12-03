@@ -311,7 +311,7 @@ struct PlaylistSheet: View {
             Divider()
             footer(composer)
         }
-        .frame(width: 760, height: 620)
+        .frame(width: 840, height: 620)
         .noInitialFocus()
         .onChange(of: query) { page = 1 }
         .confirmationDialog("Download all \(info.availableEntries.count) videos?", isPresented: $confirmAll) {
@@ -420,7 +420,10 @@ struct PlaylistSheet: View {
                     get: { Preferences.folderPerPlaylist },
                     set: { Preferences.folderPerPlaylist = $0 }
                 ))
+                .lineLimit(1)
                 Spacer()
+                Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
+                    .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
                 Picker("Type", selection: $composer.options.kind) {
                     ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
                 }
