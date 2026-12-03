@@ -329,6 +329,89 @@ Acceptance:
 - [snap] The icon renders in light, dark, and tinted looks.
 Status: done
 
+## M6 DJ Crate
+
+Source: the DJ direction in `docs/BRIEF.md`. Snapshot pages: `crate`, `crate-mix`.
+
+### S-028 Add tracks to the Crate from a folder
+As the user, I choose a folder of music and its tracks appear in the Crate with title, artist, BPM, and key read from their tags.
+Screens: crate
+Acceptance:
+- [unit] Key and BPM tags (initial key, BPM) are parsed from the tool's tag output; a missing tag gives no key or no BPM, never a wrong one.
+- [self] Adding a folder with three stub tracks lists three Tracks; adding the same folder again adds none.
+- [snap] A track without a key shows "No key" in the key column.
+Status: todo
+
+### S-029 Import a rekordbox collection
+As the user, I choose the XML file rekordbox exports and its tracks join the Crate with rekordbox's key and BPM.
+Screens: crate
+Depends: S-028
+Acceptance:
+- [unit] A sample rekordbox XML gives title, artist, BPM, key, time, genre, and file path for each track.
+- [self] Importing the sample twice adds each Track once.
+Status: todo
+
+### S-030 See the Crate with keys in both notations
+As the user, I see every Track with its key as a name and a Camelot code, coloured by the code.
+Screens: crate
+Depends: S-028
+Acceptance:
+- [unit] Every musical key name (Em, F#m, Ab, Bbm, C...) maps to its Camelot code, including sharps and flats of the same note.
+- [snap] The key column reads "Em · 9A" and the cell is tinted by wheel position, in light and dark.
+Status: todo
+
+### S-031 Filter and search the Crate
+As the user, I filter by key, tempo range, and genre, and search by title or artist.
+Screens: crate
+Depends: S-030
+Acceptance:
+- [unit] Filters combine; an empty filter shows everything; search ignores case and accents.
+- [snap] Reset clears every filter.
+Status: todo
+
+### S-032 Filter by clicking the Camelot wheel
+As the user, I click a key on the wheel and the list shows that key and its compatible neighbours.
+Screens: crate
+Depends: S-031
+Acceptance:
+- [snap] The wheel shows 24 keys; the chosen key and its compatible keys are highlighted.
+- [self] Choosing 8A lists only Tracks in 8A, 7A, 9A, and 8B.
+Status: todo
+
+### S-033 Find tracks that mix with the selected one
+As the user, I select a Track and see the Tracks that fit it, each with a plain reason and its tempo difference.
+Screens: crate-mix
+Depends: S-030
+Acceptance:
+- [unit] From (n, L): same key; (n-1, L) and (n+1, L) with wrap from 12 to 1; (n, other letter) are Compatible. Energy Boost is (n+2, L). Jaws Mix is (n-5, L). Pay Attention is (n-3, L).
+- [unit] Results rank Compatible first, then by smallest tempo difference; a tempo difference over 6 percent is flagged.
+- [snap] Each row reads like "7A · one step down, smooth · +2 BPM".
+Status: todo
+
+### S-034 Pick a Practice Pair
+As the user, I press one button and get two Tracks that are easy to beatmatch and compatible in key.
+Screens: crate-mix
+Depends: S-033
+Acceptance:
+- [unit] A pair has tempos within 3 percent and compatible keys; with no such pair the answer says so.
+- [self] The button never returns the same Track twice.
+Status: todo
+
+### S-035 Finished downloads land in the Crate
+As the user, a finished audio download appears in the Crate by itself.
+Screens: crate
+Depends: S-028
+Acceptance:
+- [self] A finished stub audio download adds one Track; Download Again does not add a second copy of the same file.
+Status: todo
+
+### S-036 Two pages in the sidebar
+As the user, I switch between Downloads and Crate in a sidebar.
+Screens: crate, home
+Acceptance:
+- [snap] The sidebar lists Downloads and Crate; the toolbar and menu show View commands for both.
+Status: todo
+
 ## Dropped
 
 - Accounts, licenses, plans, and daily quotas: Save4K's business model, not a personal app's need.
@@ -341,6 +424,8 @@ Status: done
 - Any bypass of site protections, logins, or paid or private content: not built.
 
 ## Later
+
+DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then analysing our own tracks (key and BPM written to tags), then Sets (order a playlist and export to rekordbox).
 
 - Subtitle download.
 - Menu bar item with paste-to-download.

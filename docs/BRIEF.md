@@ -2,6 +2,15 @@
 
 A native Mac app where you paste a link, choose video or audio, and download it; paste a playlist link and it downloads the whole playlist. Built for one person (Jai), for content they have the right to download.
 
+## Direction (2026-12-02): a DJ practice companion
+Jai is learning to DJ (Pioneer DDJ-FLEX4, rekordbox). Grab keeps downloading music for practice and grows DJ tools around it.
+Build order, chosen by Jai:
+1. **Crate and Mix Finder.** A library of tracks with BPM and key (musical name and Camelot code), filters, a Camelot wheel, and for any track a list of tracks that mix well with it, each with a plain reason. A practice-pair button. Downloads land in the Crate.
+2. **Learning.** A small glossary and short practice exercises for each pair.
+3. **Analyse our own tracks.** Detect key and BPM for files that lack them and write them into the tags.
+4. **Sets.** Order a playlist by key and tempo flow and export it to rekordbox.
+Out of scope for now: waveforms, energy ratings, automatic cue points, playing audio inside Grab, and any change to the rekordbox library (Grab only reads from it).
+
 ## Replaces
 Save4K (and pasting links into websites or yt-dlp in Terminal).
 
@@ -16,7 +25,7 @@ Save4K (and pasting links into websites or yt-dlp in Terminal).
 - Setting: save folder, default kind, default quality, concurrent downloads (decided by the agent: default 2).
 
 ## Shape
-Sidebar window with Home (paste field + queue), History, and Settings. macOS 26 or later.
+Sidebar window with Downloads (paste field + queue) and Crate, plus Settings. (History was removed; the sidebar returns with the Crate.) macOS 26 or later.
 Local data (SwiftData). No accounts. Needs the internet to download, nothing else.
 Runs yt-dlp and ffmpeg as child processes. Grab downloads yt-dlp itself on first launch and keeps it current from its official releases (auto-update downloader). ffmpeg is bundled or fetched the same way, with its license respected.
 

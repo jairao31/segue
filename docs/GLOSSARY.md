@@ -30,3 +30,11 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Retry Failed | Queues again only the items of a Batch that failed | Retry All |
 | Check for Update | Ask whether a newer Downloader exists | Refresh, Upgrade |
 | Save folder | Where finished files go; chosen in Settings > General | Output, Destination |
+| Crate | Your DJ library of tracks with BPM and key | Library, collection |
+| Track | One music file in the Crate | song, item |
+| Key | A track's musical key, shown as a name and a code ("Em · 9A") | tonality, scale |
+| Camelot code | The number and letter for a key (9A); A is minor, B is major | wheel code |
+| Mix Finder | The list of Tracks that mix well with the selected one | Suggestions, Matches |
+| Compatible | Safe to mix by key: same key, one step either way, or the A/B switch | matching |
+| Energy Boost | Advanced move: up two steps (8A to 10A) | key boost |
+| Practice Pair | Two Tracks with close tempos and compatible keys, for beatmatching practice | exercise, match |
