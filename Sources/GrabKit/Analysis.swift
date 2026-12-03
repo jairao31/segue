@@ -200,11 +200,11 @@ enum KeyFinder {
 
     // How much each of the 12 notes belongs to a major or minor key, starting from the key's own note.
     // Profiles for electronic dance music: the key's own note and its fifth dominate. They were picked by
-    // checking 14 tracks against rekordbox: Temperley's pop profiles matched 4 of 14, these match 9 of 14.
+    // checking 27 tracks against rekordbox: Temperley's pop profiles matched about a third, these match 17 of 27.
     static let major: [Double] = [1.0, 0.0, 0.15, 0.0, 0.6, 0.25, 0.0, 0.8, 0.0, 0.2, 0.0, 0.2]
     static let minor: [Double] = [1.0, 0.0, 0.15, 0.6, 0.0, 0.25, 0.0, 0.8, 0.2, 0.0, 0.3, 0.0]
     /// Only these frequencies count: bass and chords, not hats and vocals' overtones.
-    static let lowestHz = 50.0
+    static let lowestHz = 70.0
     static let highestHz = 1_500.0
 
     private static let minorNames = ["Cm", "Dbm", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "Abm", "Am", "Bbm", "Bm"]
@@ -248,7 +248,7 @@ enum KeyFinder {
             fft.transform(re: &re, im: &im)
             var frame = [Double](repeating: 0, count: 12)
             for bin in low...high {
-                frame[notes[bin]] += Double((re[bin] * re[bin] + im[bin] * im[bin]).squareRoot()).squareRoot() * weights[bin]
+                frame[notes[bin]] += Double((re[bin] * re[bin] + im[bin] * im[bin]).squareRoot()) * weights[bin]
             }
             let sum = frame.reduce(0, +)
             if sum > 0 { for n in 0..<12 { total[n] += frame[n] / sum } }

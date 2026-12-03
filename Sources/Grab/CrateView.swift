@@ -13,10 +13,6 @@ struct CrateView: View {
         return tracks.filter { ids.contains($0.uuid.uuidString) }.sorted(using: sortOrder)
     }
 
-    private var genres: [String] {
-        Array(Set(tracks.map(\.shownGenre).filter { !$0.isEmpty })).sorted()
-    }
-
     private var selection: Binding<PersistentIdentifier?> {
         Binding(
             get: { tracks.first { $0.uuid == model.crateSelection }?.persistentModelID },
@@ -109,11 +105,6 @@ struct CrateView: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 64)
                 .accessibilityLabel("Highest BPM")
-            Picker("Genre", selection: $model.crateFilter.genre) {
-                Text("All Genres").tag("")
-                ForEach(genres, id: \.self) { Text($0).tag($0) }
-            }
-            .frame(width: 200)
             if let key = model.wheelKey {
                 Button {
                     model.wheelKey = nil
@@ -157,9 +148,6 @@ struct CrateView: View {
                     .foregroundStyle(.secondary)
             }
             .width(min: 56, ideal: 64)
-            TableColumn("Genre", value: \.genre) { track in
-                Text(track.shownGenre).lineLimit(1).foregroundStyle(.secondary)
-            }
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
             if let track = tracks.first(where: { ids.contains($0.persistentModelID) }) {
@@ -180,26 +168,35 @@ struct CrateView: View {
     }
 }
 
-/// Beside the Crate: the wheel, and the tracks that mix with the selected one.
+/// Beside the Crate: what mixes with the selected track, the key wheel, and the practice pair.
 struct MixFinderPanel: View {
+    enum Tab: String, CaseIterable { case safe = "Mixes Well", bold = "Bold Moves" }
+
     @Environment(AppModel.self) private var model
     @Query(sort: \Track.title) private var tracks: [Track]
-    @AppStorage("mixFinder.advanced") private var showsBoldMoves = true
+    @AppStorage("mixFinder.tab") private var tab = Tab.safe
+    @AppStorage("mixFinder.wheelOpen") private var wheelOpen = true
 
     var body: some View {
         let selected = tracks.first { $0.uuid == model.crateSelection }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
-                CamelotWheel(base: model.wheelKey ?? selected?.key, chosen: model.wheelKey) { model.chooseWheelKey($0) }
-                    .frame(maxWidth: .infinity)
-                    .gridProbe("wheel", area: "crate", edge: nil)
                 if let selected {
                     header(selected)
-                    suggestionList(for: selected)
+                    suggestions(for: selected)
                 } else {
-                    Text("Select a track to see what mixes with it.")
-                        .foregroundStyle(.secondary)
+                    ContentUnavailableView("Pick a Track", systemImage: "arrow.left.arrow.right",
+                                           description: Text("Select a track to see what mixes with it."))
+                        .frame(maxWidth: .infinity)
                 }
+                Divider()
+                DisclosureGroup("Key Wheel", isExpanded: $wheelOpen) {
+                    CamelotWheel(base: model.wheelKey ?? selected?.key, chosen: model.wheelKey) { model.chooseWheelKey($0) }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Space.sm)
+                        .gridProbe("wheel", area: "crate", edge: nil)
+                }
+                .font(.headline)
                 Divider()
                 practice
             }
@@ -209,8 +206,9 @@ struct MixFinderPanel: View {
 
     private func header(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
+            Text("Playing next after").font(.callout).foregroundStyle(.secondary)
             Text(track.title).font(.title3.bold()).lineLimit(3)
-            if !track.artist.isEmpty { Text(track.artist).font(.body).foregroundStyle(.secondary).lineLimit(2) }
+            if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(2) }
             HStack(spacing: Space.md) {
                 KeyBadge(key: track.key)
                 if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
@@ -220,40 +218,37 @@ struct MixFinderPanel: View {
     }
 
     @ViewBuilder
-    private func suggestionList(for track: Track) -> some View {
+    private func suggestions(for track: Track) -> some View {
         if track.key == nil {
             Label("This track has no key, so Grab cannot find mixes for it.", systemImage: "questionmark.circle")
                 .foregroundStyle(.secondary)
         } else {
-            let found = model.suggestions(for: track, includeAdvanced: showsBoldMoves)
+            let found = model.suggestions(for: track, includeAdvanced: true)
             let byID = Dictionary(uniqueKeysWithValues: tracks.map { ($0.uuid.uuidString, $0) })
             let safe = found.filter { $0.move.isCompatible }
             let bold = found.filter { !$0.move.isCompatible }
-            if found.isEmpty {
-                Text("Nothing in the Crate mixes with this track yet.").foregroundStyle(.secondary)
+            let shown = tab == .safe ? safe : bold
+            Picker("Show", selection: $tab) {
+                Text("Mixes Well (\(safe.count))").tag(Tab.safe)
+                Text("Bold Moves (\(bold.count))").tag(Tab.bold)
             }
-            if !safe.isEmpty { group("Mixes well", safe, byID) }
-            Toggle("Show bold moves", isOn: $showsBoldMoves)
-                .help("Energy Boost, Jaws Mix and Pay Attention Mix change the mood. Try them by ear")
-            if !bold.isEmpty { group("Bold moves", bold, byID) }
-        }
-    }
-
-    private func group(_ title: String, _ items: [MixSuggestion], _ byID: [String: Track]) -> some View {
-        VStack(alignment: .leading, spacing: Space.md) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
-                Spacer()
-                Text("\(items.count)").foregroundStyle(.secondary).monospacedDigit()
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text(tab == .safe ? "Same key, or one step on the wheel. Easy to blend."
+                              : "Changes the mood. Try these by ear.")
+                .font(.callout).foregroundStyle(.secondary)
+            if shown.isEmpty {
+                Text("Nothing in the Crate fits yet.").foregroundStyle(.secondary)
             }
-            Divider()
-            ForEach(items.prefix(30), id: \.id) { item in
-                if let track = byID[item.id] {
-                    SuggestionRow(track: track, suggestion: item)
-                    if item.id != items.prefix(30).last?.id { Divider() }
+            VStack(spacing: 0) {
+                ForEach(shown.prefix(40), id: \.id) { item in
+                    if let match = byID[item.id] {
+                        SuggestionRow(track: match, suggestion: item)
+                        Divider()
+                    }
                 }
             }
-            if items.count > 30 { Text("and \(items.count - 30) more").foregroundStyle(.secondary) }
+            if shown.count > 40 { Text("and \(shown.count - 40) more").foregroundStyle(.secondary) }
         }
     }
 
@@ -278,15 +273,20 @@ private struct SuggestionRow: View {
 
     var body: some View {
         Button { model.crateSelection = track.uuid } label: {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(track.title).font(.body.weight(.medium)).lineLimit(2)
-                HStack(spacing: Space.sm) {
+            HStack(alignment: .top, spacing: Space.md) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(track.title).font(.body.weight(.medium)).lineLimit(2)
+                    if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(suggestion.move.reason.prefix(1).uppercased() + suggestion.move.reason.dropFirst())
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: Space.sm)
+                VStack(alignment: .trailing, spacing: Space.xs) {
                     KeyBadge(key: track.key)
                     tempo
                 }
-                Text(suggestion.move.reason.prefix(1).uppercased() + suggestion.move.reason.dropFirst())
-                    .font(.callout).foregroundStyle(.secondary)
             }
+            .padding(.vertical, Space.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
@@ -299,14 +299,14 @@ private struct SuggestionRow: View {
         if let difference = suggestion.bpmDifference, let percent = suggestion.tempoPercent {
             let text = "\(difference.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always()))) BPM"
             if suggestion.tempoIsFar {
-                Label("\(text) (\(percent.formatted(.number.precision(.fractionLength(0))))%): hard to beatmatch",
-                      systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(.secondary)
+                Label(text, systemImage: "exclamationmark.triangle")
+                    .font(.callout).monospacedDigit()
+                    .help("\(percent.formatted(.number.precision(.fractionLength(0))))% apart: hard to beatmatch")
             } else {
                 Text(text).font(.callout.weight(.medium)).monospacedDigit()
             }
         } else {
-            Text("Tempo unknown").font(.callout).foregroundStyle(.secondary)
+            Text("No tempo").font(.callout).foregroundStyle(.secondary)
         }
     }
 }
