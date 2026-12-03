@@ -137,7 +137,7 @@ struct CrateView: View {
             }
                 .width(min: 100, ideal: 116)
             TableColumn("BPM", value: \.bpm) { track in
-                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...1))) }
+                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(2))) }
                      ?? (model.analysingIDs.contains(track.uuid) ? "…" : "–"))
                     .monospacedDigit()
             }
@@ -211,7 +211,7 @@ struct MixFinderPanel: View {
             if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(2) }
             HStack(spacing: Space.md) {
                 KeyBadge(key: track.key)
-                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
+                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(2)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
             }
             .padding(.top, Space.xs)
         }
@@ -336,7 +336,7 @@ private struct PairCard: View {
                     Text(track.title).lineLimit(1)
                     HStack(spacing: Space.sm) {
                         KeyBadge(key: track.key)
-                        if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").monospacedDigit() }
+                        if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(2)))) BPM").monospacedDigit() }
                     }
                 }
             }

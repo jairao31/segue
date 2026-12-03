@@ -27,9 +27,7 @@ public enum AudioAnalysis {
         let normalized = normalize(samples)
         let tempo = Tempo.estimate(normalized)
         let key = KeyFinder.estimate(normalized)
-        // The tempo search steps by a tenth; a value this close to a whole number is that whole number.
-        let snapped = tempo.map { abs($0 - $0.rounded()) < 0.35 ? $0.rounded() : $0 }
-        return Result(bpm: snapped, key: key?.key, keyConfidence: key?.confidence ?? 0)
+        return Result(bpm: tempo, key: key?.key, keyConfidence: key?.confidence ?? 0)
     }
 
     /// Scales the audio to a steady level so quiet and loud files behave alike.
@@ -112,12 +110,12 @@ enum Tempo {
     /// Dance music sits around here. It decides between a tempo and its double or half.
     static let centre = 124.0
 
-    /// Beats per minute, to one decimal, or nil when the audio has no steady beat.
+    /// Beats per minute, to two decimals, or nil when the audio has no steady beat.
     static func estimate(_ samples: [Float]) -> Double? {
         let envelope = onsetEnvelope(samples)
         guard envelope.count > 200 else { return nil }
         let fps = AudioAnalysis.sampleRate / Double(hop)
-        let acf = autocorrelation(envelope, maxLag: Int(60 / lowest * fps * 4) + 8)
+        let acf = autocorrelation(envelope, maxLag: Int(60 / lowest * fps * 8) + 8)
         guard acf[0] > 0 else { return nil }
 
         func value(at lag: Double) -> Double {
@@ -139,8 +137,19 @@ enum Tempo {
             bpm += 0.1
         }
         guard best.score > 0 else { return nil }
-        var result = (best.bpm * 10).rounded() / 10
-        if abs(result - result.rounded()) < 0.15 { result = result.rounded() }
+        // Fine pass: the 8th beat repeat is eight times as sensitive to a small tempo error as the first.
+        var fine = (bpm: best.bpm, score: -Double.infinity)
+        var candidate = best.bpm - 0.4
+        while candidate <= best.bpm + 0.4 {
+            let lag = 60 / candidate * fps
+            var score = 0.0
+            for k in 1...8 { score += value(at: lag * Double(k)) / Double(k) }
+            if score > fine.score { fine = (candidate, score) }
+            candidate += 0.01
+        }
+        var result = (fine.bpm * 100).rounded() / 100
+        // A whole number this close is a whole number: most dance tracks are made at one.
+        if abs(result - result.rounded()) < 0.25 { result = result.rounded() }
         return result
     }
 
