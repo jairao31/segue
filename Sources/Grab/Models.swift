@@ -76,21 +76,19 @@ final class Download {
 
 /// The sidebar pages. Snapshot mode walks through every case.
 enum SidebarItem: String, CaseIterable, Identifiable {
-    case home, history
+    case home
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .home: "Home"
-        case .history: "History"
         }
     }
 
     var symbol: String {
         switch self {
         case .home: "arrow.down.circle"
-        case .history: "clock"
         }
     }
 }
@@ -128,7 +126,7 @@ final class AppModel {
     private(set) var queuePaused = false
     /// Downloads finished after this moment count toward the Dock bar of the current run.
     private var dockRunStart = Date.now
-    /// Rows finished before this moment belong to History, not to Home.
+    /// Rows finished before this moment are not shown on Home again.
     let launchedAt = Date.now
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
     var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .general {
@@ -338,7 +336,7 @@ final class AppModel {
         pump()
     }
 
-    /// Removes an entry from History. The file stays unless `trashFile` is true, and then it goes to the Trash.
+    /// Removes an entry from the list. The file stays unless `trashFile` is true, and then it goes to the Trash.
     /// A download that is still active is left alone: cancel it first.
     func remove(_ download: Download, trashFile: Bool) {
         guard !download.state.isActive else { return }

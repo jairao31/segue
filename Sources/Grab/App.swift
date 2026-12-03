@@ -59,7 +59,7 @@ struct GrabApp: App {
                 Divider()
                 Button("Download Again") { if let d = model.selectedDownload { model.downloadAgain(d) } }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
-                Button("Remove from History") { if let d = model.selectedDownload { model.remove(d, trashFile: false) } }
+                Button("Remove from List") { if let d = model.selectedDownload { model.remove(d, trashFile: false) } }
                     .keyboardShortcut(.delete, modifiers: .command)
                 Button("Remove and Move File to Trash") { if let d = model.selectedDownload { model.remove(d, trashFile: true) } }
                     .keyboardShortcut(.delete, modifiers: [.command, .shift])

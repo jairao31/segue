@@ -3,13 +3,10 @@ import SwiftData
 import SwiftUI
 import GrabKit
 
-/// One download in the Queue or in History.
+/// One download in the Queue.
 struct DownloadRow: View {
     @Environment(AppModel.self) private var model
     let download: Download
-    /// History adds the kind and the date to the status line.
-    var showsDetails = false
-
     var body: some View {
         HStack(spacing: Space.md) {
             Thumbnail(url: download.thumbnailURL, square: download.squareArt)
@@ -20,7 +17,7 @@ struct DownloadRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(download.title)
-                Label(showsDetails ? "\(status) · \(details)" : status, systemImage: statusSymbol)
+                Label(status, systemImage: statusSymbol)
                     .font(.callout)
                     .foregroundStyle(statusStyle)
                     .lineLimit(1)
@@ -54,10 +51,6 @@ struct DownloadRow: View {
     }
 
     // MARK: Words
-
-    private var details: String {
-        "\(download.options.kind.title) · \(download.createdAt.formatted(date: .abbreviated, time: .shortened))"
-    }
 
     private var showsBar: Bool { download.state == .downloading || download.state == .converting }
 
@@ -122,11 +115,11 @@ struct DownloadRow: View {
         }
         if download.state.canRetry { Button("Retry") { model.retry(download) } }
         if download.state.isActive { Button("Cancel") { model.cancel(download) } }
-        if showsDetails {
+        if !download.state.isActive {
             Divider()
             Button("Download Again") { model.downloadAgain(download) }
             Divider()
-            Button("Remove from History") { model.remove(download, trashFile: false) }
+            Button("Remove from List") { model.remove(download, trashFile: false) }
                 .disabled(download.state.isActive)
             Button("Remove and Move File to Trash") { model.remove(download, trashFile: true) }
                 .disabled(download.state.isActive || !download.fileExists)
@@ -136,51 +129,5 @@ struct DownloadRow: View {
     private func reveal() {
         guard let url = download.fileURL else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
-    }
-}
-
-/// History: every download Grab has made, newest first, with search and a filter.
-struct HistoryView: View {
-    @Environment(AppModel.self) private var model
-    @Query(sort: \Download.createdAt, order: .reverse) private var downloads: [Download]
-    @State private var query = ""
-    @State private var filter = HistoryFilter.all
-
-    private var shown: [Download] {
-        downloads.filter {
-            HistorySearch.matches(title: $0.title, kind: $0.options.kind, state: $0.state, query: query, filter: filter)
-        }
-    }
-
-    var body: some View {
-        @Bindable var model = model
-        List(shown, selection: $model.selection) { download in
-            DownloadRow(download: download, showsDetails: true)
-                .tag(download.uuid)
-        }
-        .overlay {
-            if downloads.isEmpty {
-                ContentUnavailableView {
-                    Label("No History", systemImage: "clock")
-                } description: {
-                    Text("Downloads you make will show up here.")
-                } actions: {
-                    Button("Paste a Link") { model.sidebar = .home; model.pasteLink() }
-                }
-            } else if shown.isEmpty {
-                ContentUnavailableView.search(text: query)
-            }
-        }
-        .searchable(text: $query, prompt: "Search History")
-        .toolbar {
-            ToolbarItem {
-                Picker("Filter", selection: $filter) {
-                    ForEach(HistoryFilter.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .help("Show only video, audio, or failed downloads")
-            }
-        }
-        .navigationTitle("History")
     }
 }

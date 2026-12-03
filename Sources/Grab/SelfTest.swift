@@ -360,7 +360,7 @@ enum SelfTest {
         let keepPath = keep.filePath
         let before = all().count
         model.remove(keep, trashFile: false)
-        check("Remove from History deletes the entry and keeps the file", all().count == before - 1 && fm.fileExists(atPath: keepPath))
+        check("Remove from List deletes the entry and keeps the file", all().count == before - 1 && fm.fileExists(atPath: keepPath))
         try? fm.removeItem(atPath: keepPath)
 
         let trash = fileRow("history-trash-\(UUID().uuidString).m4a")

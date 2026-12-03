@@ -15,7 +15,6 @@ struct ContentView: View {
                 } detail: {
                     switch model.sidebar ?? .home {
                     case .home: HomeView()
-                    case .history: HistoryView()
                     }
                 }
             }

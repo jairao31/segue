@@ -70,7 +70,7 @@ enum SeedData {
             download.batchPosition = index
             if item.1 == .done { download.finishedAt = .now }
         }
-        // Older downloads show only in History.
+        // Older downloads do not show on Home.
         make("Spring", .video, .done, minutesAgo: 60 * 26, progress: 1,
              path: file("Spring.mp4", bytes: 31_000_000), size: 31_000_000, finished: true)
         make("Caminandes 3: Llamigos", .audio, .done, minutesAgo: 60 * 50, progress: 1,

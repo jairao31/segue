@@ -250,7 +250,7 @@ Depends: S-008
 Acceptance:
 - [snap] History lists rows with thumbnail, title, kind, size, and date, newest first.
 - [snap] An empty History shows a short message and a Paste a link button.
-Status: done
+Status: dropped (the History page was removed on request)
 
 ### S-020 Search and filter history
 As the user, I search by title and filter by Video, Audio, or Failed.
@@ -259,7 +259,7 @@ Depends: S-019
 Acceptance:
 - [snap] A search field and a filter menu sit in the toolbar.
 - [unit] Search ignores case and accents; filters combine with search.
-Status: done
+Status: dropped (the History page was removed on request)
 
 ### S-021 Delete from history
 As the user, I remove an entry, and I can choose to delete its file too.
@@ -269,6 +269,7 @@ Acceptance:
 - [snap] The context menu has "Remove from history" and "Remove and move file to Trash".
 - [unit] Removing an entry never touches the file; the second option moves it to Trash.
 - [self] Moved files appear in the Trash.
+Note: now in the context menu of rows on Home ("Remove from List", "Download Again"); the History page is gone.
 Status: done
 
 ### S-022 Download again from history
@@ -278,6 +279,7 @@ Depends: S-019
 Acceptance:
 - [snap] The context menu has "Download again".
 - [self] It adds a new queue row for the same link and options.
+Note: now in the context menu of rows on Home ("Remove from List", "Download Again"); the History page is gone.
 Status: done
 
 ## M5 Polish
