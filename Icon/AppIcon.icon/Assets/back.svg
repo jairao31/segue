@@ -1,3 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <path d="M272 640 V740 A40 40 0 0 0 312 780 H712 A40 40 0 0 0 752 740 V640" fill="none" stroke="#FFFFFF" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M202 458a212 212 0 1 0 424 0a212 212 0 1 0 -424 0ZM326 458a88 88 0 1 0 176 0a88 88 0 1 0 -176 0ZM380 458a34 34 0 1 0 68 0a34 34 0 1 0 -68 0Z" fill="#FFFFFF" fill-rule="evenodd"/>
 </svg>
