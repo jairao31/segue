@@ -1,0 +1,299 @@
+import AppKit
+import Foundation
+import SwiftData
+import SegueKit
+
+/// The Crate: adding tracks, and what the Mix Finder needs from them.
+extension AppModel {
+    var tracks: [Track] {
+        (try? context.fetch(FetchDescriptor<Track>(sortBy: [SortDescriptor(\.title)]))) ?? []
+    }
+
+    var hasTracks: Bool { ((try? context.fetchCount(FetchDescriptor<Track>())) ?? 0) > 0 }
+
+    var selectedTrack: Track? {
+        guard let id = crateSelection else { return nil }
+        var descriptor = FetchDescriptor<Track>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    func track(_ id: UUID) -> Track? {
+        var descriptor = FetchDescriptor<Track>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    // MARK: Adding
+
+    /// Adds tracks that are not in the Crate yet (matched by file path). A track that is already there
+    /// gets the key, tempo, or genre it was missing. Returns how many were new.
+    @discardableResult
+    func addTracks(_ infos: [TrackInfo]) -> Int {
+        // The same file can be spelled two ways (/tmp and /private/tmp), so match on the resolved path.
+        func resolved(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        var byPath: [String: Track] = [:]
+        for track in tracks { byPath[resolved(track.path)] = track }
+        var added = 0
+        for info in infos {
+            if let existing = byPath[resolved(info.path)] {
+                if existing.keyCode.isEmpty, let key = info.key { existing.keyCode = key.code }
+                if existing.bpm == 0, let bpm = info.bpm { existing.bpm = bpm }
+                if existing.genre.isEmpty { existing.genre = info.genre }
+                if existing.artist.isEmpty { existing.artist = info.artist }
+                continue
+            }
+            let track = Track(info)
+            context.insert(track)
+            byPath[resolved(info.path)] = track
+            added += 1
+        }
+        try? context.save()
+        analysePending()
+        return added
+    }
+
+    /// Reads the tags of each file with the Converter's probe tool, four at a time.
+    func readTags(of paths: [String]) async -> [TrackInfo] {
+        let ffprobe = tools.directory.appending(path: "ffprobe")
+        let toolsPath = tools.directory.path
+        var results: [TrackInfo] = []
+        var next = 0
+        await withTaskGroup(of: TrackInfo.self) { group in
+            func launch() {
+                guard next < paths.count else { return }
+                let path = paths[next]
+                next += 1
+                group.addTask {
+                    let result = await ProcessRunner.run(ffprobe, arguments: TrackTags.probeArguments(path), toolsPath: toolsPath, timeout: 30)
+                    return TrackTags.parse(probeJSON: result.stdout, path: path)
+                }
+            }
+            for _ in 0..<min(4, paths.count) { launch() }
+            for await info in group {
+                results.append(info)
+                crateStatus = "Reading \(results.count) of \(paths.count)…"
+                launch()
+            }
+        }
+        crateStatus = nil
+        return results
+    }
+
+    /// Every music file in a folder and the folders inside it.
+    nonisolated static func audioFiles(in folder: URL) -> [String] {
+        guard let walker = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else { return [] }
+        var found: [String] = []
+        for case let url as URL in walker where TrackTags.isAudio(url.path) { found.append(url.path) }
+        return found.sorted()
+    }
+
+    @discardableResult
+    func addFolder(_ folder: URL) async -> Int { await addMusic([folder]) }
+
+    /// Adds files and folders: every music file inside a folder, and each file picked by itself.
+    @discardableResult
+    func addMusic(_ urls: [URL]) async -> Int {
+        crateStatus = "Looking for music…"
+        var paths: [String] = []
+        for url in urls {
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else { continue }
+            if isFolder.boolValue { paths += Self.audioFiles(in: url) } else if TrackTags.isAudio(url.path) { paths.append(url.path) }
+        }
+        let infos = await readTags(of: Array(Set(paths)).sorted())
+        crateStatus = nil
+        return addTracks(infos)
+    }
+
+    func chooseMusicToAdd() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        panel.message = "Choose music files, or a folder of music, to add to the Crate"
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        Task { await addMusic(urls) }
+    }
+
+    /// A finished audio download joins the Crate. Videos do not.
+    func addDownloadToCrate(_ download: Download) {
+        guard download.options.kind == .audio, !download.filePath.isEmpty else { return }
+        let path = download.filePath
+        Task {
+            let infos = await readTags(of: [path])
+            addTracks(infos)
+        }
+    }
+
+    // MARK: Removing
+
+    func removeFromCrate(_ track: Track) {
+        if crateSelection == track.uuid { crateSelection = nil }
+        context.delete(track)
+        try? context.save()
+    }
+
+    /// Takes every track out of the Crate and stops any analysis. The music files stay where they are.
+    func clearCrate() {
+        analysisGeneration += 1
+        analysisTask?.cancel()
+        analysisTask = nil
+        analysingIDs = []
+        crateStatus = nil
+        for track in tracks { context.delete(track) }
+        try? context.save()
+        crateSelection = nil
+        wheelKey = nil
+        practicePair = nil
+        practiceMessage = nil
+        crateFilter = CrateFilter()
+    }
+
+    func revealTrack(_ track: Track) {
+        guard track.fileExists else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([track.fileURL])
+    }
+
+    // MARK: Filter and Mix Finder
+
+    /// The list the Crate shows: the filters, plus the wheel's key when one is chosen.
+    func visibleEntries(_ all: [Track]) -> [CrateEntry] {
+        var filter = crateFilter
+        if let wheelKey { filter.keys = MixFinder.compatibleKeys(of: wheelKey) }
+        return filter.apply(to: all.map(\.entry))
+    }
+
+    func resetCrateFilter() {
+        crateFilter = CrateFilter()
+        wheelKey = nil
+    }
+
+    /// Clicking a key shows it and its safe neighbours. Clicking it again shows everything.
+    func chooseWheelKey(_ key: CamelotKey) {
+        wheelKey = (wheelKey == key) ? nil : key
+    }
+
+    func suggestions(for track: Track, includeAdvanced: Bool) -> [MixSuggestion] {
+        MixFinder.suggestions(for: track.entry.candidate, in: tracks.map { $0.entry.candidate }, includeAdvanced: includeAdvanced)
+    }
+
+    /// Picks two tracks that are easy to practise on and selects the first.
+    func pickPracticePair(showCrate: Bool = true) {
+        var generator = SystemRandomNumberGenerator()
+        let all = tracks
+        guard let pair = PracticePair.pick(from: all.map { $0.entry.candidate }, using: &generator),
+              let a = UUID(uuidString: pair.0.id), let b = UUID(uuidString: pair.1.id) else {
+            practicePair = nil
+            practiceMessage = all.contains(where: { $0.key != nil && $0.bpmValue != nil })
+                ? "No two tracks have close tempos and a safe key move. Add more music."
+                : "Add tracks that have a key and a tempo first."
+            return
+        }
+        practiceMessage = nil
+        practicePair = (a, b)
+        crateSelection = a
+        if showCrate { sidebar = .crate }
+    }
+}
+
+// MARK: Analysis
+
+extension AppModel {
+    /// Tracks that nobody has looked at yet.
+    var pendingTracks: [Track] { tracks.filter { $0.analysisState == 0 }.sorted { $0.addedAt < $1.addedAt } }
+
+    /// Starts analysing every track that still needs it, unless that is already going on.
+    func analysePending() {
+        guard analysisTask == nil, !pendingTracks.isEmpty, tools.isReady else { return }
+        analysisTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            // New tracks can arrive while this runs, so keep going until none are left.
+            while !Task.isCancelled {
+                let batch = self.pendingTracks
+                if batch.isEmpty { break }
+                await self.analyse(batch, force: false)
+            }
+            self.analysisTask = nil
+        }
+    }
+
+    /// Analyses the given tracks, two at a time. Without `force`, only the key or tempo a track lacks is filled in.
+    func analyse(_ targets: [Track], force: Bool) async {
+        let generation = analysisGeneration
+        let work = targets.map { (id: $0.uuid, path: $0.path, duration: $0.durationSeconds) }
+        let ffmpeg = tools.directory.appending(path: "ffmpeg")
+        let toolsPath = tools.directory.path
+        let custom = analyseFile
+        var done = 0
+        var next = 0
+        analysingIDs.formUnion(work.map(\.id))
+
+        await withTaskGroup(of: (UUID, AudioAnalysis.Result?).self) { group in
+            func launch() {
+                guard next < work.count else { return }
+                let item = work[next]
+                next += 1
+                group.addTask {
+                    if let custom { return (item.id, await custom(item.path, item.duration)) }
+                    return (item.id, await Self.decodeAndAnalyse(path: item.path, duration: item.duration, ffmpeg: ffmpeg, toolsPath: toolsPath))
+                }
+            }
+            for _ in 0..<min(2, work.count) { launch() }
+            for await (id, result) in group {
+                done += 1
+                analysingIDs.remove(id)
+                if generation == analysisGeneration, let track = track(id) {
+                    apply(result, to: track, force: force)
+                    crateStatus = work.count > 1 ? "Analysing \(done) of \(work.count)…" : "Analysing…"
+                }
+                if generation != analysisGeneration { group.cancelAll() } else { launch() }
+            }
+        }
+        if generation == analysisGeneration {
+            analysingIDs.subtract(work.map(\.id))
+            crateStatus = nil
+            try? context.save()
+        }
+    }
+
+    private func apply(_ result: AudioAnalysis.Result?, to track: Track, force: Bool) {
+        guard let result else { track.analysisState = 2; return }
+        if let key = result.key, force || track.keyCode.isEmpty { track.keyCode = key.code }
+        if let bpm = result.bpm, force || track.bpm == 0 { track.bpm = bpm }
+        track.analysisState = 1
+    }
+
+    /// Decodes up to two minutes from the middle of the file to plain audio, then finds its tempo and key.
+    nonisolated static func decodeAndAnalyse(path: String, duration: Int, ffmpeg: URL, toolsPath: String) async -> AudioAnalysis.Result? {
+        let length = 120
+        let start = duration > length + 30 ? duration / 2 - length / 2 : 0
+        let arguments = ["-v", "error", "-nostdin", "-ss", String(start), "-t", String(length), "-i", path,
+                         "-vn", "-ac", "1", "-ar", String(Int(AudioAnalysis.sampleRate)), "-f", "f32le", "pipe:1"]
+        let output = await ProcessRunner.run(ffmpeg, arguments: arguments, toolsPath: toolsPath, timeout: 180)
+        guard output.status == 0 else { return nil }
+        let count = output.stdout.count / 4
+        var samples = [Float](repeating: 0, count: count)
+        samples.withUnsafeMutableBytes { _ = output.stdout.copyBytes(to: $0, count: count * 4) }
+        return await Task.detached(priority: .utility) { AudioAnalysis.analyse(samples) }.value
+    }
+
+    /// The Analyse Again command: look at the selected track once more and replace its key and tempo.
+    /// Looks at every track once more and replaces its key and tempo. Use it after the analysis got better.
+    func analyseAllAgain() {
+        let all = tracks.filter { $0.fileExists }
+        analysisTask?.cancel()
+        analysisTask = Task { @MainActor [weak self] in
+            await self?.analyse(all, force: true)
+            self?.analysisTask = nil
+        }
+    }
+
+    func analyseAgain(_ track: Track) {
+        Task { await analyse([track], force: true) }
+    }
+}

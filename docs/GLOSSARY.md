@@ -1,11 +1,11 @@
-# Grab glossary
+# Segue glossary
 
 One name per idea. Use these words in buttons, menus, titles, tooltips, and errors.
 
 | Term | Means | Not |
 | --- | --- | --- |
 | Link | The web address the user pastes | URL, address, source |
-| Download | One video or audio file Grab fetches from one link | job, task, item (except inside a Playlist) |
+| Download | One video or audio file Segue fetches from one link | job, task, item (except inside a Playlist) |
 | Video | A download that keeps picture and sound (MP4) | movie, clip |
 | Audio | A download that keeps only sound (MP3 or M4A) | music, sound, MP3 as a general word |
 | Playlist | A link that points to many videos | list, collection, channel |

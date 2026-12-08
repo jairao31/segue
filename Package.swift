@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "Grab",
+    name: "Segue",
     platforms: [.macOS(.v26)],
     targets: [
         // Rules and data logic with no SwiftUI, so tests run without the app.
-        .target(name: "GrabKit"),
+        .target(name: "SegueKit"),
         .executableTarget(
-            name: "Grab",
-            dependencies: ["GrabKit"],
+            name: "Segue",
+            dependencies: ["SegueKit"],
             // App code runs on the main thread unless you say otherwise.
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "GrabKitTests", dependencies: ["GrabKit"]),
+        .testTarget(name: "SegueKitTests", dependencies: ["SegueKit"]),
     ]
 )

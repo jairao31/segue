@@ -1,0 +1,644 @@
+import AppKit
+import Foundation
+import SwiftData
+import SegueKit
+
+/// One video or audio file Segue fetches from one link.
+@Model
+final class Download {
+    /// A stable id for rows, links, and the agent CLI.
+    var uuid: UUID = UUID()
+    var urlString: String = ""
+    var title: String = ""
+    var thumbnailURLString: String = ""
+    var durationSeconds: Int = 0
+    var kindRaw: String = MediaKind.video.rawValue
+    var videoQualityRaw: String = VideoQuality.p1080.rawValue
+    var audioFormatRaw: String = AudioFormat.mp3High.rawValue
+    var stateRaw: String = DownloadState.queued.rawValue
+    var progress: Double = 0
+    var errorMessage: String = ""
+    var filePath: String = ""
+    var fileSize: Int64 = 0
+    var createdAt: Date = Date.now
+    var finishedAt: Date?
+
+    /// Speed and time left, shown while a download runs.
+    var statusLine: String = ""
+
+    /// From YouTube Music: the picture is album art and shows square.
+    var squareArt: Bool = false
+
+    /// When a file with the same name is already in the Save folder: true replaces it, false keeps both.
+    var replacesExisting: Bool = false
+
+    /// Downloads from one playlist share a batch. Empty for a single download.
+    var batchID: String = ""
+    var batchTitle: String = ""
+    /// Place in the playlist, so a batch lists its items in order.
+    var batchPosition: Int = 0
+
+    init(url: URL, title: String, thumbnail: URL?, durationSeconds: Int?, options: DownloadOptions,
+         batchID: String = "", batchTitle: String = "", batchPosition: Int = 0) {
+        self.batchID = batchID
+        self.batchTitle = batchTitle
+        self.batchPosition = batchPosition
+        self.urlString = url.absoluteString
+        self.title = title
+        self.thumbnailURLString = thumbnail?.absoluteString ?? ""
+        self.durationSeconds = durationSeconds ?? 0
+        self.options = options
+    }
+
+    var state: DownloadState {
+        get { DownloadState(rawValue: stateRaw) ?? .failed }
+        set { stateRaw = newValue.rawValue }
+    }
+
+    var options: DownloadOptions {
+        get {
+            DownloadOptions(
+                kind: MediaKind(rawValue: kindRaw) ?? .video,
+                videoQuality: VideoQuality(rawValue: videoQualityRaw) ?? .p1080,
+                audioFormat: AudioFormat(rawValue: audioFormatRaw) ?? .mp3High
+            )
+        }
+        set {
+            kindRaw = newValue.kind.rawValue
+            videoQualityRaw = newValue.videoQuality.rawValue
+            audioFormatRaw = newValue.audioFormat.rawValue
+        }
+    }
+
+    var thumbnailURL: URL? { thumbnailURLString.isEmpty ? nil : URL(string: thumbnailURLString) }
+    var fileURL: URL? { filePath.isEmpty ? nil : URL(fileURLWithPath: filePath) }
+    var fileExists: Bool { fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+}
+
+/// One music file in the Crate, with the BPM and key Segue could read for it.
+@Model
+final class Track {
+    var uuid: UUID = UUID()
+    var path: String = ""
+    var title: String = ""
+    var artist: String = ""
+    var genre: String = ""
+    /// Beats per minute. 0 means unknown.
+    var bpm: Double = 0
+    /// The Camelot code, such as "9A". Empty means unknown.
+    var keyCode: String = ""
+    var durationSeconds: Int = 0
+    var addedAt: Date = Date.now
+    /// 0: not looked at yet. 1: analysed, or nothing was missing. 2: the file could not be read.
+    var analysisState: Int = 0
+
+    init(_ info: TrackInfo) {
+        self.path = info.path
+        self.title = info.title
+        self.artist = info.artist
+        self.genre = info.genre
+        self.bpm = info.bpm ?? 0
+        self.keyCode = info.key?.code ?? ""
+        self.durationSeconds = info.durationSeconds
+        // Tags that already hold both values leave nothing to analyse.
+        self.analysisState = (info.key != nil && info.bpm != nil) ? 1 : 0
+    }
+
+    /// The genre without empty words like "Music".
+    var shownGenre: String { TrackTags.usefulGenre(genre) }
+
+    var key: CamelotKey? { keyCode.isEmpty ? nil : CamelotKey(keyCode) }
+    var bpmValue: Double? { bpm > 0 ? bpm : nil }
+    var fileURL: URL { URL(fileURLWithPath: path) }
+    var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
+
+    var entry: CrateEntry {
+        CrateEntry(id: uuid.uuidString, title: title, artist: artist, genre: shownGenre, key: key, bpm: bpmValue)
+    }
+}
+
+/// The sidebar pages. Snapshot mode walks through every case.
+enum SidebarItem: String, CaseIterable, Identifiable {
+    case home
+    case crate
+    case learn
+    case sets
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home: "Downloads"
+        case .crate: "Crate"
+        case .learn: "Learn"
+        case .sets: "Sets"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: "arrow.down.circle"
+        case .crate: "music.note.list"
+        case .learn: "graduationcap"
+        case .sets: "list.number"
+        }
+    }
+}
+
+/// An ordered plan of tracks to play, made from the Crate.
+@Model
+final class MixSet {
+    var uuid: UUID = UUID()
+    var name: String = ""
+    var createdAt: Date = Date.now
+    /// `Track.uuid` strings, in play order.
+    var trackIDs: [String] = []
+
+    init(name: String) { self.name = name }
+}
+
+/// App-wide state that menus, toolbars, and views share.
+@Observable
+final class AppModel {
+    let container: ModelContainer
+    let tools: ToolsManager
+    let engine = DownloadEngine()
+    let composer = Composer()
+    var sidebar: SidebarItem? = .home
+    /// The selected row, by `Download.uuid`.
+    var selection: UUID?
+    /// Snapshot mode shows the setup page on request.
+    var showSetupPreview = false
+    /// Where downloads go now. Changing it here also saves the choice.
+    private(set) var saveFolder = Preferences.saveFolder
+
+    /// Asks for a folder and uses it for new downloads.
+    func chooseSaveFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.message = "Choose where Segue saves downloads"
+        panel.directoryURL = saveFolder
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Preferences.chooseSaveFolder(url)
+        saveFolder = url
+    }
+
+    // MARK: Crate state (the logic is in Crate.swift)
+
+    /// The selected Track, by `Track.uuid`.
+    var crateSelection: UUID?
+    var crateFilter = CrateFilter()
+    /// The key last clicked on the wheel. While set, the list shows it and its safe neighbours.
+    var wheelKey: CamelotKey?
+    /// Words about a running import ("Reading 12 of 80…"), or nil.
+    var crateStatus: String?
+    /// The last Practice Pair, by `Track.uuid`.
+    var practicePair: (UUID, UUID)?
+    /// Said when a Practice Pair cannot be found.
+    var practiceMessage: String?
+    var showsMixFinder = true
+    /// The set open on the Sets page.
+    var currentSetID: UUID?
+    var asksToDeleteSet = false
+    /// Name being typed for a new or renamed set. Nil when no alert is open.
+    var setNameDraft: String?
+    var setNameRenames = false
+    var showsAddToSet = false
+    var setStatus: String?
+    /// Which part of the Learn page is open.
+    var learnSection: LearnSection = .deck
+    /// The drill open on the Drills section, by `Drill.id`.
+    var learnDrill: String? = Drills.all.first?.id
+    /// Drills the person has marked as done, by `Drill.id`.
+    var drillsDone: Set<String> = Set(Store.isOverridden ? [] : (UserDefaults.standard.stringArray(forKey: "learn.drillsDone") ?? [])) {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(Array(drillsDone).sorted(), forKey: "learn.drillsDone") } }
+    }
+    /// Tracks being analysed right now, by `Track.uuid`.
+    var analysingIDs: Set<UUID> = []
+    /// Asks the person before the whole Crate is cleared.
+    var asksToClearCrate = false
+    /// Reads a file and answers with its tempo and key. Nil uses the Converter; the self-test swaps in a fake.
+    var analyseFile: (@Sendable (_ path: String, _ durationSeconds: Int) async -> AudioAnalysis.Result?)?
+    var analysisTask: Task<Void, Never>?
+    /// Bumps when the Crate is cleared, so a running analysis stops quietly.
+    var analysisGeneration = 0
+
+    /// While true, nothing new starts and running downloads are held.
+    private(set) var queuePaused = false
+    /// Downloads finished after this moment count toward the Dock bar of the current run.
+    private var dockRunStart = Date.now
+    /// Rows finished before this moment are not shown on Home again.
+    let launchedAt = Date.now
+    /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
+    var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .general {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
+    }
+
+    init(container: ModelContainer, tools: ToolsManager = ToolsManager()) {
+        self.container = container
+        self.tools = tools
+        composer.tools = tools
+        engine.onChange = { [weak self] in self?.pump() }
+        engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
+        engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }
+        markInterrupted()
+        Task { @MainActor [weak self] in
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                self?.refreshDock()
+            }
+        }
+    }
+
+    /// Overall progress for the Dock icon: finished items count as done.
+    func refreshDock() {
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        let run = all.filter { $0.state.isActive || ($0.finishedAt ?? .distantPast) >= dockRunStart }
+        let active = run.filter { $0.state.isActive }
+        guard !active.isEmpty else {
+            let finished = run.filter { $0.state == .done }.count
+            DockProgress.shared.update(fraction: nil, finished: finished)
+            dockRunStart = .now
+            return
+        }
+        let summary = BatchSummary(items: run.map { (state: $0.state, progress: $0.progress) })
+        DockProgress.shared.update(fraction: summary.fraction, finished: run.filter { $0.state == .done }.count)
+    }
+
+    var context: ModelContext { container.mainContext }
+
+    /// A download that was running when the app quit has no process any more.
+    @discardableResult
+    func markInterrupted() -> Int {
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        var count = 0
+        for download in all where download.state.isActive {
+            download.state = .interrupted
+            download.statusLine = ""
+            count += 1
+        }
+        if count > 0 { try? context.save() }
+        return count
+    }
+
+    // MARK: Duplicates
+
+    /// What Segue found before it queued anything: items whose file is already in the Save folder, or already waiting.
+    struct DuplicatePrompt: Identifiable {
+        let id = UUID()
+        let total: Int
+        let duplicates: Int
+        /// A name to show when only one item is involved.
+        let firstTitle: String
+        var isSingle: Bool { total == 1 }
+        var folder: String
+    }
+
+    enum DuplicateChoice { case replace, keepBoth, skip }
+
+    /// Set while the person decides. The Home page shows it as an alert.
+    var duplicatePrompt: DuplicatePrompt?
+    /// Off only in the self-test, which downloads the same stub file again and again.
+    var asksAboutDuplicates = true
+
+    private struct Candidate {
+        let url: URL
+        let title: String
+        let thumbnail: URL?
+        let duration: Int?
+        let position: Int
+    }
+
+    private struct PendingStart {
+        let candidates: [Candidate]
+        let duplicates: Set<Int>
+        let options: DownloadOptions
+        let square: Bool
+        let batchTitle: String?
+    }
+
+    private var pending: PendingStart?
+
+    /// Which candidates already exist on disk or are already waiting in the queue.
+    private func duplicateIndexes(_ candidates: [Candidate], options: DownloadOptions) -> Set<Int> {
+        guard asksAboutDuplicates else { return [] }
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
+        let active = Set(((try? context.fetch(FetchDescriptor<Download>())) ?? [])
+            .filter { $0.state.isActive }.map(\.urlString))
+        var found = Set<Int>()
+        for (index, candidate) in candidates.enumerated() {
+            if active.contains(candidate.url.absoluteString)
+                || DuplicateFinder.existing(title: candidate.title, fileExtension: options.outputExtension, in: files) != nil {
+                found.insert(index)
+            }
+        }
+        return found
+    }
+
+    /// Queues the candidates, or asks first when some already exist.
+    @discardableResult
+    private func begin(_ candidates: [Candidate], options: DownloadOptions, square: Bool, batchTitle: String?) -> [Download] {
+        let duplicates = duplicateIndexes(candidates, options: options)
+        let start = PendingStart(candidates: candidates, duplicates: duplicates, options: options, square: square, batchTitle: batchTitle)
+        guard !duplicates.isEmpty else { return queue(start, choice: .keepBoth) }
+        pending = start
+        duplicatePrompt = DuplicatePrompt(
+            total: candidates.count, duplicates: duplicates.count,
+            firstTitle: candidates[duplicates.min()!].title,
+            folder: Preferences.saveFolder.lastPathComponent
+        )
+        return []
+    }
+
+    /// The person's answer to the duplicate alert. Cancel is `cancelDuplicates()`.
+    func resolveDuplicates(_ choice: DuplicateChoice) {
+        guard let start = pending else { return }
+        pending = nil
+        duplicatePrompt = nil
+        let made = queue(start, choice: choice)
+        if let only = made.first, made.count == 1 { selection = only.uuid }
+    }
+
+    /// Leaves everything as it was, with the link still in the field.
+    func cancelDuplicates() {
+        pending = nil
+        duplicatePrompt = nil
+    }
+
+    @discardableResult
+    private func queue(_ start: PendingStart, choice: DuplicateChoice) -> [Download] {
+        let batch = start.batchTitle == nil ? "" : UUID().uuidString
+        var made: [Download] = []
+        for (index, candidate) in start.candidates.enumerated() {
+            let isDuplicate = start.duplicates.contains(index)
+            if isDuplicate && choice == .skip { continue }
+            let item = Download(
+                url: candidate.url, title: candidate.title, thumbnail: candidate.thumbnail,
+                durationSeconds: candidate.duration, options: start.options,
+                batchID: batch, batchTitle: start.batchTitle ?? "", batchPosition: candidate.position
+            )
+            item.state = .queued
+            item.squareArt = start.square
+            item.replacesExisting = isDuplicate && choice == .replace
+            context.insert(item)
+            made.append(item)
+        }
+        try? context.save()
+        composer.clear()
+        pump()
+        return made
+    }
+
+    /// Saves what the composer shows as a new download and starts it.
+    @discardableResult
+    func startDownloadFromComposer() -> Download? {
+        guard case .loaded(let link, let preview) = composer.lookup else { return nil }
+        let candidate = Candidate(url: link.url, title: preview.title, thumbnail: preview.thumbnail,
+                                  duration: preview.durationSeconds, position: 0)
+        let made = begin([candidate], options: composer.options, square: composer.isMusic, batchTitle: nil)
+        if let item = made.first { selection = item.uuid }
+        return made.first
+    }
+
+    /// Saves playlist items as one batch of queued downloads: the ticked ones, or every item when `all` is true.
+    /// Returns how many were queued. With duplicates it returns 0 and asks first.
+    @discardableResult
+    func startBatchFromComposer(all: Bool = false) -> Int {
+        guard case .playlist(_, let info) = composer.lookup else { return 0 }
+        let chosen = all ? info.availableEntries : composer.chosenEntries
+        guard !chosen.isEmpty else { return 0 }
+        let candidates = chosen.enumerated().map {
+            Candidate(url: $0.element.url, title: $0.element.title, thumbnail: $0.element.thumbnail,
+                      duration: $0.element.durationSeconds, position: $0.offset)
+        }
+        return begin(candidates, options: composer.options, square: composer.isMusic, batchTitle: info.title).count
+    }
+
+    /// The Download command: one video, or the chosen items of a playlist.
+    func startFromComposer() {
+        if case .playlist = composer.lookup {
+            // Nothing ticked yet: open the list so the person can choose.
+            if composer.selection.count == 0 { composer.showsItems = true } else { startBatchFromComposer() }
+        } else { startDownloadFromComposer() }
+    }
+
+    // MARK: Queue
+
+    /// Starts as many waiting downloads as the limit allows.
+    func pump() {
+        guard !tools.isUpdating else { return }
+        let all = (try? context.fetch(FetchDescriptor<Download>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.batchPosition)]))) ?? []
+        let states = all.map { (id: $0.uuid, state: $0.state) }
+        let planner = QueuePlanner(limit: Preferences.concurrentDownloads)
+        let ids = Set(planner.next(states: states, paused: queuePaused))
+        // The cap is for all downloads together, so each running one gets an equal part.
+        let parallel = engine.runningCount + all.filter { ids.contains($0.uuid) && !engine.isRunning($0) }.count
+        let rate = SpeedLimit.argument(totalKilobytesPerSecond: Preferences.speedLimit, parallel: parallel)
+        for download in all where ids.contains(download.uuid) {
+            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
+        }
+    }
+
+    /// A site changed under the Downloader: update it once and try the download again.
+    func updateAndRetry(_ download: Download) {
+        guard Preferences.autoUpdate else { return }
+        download.state = .queued
+        download.errorMessage = ""
+        Task {
+            if await tools.updateDownloader() {
+                pump()
+            } else {
+                download.state = .failed
+                download.errorMessage = FailureMessage.generic
+                try? context.save()
+                pump()
+            }
+        }
+    }
+
+    func pauseQueue() {
+        guard !queuePaused else { return }
+        queuePaused = true
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        for download in all {
+            if download.state.isRunning, engine.suspend(download) {
+                download.state = .paused
+            } else if download.state == .queued {
+                download.state = .paused
+            }
+        }
+        try? context.save()
+    }
+
+    func resumeQueue() {
+        guard queuePaused else { return }
+        queuePaused = false
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        for download in all where download.state == .paused {
+            download.state = engine.resume(download) ? .downloading : .queued
+        }
+        try? context.save()
+        pump()
+    }
+
+    /// Puts every failed item of a batch back in the queue.
+    func retryFailed(batch: String) {
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        let ids = all.filter { $0.batchID == batch }.map { (id: $0.uuid, state: $0.state) }
+        let failed = Set(RetryPlanner.failed(in: ids))
+        for download in all where failed.contains(download.uuid) {
+            download.state = .queued
+            download.progress = 0
+            download.errorMessage = ""
+        }
+        try? context.save()
+        pump()
+    }
+
+    /// Puts a link in the field and looks it up. Used by drop, the Dock icon, and the segue:// scheme.
+    func addLink(_ text: String) {
+        composer.text = text
+        composer.lookUpNow()
+    }
+
+    /// Puts the clipboard's link in the field and looks it up.
+    func pasteLink() {
+        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        composer.text = text
+        composer.lookUpNow()
+    }
+
+    var selectedDownload: Download? {
+        guard let id = selection else { return nil }
+        var descriptor = FetchDescriptor<Download>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    func revealSelected() {
+        guard let url = selectedDownload?.fileURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func retry(_ download: Download) {
+        download.state = .queued
+        download.progress = 0
+        download.errorMessage = ""
+        try? context.save()
+        pump()
+    }
+
+    /// Removes an entry from the list. The file stays unless `trashFile` is true, and then it goes to the Trash.
+    /// A download that is still active is left alone: cancel it first.
+    func remove(_ download: Download, trashFile: Bool) {
+        guard !download.state.isActive else { return }
+        if trashFile, let url = download.fileURL, FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        }
+        if selection == download.uuid { selection = nil }
+        context.delete(download)
+        try? context.save()
+    }
+
+    /// Whether anything on the list has ended, so Clear Finished has something to do.
+    var hasFinished: Bool {
+        ((try? context.fetch(FetchDescriptor<Download>())) ?? []).contains { !$0.state.isActive }
+    }
+
+    /// Takes every ended download (done, failed, cancelled) off the list. Files stay where they are.
+    /// Running and waiting downloads are left alone. Returns how many rows went.
+    @discardableResult
+    func clearFinished() -> Int {
+        let ended = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.state.isActive }
+        for download in ended {
+            if selection == download.uuid { selection = nil }
+            context.delete(download)
+        }
+        try? context.save()
+        return ended.count
+    }
+
+    /// Adds a new queued download for the same link and choices.
+    @discardableResult
+    func downloadAgain(_ download: Download) -> Download? {
+        guard let url = URL(string: download.urlString) else { return nil }
+        let again = Download(url: url, title: download.title, thumbnail: download.thumbnailURL,
+                             durationSeconds: download.durationSeconds, options: download.options)
+        again.state = .queued
+        again.squareArt = download.squareArt
+        context.insert(again)
+        try? context.save()
+        selection = again.uuid
+        pump()
+        return again
+    }
+
+    func cancel(_ download: Download) {
+        engine.cancel(download)
+    }
+}
+
+/// Where downloads go, and how many run together.
+enum Preferences {
+    static let concurrentRange = 1...4
+
+    /// Keep the Downloader up to date by itself. On unless switched off.
+    static var autoUpdate: Bool {
+        get { Store.isOverridden ? testAutoUpdate : (UserDefaults.standard.object(forKey: "tools.autoUpdate") as? Bool ?? true) }
+        set { if Store.isOverridden { testAutoUpdate = newValue } else { UserDefaults.standard.set(newValue, forKey: "tools.autoUpdate") } }
+    }
+    static var testAutoUpdate = true
+    /// The self-test sets this to check the limit.
+    static var testLimit: Int?
+
+    /// How many downloads run at once. 2 unless changed in Settings. Tests leave the saved value alone.
+    static var concurrentDownloads: Int {
+        get {
+            if let testLimit { return testLimit }
+            let saved = Store.isOverridden ? 0 : UserDefaults.standard.integer(forKey: "downloads.concurrent")
+            let value = saved == 0 ? 2 : saved
+            return min(max(value, concurrentRange.lowerBound), concurrentRange.upperBound)
+        }
+        set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "downloads.concurrent") } }
+    }
+
+    /// The most Segue downloads together, in KB/s. 0 is no cap.
+    static var speedLimit: Int {
+        get { Store.isOverridden ? testSpeedLimit : UserDefaults.standard.integer(forKey: "downloads.speedLimit") }
+        set { if Store.isOverridden { testSpeedLimit = newValue } else { UserDefaults.standard.set(newValue, forKey: "downloads.speedLimit") } }
+    }
+    static var testSpeedLimit = 0
+
+    /// A folder the person chose. Tests keep it in memory only.
+    static var chosenFolder: URL? = Store.isOverridden ? nil
+        : UserDefaults.standard.string(forKey: "saveFolder").map { URL(fileURLWithPath: $0, isDirectory: true) }
+
+    static func chooseSaveFolder(_ url: URL?) {
+        chosenFolder = url
+        if !Store.isOverridden { UserDefaults.standard.set(url?.path, forKey: "saveFolder") }
+    }
+
+    /// The chosen folder, else SEGUE_SAVE_DIR (tests), else ~/Downloads/Segue.
+    static var saveFolder: URL {
+        if let chosenFolder { return chosenFolder }
+        if let path = ProcessInfo.processInfo.environment["SEGUE_SAVE_DIR"], !path.isEmpty {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        return URL.downloadsDirectory.appending(path: "Segue", directoryHint: .isDirectory)
+    }
+}
+
+enum LearnSection: String, CaseIterable, Identifiable {
+    case deck, drills, glossary
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .deck: "Deck"
+        case .drills: "Drills"
+        case .glossary: "Glossary"
+        }
+    }
+}

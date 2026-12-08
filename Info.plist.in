@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.jaiganeshrao.grab</string>
-<key>CFBundleName</key><string>Grab</string>
-<key>CFBundleDisplayName</key><string>Grab</string>
-<key>CFBundleExecutable</key><string>Grab</string>
+<key>CFBundleIdentifier</key><string>com.jaiganeshrao.segue</string>
+<key>CFBundleName</key><string>Segue</string>
+<key>CFBundleDisplayName</key><string>Segue</string>
+<key>CFBundleExecutable</key><string>Segue</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -13,8 +13,8 @@
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>CFBundleURLTypes</key><array><dict>
-<key>CFBundleURLName</key><string>com.jaiganeshrao.grab</string>
-<key>CFBundleURLSchemes</key><array><string>grab</string></array>
+<key>CFBundleURLName</key><string>com.jaiganeshrao.segue</string>
+<key>CFBundleURLSchemes</key><array><string>segue</string></array>
 </dict></array>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>

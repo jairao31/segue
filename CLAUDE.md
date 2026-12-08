@@ -1,28 +1,28 @@
-# Grab
+# Segue
 
 A native macOS app in SwiftUI. It runs on this Mac only, with a local
 SwiftData database and no server.
 
 ## Layout
 
-- `Sources/Grab/` the app. `App.swift` has the window, menus, and the database location.
-- `Sources/GrabKit/` rules and data logic with no SwiftUI. Tests in `Tests/GrabKitTests/`.
+- `Sources/Segue/` the app. `App.swift` has the window, menus, and the database location.
+- `Sources/SegueKit/` rules and data logic with no SwiftUI. Tests in `Tests/SegueKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
-- `build.sh` builds, signs, and installs `~/Applications/Grab.app`.
+- `build.sh` builds, signs, and installs `~/Applications/Segue.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
 - `docs/` the brief, the screen index, and the user stories, when they exist.
 
 ## Build and check
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
-- Unit tests: `swift test --scratch-path ~/Library/Developer/Grab/test-build`.
+- Unit tests: `swift test --scratch-path ~/Library/Developer/Segue/test-build`.
 - Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/Grab-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
+  It writes `/tmp/Segue-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
   For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
-- Never test against the real database in `~/Library/Application Support/Grab/`.
-- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/Grab-shots/*-layout.json`. Both print PASS.
+- Never test against the real database in `~/Library/Application Support/Segue/`.
+- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/Segue-shots/*-layout.json`. Both print PASS.
 - A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
 
 ## Design rules

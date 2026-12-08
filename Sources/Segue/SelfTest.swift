@@ -1,0 +1,820 @@
+import AppKit
+import SwiftData
+import SegueKit
+
+/// Self-test for agents: runs the app's real functions on a test store with fake tools,
+/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
+///   SEGUE_STUB_TOOLS=1 SEGUE_TOOLS_DIR=/tmp/Segue-stub-tools SEGUE_SAVE_DIR=/tmp/Segue-selftest-save \
+///   APP_STORE=/tmp/Segue-self.store ~/Applications/Segue.app/Contents/MacOS/Segue --selftest
+/// (tools/selftest.sh does this.) Add a check for every story with logic.
+/// The fake tools never touch the network. Real downloads are checked by hand.
+@MainActor
+enum SelfTest {
+    static var requested: Bool { CommandLine.arguments.contains("--selftest") }
+    /// Read by AppDelegate.applicationWillTerminate.
+    static var exitCode: Int32 = 0
+    private static var failures = 0
+    private static var count = 0
+
+    static func runIfRequested(model: AppModel) {
+        guard requested else { return }
+        // Print each line at once, so a crash keeps the lines before it.
+        setvbuf(stdout, nil, _IOLBF, 0)
+        guard Store.isOverridden, StubTools.requested else {
+            print("SELFTEST refused: set APP_STORE to a file in /tmp and SEGUE_STUB_TOOLS=1")
+            finish(code: 1)
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            await run(model)
+            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            finish(code: failures == 0 ? 0 : 1)
+        }
+    }
+
+    private static func run(_ model: AppModel) async {
+        let fm = FileManager.default
+        let save = Preferences.saveFolder
+        try? fm.removeItem(at: save)
+        let context = model.context
+        // The checks below download the same stub file many times: ask about duplicates only in their own block.
+        model.asksAboutDuplicates = false
+        func downloads() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
+        func leftovers() -> [String] {
+            ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".segue-") || $0.hasSuffix(".part") }
+        }
+
+        // S-001 tools
+        check("the tools are ready", model.tools.isReady && model.tools.isInstalled)
+        await checkToolFetch()
+
+        // S-002 paste and preview
+        let composer = model.composer
+        composer.text = "https://www.youtube.com/watch?v=aqz-KE-bpKQ&si=tracking"
+        composer.lookUpNow()
+        let found = await waitUntil(10) { composer.canDownload }
+        check("a pasted link shows its title", found)
+        if case .loaded(let link, let preview) = composer.lookup {
+            check("the preview has the video's title", preview.title == "Stub Video")
+            check("the link is cleaned to one form", link.url.absoluteString == "https://www.youtube.com/watch?v=aqz-KE-bpKQ")
+        }
+        composer.text = "not a link"
+        composer.lookUpNow()
+        let rejected = await waitUntil(5) { if case .failed = composer.lookup { return true } else { return false } }
+        check("a bad link shows an error", rejected)
+
+        // S-003 and S-004: video
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p720)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let video = model.startDownloadFromComposer()
+        check("Download adds a row and clears the field", video != nil && composer.text.isEmpty)
+        if let video {
+            let done = await waitUntil(15) { video.state == .done }
+            check("a video download finishes", done)
+            check("the video file is an MP4 in the Save folder", video.filePath.hasPrefix(save.path) && video.filePath.hasSuffix(".mp4") && fm.fileExists(atPath: video.filePath))
+            check("a finished download is at 100 percent with a size", video.progress == 1 && video.fileSize > 0)
+            check("no partial files are left", leftovers().isEmpty, leftovers().joined(separator: ", "))
+        }
+
+        // S-003 and S-004: audio
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        if let audio = model.startDownloadFromComposer() {
+            let done = await waitUntil(15) { audio.state == .done }
+            check("an audio download finishes as MP3", done && audio.filePath.hasSuffix(".mp3") && fm.fileExists(atPath: audio.filePath))
+        } else {
+            check("an audio download starts", false)
+        }
+
+        // S-005 cancel
+        setenv("SEGUE_STUB_DELAY", "3", 1)
+        composer.options = DownloadOptions(kind: .video)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        if let slow = model.startDownloadFromComposer() {
+            let started = await waitUntil(10) { slow.progress > 0 }
+            check("a running download shows progress", started)
+            model.cancel(slow)
+            let stopped = await waitUntil(10) { slow.state == .cancelled }
+            check("Cancel stops the download", stopped)
+            try? await Task.sleep(for: .seconds(0.5))
+            check("Cancel leaves no partial file", leftovers().isEmpty, leftovers().joined(separator: ", "))
+            check("Cancel leaves no tool running", !toolIsRunning(model.tools.directory))
+        }
+        unsetenv("SEGUE_STUB_DELAY")
+
+        // S-006 failure and retry
+        setenv("SEGUE_STUB", "private", 1)
+        composer.text = "https://youtu.be/aqz-KE-bpKQ"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        if let failing = model.startDownloadFromComposer() {
+            let failed = await waitUntil(10) { failing.state == .failed }
+            check("a failing download shows a short reason", failed && failing.errorMessage == "This video is private.", failing.errorMessage)
+            unsetenv("SEGUE_STUB")
+            model.retry(failing)
+            let retried = await waitUntil(15) { failing.state == .done }
+            check("Retry finishes the same row", retried && failing.errorMessage.isEmpty)
+        }
+        unsetenv("SEGUE_STUB")
+
+        // S-009 to S-014 playlists
+        await checkPlaylists(model, save: save)
+
+        // S-015 to S-018 settings and tools
+        await checkSettingsAndUpdates(model)
+
+        // Duplicates and the speed limit
+        await checkDuplicatesAndSpeed(model)
+
+        // S-021 and S-022 history
+        await checkHistory(model)
+
+        // S-023 to S-026 polish
+        await checkPolish(model)
+
+        // S-007 Finder
+        check("a finished row can show its file", downloads().contains { $0.state == .done && $0.fileExists })
+        if let done = downloads().first(where: { $0.state == .done }), let url = done.fileURL {
+            try? fm.removeItem(at: url)
+            check("a removed file is reported as not found", !done.fileExists)
+        }
+
+        // S-008 persistence
+        let fresh = ModelContext(model.container)
+        let saved = (try? fresh.fetch(FetchDescriptor<Download>())) ?? []
+        check("downloads are saved in the database", saved.count == downloads().count && saved.count >= 4, "\(saved.count)")
+        check("saved rows keep their choices", saved.contains { $0.options.kind == .audio && $0.options.audioFormat == .mp3High })
+        let running = Download(url: URL(string: "https://example.com/v")!, title: "Left running", thumbnail: nil, durationSeconds: nil, options: DownloadOptions())
+        running.state = .downloading
+        context.insert(running)
+        try? context.save()
+        check("a download left running comes back as Interrupted", model.markInterrupted() == 1 && running.state == .interrupted)
+
+        // S-028 to S-035 the Crate
+        await checkCrate(model)
+
+        // Clear Finished
+        let finishedBefore = downloads().filter { !$0.state.isActive }.count
+        let activeBefore = downloads().filter { $0.state.isActive }.count
+        let filesBefore = ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).count
+        let cleared = model.clearFinished()
+        check("Clear Finished removes every ended row", finishedBefore > 0 && cleared == finishedBefore && downloads().allSatisfy { $0.state.isActive })
+        check("Clear Finished leaves waiting and running rows", downloads().count == activeBefore)
+        check("Clear Finished keeps the files", ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).count == filesBefore)
+    }
+
+
+    // MARK: Playlists
+
+    private static func checkPlaylists(_ model: AppModel, save: URL) async {
+        let fm = FileManager.default
+        let composer = model.composer
+        let context = model.context
+        func batch(_ id: String) -> [Download] {
+            ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID == id }
+        }
+        func lookUpPlaylist() async -> Bool {
+            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.text = "https://www.youtube.com/playlist?list=PLstub123"
+            composer.lookUpNow()
+            return await waitUntil(10) { if case .playlist = composer.lookup { return true } else { return false } }
+        }
+        func runningCount() -> Int {
+            ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.state.isRunning }.count
+        }
+        defer { unsetenv("SEGUE_STUB_DELAY"); unsetenv("SEGUE_STUB_FAIL"); Preferences.testLimit = nil }
+
+        // S-009 and S-010: recognize, count, choose
+        check("a playlist link is read into items", await lookUpPlaylist())
+        if case .playlist(_, let info) = composer.lookup {
+            check("the playlist reports its title and items", info.title == "Stub Playlist" && info.entries.count == 4)
+        }
+        check("a private item cannot be ticked and nothing is ticked at first", composer.selection.total == 3 && composer.selection.count == 0)
+        composer.selection.selectAll()
+        composer.selection.toggle("stubitem3")
+        check("unticking an item lowers the count", composer.selection.count == 2 && composer.selection.buttonTitle == "Download 2 Items")
+        check("chosen items keep playlist order", composer.chosenEntries.map(\.id) == ["stubitem1", "stubitem2"])
+
+        // S-011: bulk download
+        let started = model.startBatchFromComposer()
+        check("Download queues the chosen items", started == 2 && composer.text.isEmpty)
+        let first = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).first { !$0.batchID.isEmpty }?.batchID ?? ""
+        let allDone = await waitUntil(30) { batch(first).count == 2 && batch(first).allSatisfy { $0.state == .done } }
+        check("a playlist of 2 chosen items produces 2 files", allDone && batch(first).allSatisfy { fm.fileExists(atPath: $0.filePath) })
+        check("a batch keeps the playlist title", batch(first).allSatisfy { $0.batchTitle == "Stub Playlist" })
+
+        // S-012: never more than the limit
+        Preferences.testLimit = 1
+        setenv("SEGUE_STUB_DELAY", "0.3", 1)
+        _ = await lookUpPlaylist()
+        _ = model.startBatchFromComposer(all: true)
+        var peak = 0
+        let end = Date.now.addingTimeInterval(40)
+        while Date.now < end {
+            peak = max(peak, runningCount())
+            let all = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.state.isActive }
+            if all.isEmpty { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        check("with a limit of 1, never more than 1 download runs", peak == 1, "peak \(peak)")
+        let entire = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID != first && !$0.batchID.isEmpty && $0.state == .done }
+        check("Download Entire Playlist queues every available item", entire.count >= 3)
+        check("a playlist saves straight into the chosen Save folder", !entire.isEmpty && entire.allSatisfy { ($0.filePath as NSString).deletingLastPathComponent == Preferences.saveFolder.path })
+        Preferences.testLimit = nil
+
+        // S-013: pause and resume
+        setenv("SEGUE_STUB_DELAY", "0.5", 1)
+        _ = await lookUpPlaylist()
+        _ = model.startBatchFromComposer(all: true)
+        let latest = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty }.max { $0.createdAt < $1.createdAt }?.batchID ?? ""
+        _ = await waitUntil(10) { batch(latest).contains { $0.progress > 0 } }
+        model.pauseQueue()
+        let held = batch(latest).map(\.progress)
+        try? await Task.sleep(for: .seconds(1.5))
+        check("Pause holds every download", batch(latest).allSatisfy { $0.state == .paused } && batch(latest).map(\.progress) == held)
+        model.resumeQueue()
+        let finished = await waitUntil(40) { batch(latest).allSatisfy { $0.state == .done } }
+        check("after Resume, paused downloads finish", finished && !model.queuePaused)
+        unsetenv("SEGUE_STUB_DELAY")
+
+        // S-014: retry only the failed items
+        setenv("SEGUE_STUB_FAIL", "stubitem2", 1)
+        _ = await lookUpPlaylist()
+        _ = model.startBatchFromComposer(all: true)
+        let retryID = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { !$0.batchID.isEmpty }.max { $0.createdAt < $1.createdAt }?.batchID ?? ""
+        let settled = await waitUntil(30) { batch(retryID).count == 3 && batch(retryID).allSatisfy { !$0.state.isActive } }
+        check("a failing item leaves the rest of the batch done", settled && batch(retryID).filter { $0.state == .done }.count == 2 && batch(retryID).filter { $0.state == .failed }.count == 1)
+        let summary = BatchSummary(items: batch(retryID).map { (state: $0.state, progress: $0.progress) })
+        check("the batch reports its failure", summary.text == "2 of 3 done · 1 failed")
+        let doneTimes = batch(retryID).filter { $0.state == .done }.map(\.finishedAt)
+        unsetenv("SEGUE_STUB_FAIL")
+        model.retryFailed(batch: retryID)
+        let healed = await waitUntil(20) { batch(retryID).allSatisfy { $0.state == .done } }
+        check("Retry Failed finishes the failed item", healed)
+        check("Retry Failed leaves finished items alone", batch(retryID).filter { $0.batchPosition != 1 }.map(\.finishedAt) == doneTimes)
+        check("a playlist leaves no partial files", ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".segue-") }.isEmpty)
+    }
+
+
+    // MARK: Settings and updates
+
+    private static func checkSettingsAndUpdates(_ model: AppModel) async {
+        let fm = FileManager.default
+        let composer = model.composer
+        func download(_ link: String) async -> Download? {
+            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.text = link
+            composer.lookUpNow()
+            _ = await waitUntil(10) { composer.canDownload }
+            return model.startDownloadFromComposer()
+        }
+
+        // S-015 save folder
+        let chosen = URL(fileURLWithPath: "/tmp/Segue-chosen-folder", isDirectory: true)
+        try? fm.removeItem(at: chosen)
+        Preferences.chooseSaveFolder(chosen)
+        if let item = await download("https://youtu.be/aqz-KE-bpKQ") {
+            let done = await waitUntil(15) { item.state == .done }
+            check("after choosing a folder, a download lands there", done && item.filePath.hasPrefix(chosen.path) && fm.fileExists(atPath: item.filePath))
+        } else { check("a download starts in the chosen folder", false) }
+        Preferences.chooseSaveFolder(nil)
+        check("clearing the choice returns to the default folder", Preferences.saveFolder.path == Preferences.chosenFolder?.path ?? ProcessInfo.processInfo.environment["SEGUE_SAVE_DIR"])
+
+        // S-017 version and update
+        let root = URL(fileURLWithPath: "/tmp/Segue-update-test", isDirectory: true)
+        try? fm.removeItem(at: root)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        func script(_ version: String) -> URL {
+            let url = root.appending(path: "yt-dlp-\(version)")
+            try? "#!/bin/bash\necho \(version)\n".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        func sums(for file: URL, good: Bool) -> URL {
+            let url = root.appending(path: "sums-\(file.lastPathComponent)-\(good)")
+            let hash = good ? ((try? Checksum.sha256Hex(of: file)) ?? "") : String(repeating: "0", count: 64)
+            try? "\(hash)  \(file.lastPathComponent)\n".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        func release(_ tag: String) -> URL {
+            let url = root.appending(path: "release-\(tag).json")
+            try? "{\"tag_name\":\"\(tag)\"}".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        let toolsDir = root.appending(path: "tools", directoryHint: .isDirectory)
+        try? fm.createDirectory(at: toolsDir, withIntermediateDirectories: true)
+        let installed = toolsDir.appending(path: "yt-dlp")
+        try? fm.copyItem(at: script("2026.01.01"), to: installed)
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: installed.path)
+        let newer = script("2026.02.02")
+        func source(good: Bool) -> ToolSource {
+            ToolSource(fileName: "yt-dlp", label: "Downloader", url: newer, check: .sums(sums(for: newer, good: good), entry: newer.lastPathComponent), isZip: false)
+        }
+        let manager = ToolsManager(directory: toolsDir, sources: [source(good: true)])
+        manager.latestURL = release("2026.02.02")
+        await manager.refreshVersion()
+        check("the installed Downloader reports its version", manager.ytDlpVersion == "2026.01.01", manager.ytDlpVersion ?? "nil")
+        let found = await manager.checkForUpdate()
+        check("a newer release is found and the check time is saved", found == "2026.02.02" && manager.lastChecked != nil)
+
+        manager.sources = [source(good: false)]
+        let badOK = await manager.updateDownloader()
+        await manager.refreshVersion()
+        check("a failed update keeps the old Downloader", !badOK && manager.ytDlpVersion == "2026.01.01", manager.ytDlpVersion ?? "nil")
+
+        manager.sources = [source(good: true)]
+        let goodOK = await manager.updateDownloader()
+        check("an update replaces the Downloader", goodOK && manager.ytDlpVersion == "2026.02.02", manager.ytDlpVersion ?? "nil")
+        let same = await manager.checkForUpdate()
+        check("an equal release is not an update", same == nil && manager.updateState == .upToDate)
+
+        // S-018 a site change updates once and retries
+        let live = model.tools
+        let liveSources = live.sources
+        let current = (try? String(contentsOf: live.ytDlp, encoding: .utf8)) ?? ""
+        let fixed = root.appending(path: "yt-dlp-fixed")
+        try? ("#!/bin/bash\nunset SEGUE_STUB\n" + current.drop { $0 != "\n" }.dropFirst()).write(to: fixed, atomically: true, encoding: .utf8)
+        live.sources = [ToolSource(fileName: "yt-dlp", label: "Downloader", url: fixed,
+                                   check: .sums(sums(for: fixed, good: true), entry: fixed.lastPathComponent), isZip: false)]
+        setenv("SEGUE_STUB", "sitechange", 1)
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        if let item = await download("https://youtu.be/aqz-KE-bpKQ") {
+            // The lookup above ran with the old tool, which only fails downloads.
+            let recovered = await waitUntil(30) { item.state == .done }
+            check("a site-change failure updates the Downloader and the download finishes", recovered, "\(item.state) \(item.errorMessage)")
+        }
+        unsetenv("SEGUE_STUB")
+        live.sources = liveSources
+    }
+
+
+    // MARK: History
+
+    // MARK: Crate
+
+    private static func checkCrate(_ model: AppModel) async {
+        let fm = FileManager.default
+        let context = model.context
+        func tracks() -> [Track] { (try? context.fetch(FetchDescriptor<Track>())) ?? [] }
+        func named(_ title: String) -> Track? { tracks().first { $0.title == title } }
+        let folder = URL(fileURLWithPath: "/tmp/Segue-crate-test", isDirectory: true)
+        try? fm.removeItem(at: folder)
+        try? fm.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
+        for name in ["Ana - One [8A 126].mp3", "Ben - Two [9A 127].mp3", "Cy - Three [3B 90].flac", "sub/Di - Four [Em 128].m4a",
+                     "Dee - Five.mp3", "notes.txt"] {
+            fm.createFile(atPath: folder.appending(path: name).path, contents: Data("x".utf8))
+        }
+        let before = tracks().count
+        // A fake analyser: "Six" is a 5A track at 100 BPM; every other file cannot be read.
+        model.analyseFile = { path, _ in
+            path.contains("Six") ? AudioAnalysis.Result(bpm: 100, key: CamelotKey("5A"), keyConfidence: 0.9) : nil
+        }
+
+        // S-028 add a folder
+        let added = await model.addFolder(folder)
+        check("adding a folder lists its music, including subfolders", added == 5 && tracks().count == before + 5, "\(added)")
+        check("the key and tempo come from the tags", named("One")?.keyCode == "8A" && named("One")?.bpm == 126 && named("Four")?.keyCode == "9A")
+        check("a track without tags has no key and no tempo", named("Dee - Five")?.key == nil && named("Dee - Five")?.bpmValue == nil)
+        let again = await model.addFolder(folder)
+        check("adding the same folder again adds nothing", again == 0 && tracks().count == before + 5)
+
+        // Analysis: a track with tags is left alone; one without gets its key and tempo; one that cannot be read is marked.
+        _ = await waitUntil(10) { model.analysisTask == nil }
+        check("tracks with both tags are not analysed", named("One")?.keyCode == "8A" && named("One")?.bpm == 126)
+        check("a file that cannot be analysed is marked and left blank", named("Dee - Five")?.analysisState == 2 && named("Dee - Five")?.key == nil)
+        let six = folder.appending(path: "Eve - Six.mp3")
+        fm.createFile(atPath: six.path, contents: Data("x".utf8))
+        let sixAdded = await model.addMusic([six])
+        _ = await waitUntil(10) { named("Eve - Six")?.analysisState == 1 }
+        check("adding a single file adds it and analyses it", sixAdded == 1 && named("Eve - Six")?.keyCode == "5A" && named("Eve - Six")?.bpm == 100)
+        check("analysis leaves nothing marked as busy", model.analysingIDs.isEmpty && model.crateStatus == nil)
+        if let six = named("Eve - Six") {
+            six.keyCode = "1A"
+            await model.analyse([six], force: false)
+            check("analysis does not overwrite a key that is there", six.keyCode == "1A")
+            await model.analyse([six], force: true)
+            check("Analyse Again replaces the key and tempo", six.keyCode == "5A")
+        }
+
+        // S-031 and S-032 filters and wheel
+        let all = tracks()
+        model.resetCrateFilter()
+        check("an empty filter shows every track", model.visibleEntries(all).count == all.count)
+        model.chooseWheelKey(CamelotKey("8A")!)
+        let wheel = model.visibleEntries(all).map(\.title).sorted()
+        check("choosing 8A lists 8A, 7A, 9A, and 8B only", wheel == ["Four", "One", "Two"], wheel.joined(separator: ", "))
+        model.chooseWheelKey(CamelotKey("8A")!)
+        check("choosing the same key again shows everything", model.wheelKey == nil && model.visibleEntries(all).count == all.count)
+        model.crateFilter.minBPM = 127
+        model.crateFilter.search = "FOUR"
+        check("filters and search combine", model.visibleEntries(all).map(\.title) == ["Four"])
+        model.resetCrateFilter()
+
+        // S-033 Mix Finder
+        if let one = named("One") {
+            let found = model.suggestions(for: one, includeAdvanced: true)
+            let titles = found.compactMap { suggestion in all.first { $0.uuid.uuidString == suggestion.id }?.title }
+            check("the Mix Finder puts the nearest safe tempo first", titles.first == "Two" && found.first?.move == .oneStepUp && found.first?.bpmDifference == 1, titles.joined(separator: ", "))
+            check("the Mix Finder leaves out keys that do not fit", !titles.contains("Three"))
+        } else { check("the Mix Finder has a track to start from", false) }
+
+        // S-034 practice pair
+        model.pickPracticePair()
+        let pair = model.practicePair
+        let pairTitles = [pair?.0, pair?.1].compactMap { id in id.flatMap { model.track($0)?.title } }
+        check("a Practice Pair is two different tracks that fit", pair != nil && pair?.0 != pair?.1 && !pairTitles.contains("Three"), pairTitles.joined(separator: ", "))
+        check("the Practice Pair selects its first track", model.crateSelection == pair?.0)
+
+        // S-035 a finished audio download joins the Crate
+        let composer = model.composer
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+        composer.text = "https://youtu.be/crate-dl-01"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let countBefore = tracks().count
+        if let item = model.startDownloadFromComposer() {
+            _ = await waitUntil(15) { item.state == .done }
+            _ = await waitUntil(10) { tracks().count == countBefore + 1 }
+            check("a finished audio download joins the Crate", tracks().contains { $0.path == item.filePath })
+            check("adding the same file again does not duplicate it", model.addTracks([TrackInfo(path: item.filePath)]) == 0)
+        } else { check("an audio download starts for the Crate", false) }
+
+        // Remove
+        if let five = named("Dee - Five") {
+            let count = tracks().count
+            model.crateSelection = five.uuid
+            model.removeFromCrate(five)
+            check("Remove from Crate takes the track out and keeps the file", tracks().count == count - 1 && model.crateSelection == nil && fm.fileExists(atPath: folder.appending(path: "Dee - Five.mp3").path))
+        }
+
+        // Learn: drills can be ticked off, and a drill that needs two tracks gets the Practice Pair
+        model.drillsDone.insert("beat")
+        check("a drill can be marked as done", model.drillsDone.contains("beat"))
+        model.drillsDone.remove("beat")
+        check("a drill can be marked as not done", !model.drillsDone.contains("beat"))
+        model.sidebar = .crate
+        model.pickPracticePair(showCrate: false)
+        check("picking tracks for a drill does not change the page", model.sidebar == .crate && (model.practicePair != nil || model.practiceMessage != nil))
+
+        // Sets
+        let setTracks = tracks().filter { ["One", "Two", "Three", "Four"].contains($0.title) }
+        check("the Crate has tracks to plan a set with", setTracks.count == 4)
+        model.addToCurrentSet([setTracks[0]])
+        check("adding a track makes Set 1 when there is none", model.sets.count == 1 && model.currentSet?.name == "Set 1" && model.currentSet?.trackIDs.count == 1)
+        model.addToCurrentSet(setTracks)
+        check("a track already in the set is not added twice", model.currentSet?.trackIDs.count == 4)
+        if let set = model.currentSet {
+            let before = model.items(of: set).map(\.title)
+            model.moveTracks(in: set, from: IndexSet(integer: 0), to: 4)
+            check("a track can be moved to the end of the set", model.items(of: set).map(\.title) == Array(before.dropFirst()) + [before[0]])
+            model.suggestOrderForCurrentSet()
+            let ordered = model.items(of: set).map(\.setItem)
+            check("Suggest Order keeps every track and starts with the slowest",
+                  ordered.count == 4 && ordered.first?.bpm == ordered.compactMap(\.bpm).min())
+            let file = URL(fileURLWithPath: "/tmp/Segue-set-test.m3u8")
+            try? fm.removeItem(at: file)
+            check("a set exports as a playlist file", model.writePlaylist(for: set, to: file))
+            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            check("the playlist lists every track in order", text.hasPrefix("#EXTM3U") && ordered.allSatisfy { text.contains($0.path) })
+            // Export as a folder: copies in set order, a playlist beside them, originals untouched.
+            for item in ordered {
+                try? fm.createDirectory(atPath: (item.path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                if !fm.fileExists(atPath: item.path) { fm.createFile(atPath: item.path, contents: Data("audio".utf8)) }
+            }
+            let outParent = URL(fileURLWithPath: "/tmp/Segue-set-folder-test")
+            try? fm.removeItem(at: outParent)
+            try? fm.createDirectory(at: outParent, withIntermediateDirectories: true)
+            let exported = await model.exportSetAsFolder(set, into: outParent, reveal: false)
+            check("a set exports as a folder with every track", exported?.copied == ordered.count && exported?.skipped == 0)
+            if let folder = exported?.folder {
+                let names = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+                check("the folder holds numbered copies and a playlist",
+                      names.filter { !$0.hasSuffix(".m3u8") }.count == ordered.count && names.contains { $0.hasSuffix(".m3u8") } && names.first?.hasPrefix("01 ") == true)
+                let list = (try? String(contentsOf: folder.appendingPathComponent("\(set.name).m3u8"), encoding: .utf8)) ?? ""
+                check("the folder playlist points at the copies", list.contains(folder.path) && !ordered.contains { list.contains($0.path) })
+                check("the originals are untouched", ordered.allSatisfy { fm.fileExists(atPath: $0.path) })
+            } else {
+                check("the folder export returned a folder", false)
+            }
+            let again = await model.exportSetAsFolder(set, into: outParent, reveal: false)
+            check("exporting twice makes a second folder", again != nil && again?.folder != exported?.folder)
+            if let first = ordered.first, let track = model.track(UUID(uuidString: first.id)!) {
+                model.remove(track, from: set)
+                check("a track can be removed from a set and stays in the Crate", set.trackIDs.count == 3 && model.track(track.uuid) != nil)
+            }
+            model.currentSetID = set.uuid
+            model.deleteCurrentSet()
+            check("deleting a set keeps the tracks", model.sets.isEmpty && tracks().count > 4)
+        }
+
+        // Clear Crate
+        model.asksToClearCrate = true
+        check("Clear Crate asks first and removes nothing yet", model.asksToClearCrate && !tracks().isEmpty)
+        model.asksToClearCrate = false
+        model.chooseWheelKey(CamelotKey("8A")!)
+        model.clearCrate()
+        check("Clear Crate empties the Crate and its filters", tracks().isEmpty && model.wheelKey == nil && !model.crateFilter.isActive)
+        check("Clear Crate keeps the music files", fm.fileExists(atPath: folder.appending(path: "Ana - One [8A 126].mp3").path))
+        model.analyseFile = nil
+    }
+
+    // MARK: Duplicates and speed limit
+
+    private static func checkDuplicatesAndSpeed(_ model: AppModel) async {
+        let fm = FileManager.default
+        let composer = model.composer
+        let context = model.context
+        let folder = URL(fileURLWithPath: "/tmp/Segue-duplicate-test", isDirectory: true)
+        try? fm.removeItem(at: folder)
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        Preferences.chooseSaveFolder(folder)
+        model.asksAboutDuplicates = true
+        defer {
+            model.asksAboutDuplicates = false
+            Preferences.chooseSaveFolder(nil)
+            Preferences.speedLimit = 0
+            unsetenv("SEGUE_STUB_ARGS")
+        }
+        func all() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
+        func mp4s() -> [String] { ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".mp4") }.sorted() }
+        func lookUp() async {
+            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.text = "https://youtu.be/aqz-KE-bpKQ"
+            composer.lookUpNow()
+            _ = await waitUntil(10) { composer.canDownload }
+        }
+
+        // The first download has nothing to collide with.
+        await lookUp()
+        let first = model.startDownloadFromComposer()
+        check("a new file starts without asking", first != nil && model.duplicatePrompt == nil)
+        _ = await waitUntil(15) { first?.state == .done }
+        check("the first file is saved under its own name", mp4s() == ["Stub Video.mp4"], mp4s().joined(separator: ", "))
+        let before = all().count
+
+        // The same file again: ask, and keep the link in the field.
+        await lookUp()
+        let asked = model.startDownloadFromComposer()
+        check("a file that already exists asks first", asked == nil && model.duplicatePrompt?.isSingle == true && model.duplicatePrompt?.duplicates == 1)
+        check("asking leaves the link in the field", composer.canDownload)
+        model.cancelDuplicates()
+        check("Cancel adds nothing", all().count == before && model.duplicatePrompt == nil && composer.canDownload)
+
+        // Keep Both.
+        _ = model.startDownloadFromComposer()
+        model.resolveDuplicates(.keepBoth)
+        _ = await waitUntil(15) { all().filter { $0.state == .done }.count == before + 1 }
+        check("Keep Both saves the new file with a number", mp4s() == ["Stub Video 2.mp4", "Stub Video.mp4"], mp4s().joined(separator: ", "))
+        check("Keep Both clears the field", composer.text.isEmpty)
+
+        // Replace.
+        await lookUp()
+        _ = model.startDownloadFromComposer()
+        model.resolveDuplicates(.replace)
+        _ = await waitUntil(15) { all().filter { $0.state == .done }.count == before + 2 }
+        let replaced = all().first { $0.replacesExisting }
+        check("Replace keeps the original name and adds no third file", replaced?.state == .done && replaced?.filePath.hasSuffix("/Stub Video.mp4") == true && mp4s().count == 2, mp4s().joined(separator: ", "))
+
+        // Skip.
+        await lookUp()
+        _ = model.startDownloadFromComposer()
+        let count = all().count
+        model.resolveDuplicates(.skip)
+        check("Skip adds nothing and clears the field", all().count == count && composer.text.isEmpty)
+
+        // A playlist where one item is already on disk.
+        fm.createFile(atPath: folder.appending(path: "Stub One.mp4").path, contents: Data("old".utf8))
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        composer.text = "https://www.youtube.com/playlist?list=PLstub123"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { if case .playlist = composer.lookup { return true } else { return false } }
+        let queuedNow = model.startBatchFromComposer(all: true)
+        check("a playlist with an existing item asks before queuing", queuedNow == 0 && model.duplicatePrompt?.duplicates == 1 && model.duplicatePrompt?.isSingle == false)
+        let batchesBefore = Set(all().map(\.batchID))
+        model.resolveDuplicates(.skip)
+        _ = await waitUntil(20) { all().filter { !batchesBefore.contains($0.batchID) }.allSatisfy { $0.state == .done } }
+        let fresh = all().filter { !batchesBefore.contains($0.batchID) }
+        check("Skip Existing downloads only the other items", fresh.count == 2 && fresh.allSatisfy { $0.state == .done }, "\(fresh.count) items")
+
+        // The same link already waiting in the queue counts too.
+        setenv("SEGUE_STUB_DELAY", "1", 1)
+        composer.options = DownloadOptions(kind: .audio, audioFormat: .m4a)
+        composer.text = "https://youtu.be/queued-one1"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let waiting = model.startDownloadFromComposer()
+        composer.text = "https://youtu.be/queued-one1"
+        composer.lookUpNow()
+        _ = await waitUntil(10) { composer.canDownload }
+        let again = model.startDownloadFromComposer()
+        check("a link already in the queue asks first", waiting != nil && again == nil && model.duplicatePrompt != nil, "waiting \(waiting != nil) again \(again != nil) prompt \(model.duplicatePrompt != nil) state \(String(describing: waiting?.state))")
+        model.cancelDuplicates()
+        if let waiting { model.cancel(waiting) }
+        unsetenv("SEGUE_STUB_DELAY")
+        composer.clear()
+        _ = await waitUntil(10) { model.engine.runningCount == 0 }
+
+        // Speed limit reaches the downloader, shared by downloads that run together.
+        model.asksAboutDuplicates = false
+        let log = "/tmp/Segue-stub-args.txt"
+        try? fm.removeItem(atPath: log)
+        setenv("SEGUE_STUB_ARGS", log, 1)
+        Preferences.speedLimit = 1_000
+        await lookUp()
+        let capped = model.startDownloadFromComposer()
+        _ = await waitUntil(15) { capped?.state == .done }
+        let args = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
+        check("a speed limit is passed to the downloader", args.contains("--limit-rate 1000K"), args)
+        try? fm.removeItem(atPath: log)
+        Preferences.speedLimit = 0
+        await lookUp()
+        let free = model.startDownloadFromComposer()
+        _ = await waitUntil(15) { free?.state == .done }
+        check("no limit means no flag", !((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").contains("--limit-rate"))
+    }
+
+    private static func checkHistory(_ model: AppModel) async {
+        let fm = FileManager.default
+        let context = model.context
+        func all() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
+        func fileRow(_ name: String) -> Download {
+            let url = Preferences.saveFolder.appending(path: name)
+            try? fm.createDirectory(at: Preferences.saveFolder, withIntermediateDirectories: true)
+            try? Data(count: 10).write(to: url)
+            let row = Download(url: URL(string: "https://youtu.be/aqz-KE-bpKQ")!, title: name, thumbnail: nil, durationSeconds: 1,
+                               options: DownloadOptions(kind: .audio, audioFormat: .m4a))
+            row.state = .done
+            row.filePath = url.path
+            context.insert(row)
+            try? context.save()
+            return row
+        }
+
+        let keep = fileRow("history-keep-\(UUID().uuidString).m4a")
+        let keepPath = keep.filePath
+        let before = all().count
+        model.remove(keep, trashFile: false)
+        check("Remove from List deletes the entry and keeps the file", all().count == before - 1 && fm.fileExists(atPath: keepPath))
+        try? fm.removeItem(atPath: keepPath)
+
+        let trash = fileRow("history-trash-\(UUID().uuidString).m4a")
+        let trashPath = trash.filePath
+        let name = (trashPath as NSString).lastPathComponent
+        model.remove(trash, trashFile: true)
+        let inTrash = fm.fileExists(atPath: NSHomeDirectory() + "/.Trash/" + name)
+        check("Remove and Move File to Trash puts the file in the Trash", !fm.fileExists(atPath: trashPath) && inTrash)
+        try? fm.removeItem(atPath: NSHomeDirectory() + "/.Trash/" + name)
+
+        let busy = Download(url: URL(string: "https://example.com/x")!, title: "busy", thumbnail: nil, durationSeconds: nil, options: DownloadOptions())
+        busy.state = .downloading
+        context.insert(busy)
+        model.remove(busy, trashFile: false)
+        check("an active download cannot be removed", all().contains { $0.uuid == busy.uuid })
+        busy.state = .cancelled
+        context.delete(busy)
+        try? context.save()
+
+        let source = fileRow("history-again-\(UUID().uuidString).m4a")
+        let count = all().count
+        let again = model.downloadAgain(source)
+        check("Download Again adds a row with the same link and options",
+              again != nil && all().count == count + 1 && again?.urlString == source.urlString && again?.options == source.options)
+        if let again { _ = await waitUntil(20) { again.state == .done } ; check("the new row finishes", again.state == .done) }
+        try? fm.removeItem(atPath: source.filePath)
+        context.delete(source)
+        try? context.save()
+    }
+
+
+    // MARK: Polish
+
+    private static func checkPolish(_ model: AppModel) async {
+        let composer = model.composer
+        let board = NSPasteboard.general
+        let saved = board.string(forType: .string)
+        board.clearContents()
+        board.setString("https://youtu.be/aqz-KE-bpKQ?si=x", forType: .string)
+        composer.clear()
+        model.pasteLink()
+        let filled = await waitUntil(10) { composer.canDownload }
+        check("Paste Link fills the field and loads the preview", filled && composer.text.contains("youtu.be"))
+        board.clearContents()
+        if let saved { board.setString(saved, forType: .string) }
+
+        composer.clear()
+        model.addLink("https://youtu.be/aqz-KE-bpKQ")
+        check("a dropped or opened link fills the field", await waitUntil(10) { composer.canDownload })
+
+        setenv("SEGUE_STUB_DELAY", "0.4", 1)
+        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        if let item = model.startDownloadFromComposer() {
+            model.refreshDock()
+            let showed = await waitUntil(10) { model.refreshDock(); return DockProgress.shared.isShowing }
+            check("the Dock icon shows progress while a download runs", showed)
+            _ = await waitUntil(20) { item.state == .done }
+            let hidden = await waitUntil(5) { model.refreshDock(); return !DockProgress.shared.isShowing }
+            check("the Dock progress goes away when downloads end", hidden)
+        }
+        unsetenv("SEGUE_STUB_DELAY")
+
+        func titles(_ menu: NSMenu?) -> Set<String> {
+            var found = Set<String>()
+            for item in menu?.items ?? [] { found.insert(item.title); found.formUnion(titles(item.submenu)) }
+            return found
+        }
+        let all = titles(NSApp.mainMenu)
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Download Again", "Update Downloader"]
+        check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
+    }
+
+    // MARK: Tool fetch
+
+    /// Fetches fake tools from file:// links: a good checksum installs, a bad one installs nothing.
+    private static func checkToolFetch() async {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: "/tmp/Segue-fetch-test", isDirectory: true)
+        try? fm.removeItem(at: root)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+
+        let plain = root.appending(path: "yt-dlp_macos")
+        try? "#!/bin/bash\necho ok\n".write(to: plain, atomically: true, encoding: .utf8)
+        let hash = (try? Checksum.sha256Hex(of: plain)) ?? ""
+        let sums = root.appending(path: "SHA2-256SUMS")
+        try? "\(hash)  yt-dlp_macos\n".write(to: sums, atomically: true, encoding: .utf8)
+        let badSums = root.appending(path: "BAD-SUMS")
+        try? "\(String(repeating: "0", count: 64))  yt-dlp_macos\n".write(to: badSums, atomically: true, encoding: .utf8)
+
+        let staging = root.appending(path: "zipsrc", directoryHint: .isDirectory)
+        try? fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        try? "#!/bin/bash\necho ffmpeg\n".write(to: staging.appending(path: "ffmpeg"), atomically: true, encoding: .utf8)
+        let zip = root.appending(path: "ffmpeg.zip")
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["-c", "-k", staging.path, zip.path]
+        try? ditto.run()
+        ditto.waitUntilExit()
+        let zipHash = root.appending(path: "ffmpeg.zip.sha256")
+        try? "\((try? Checksum.sha256Hex(of: zip)) ?? "")  ffmpeg.zip\n".write(to: zipHash, atomically: true, encoding: .utf8)
+
+        let good = [
+            ToolSource(fileName: "yt-dlp", label: "Downloader", url: plain, check: .sums(sums, entry: "yt-dlp_macos"), isZip: false),
+            ToolSource(fileName: "ffmpeg", label: "Converter", url: zip, check: .sidecar, isZip: true),
+        ]
+        let goodDir = root.appending(path: "good-tools", directoryHint: .isDirectory)
+        let manager = ToolsManager(directory: goodDir, sources: good)
+        await manager.prepare()
+        check("fetching tools installs them and marks them ready", manager.isReady && manager.isInstalled)
+        check("a fetched tool can run", fm.isExecutableFile(atPath: manager.ytDlp.path) && fm.isExecutableFile(atPath: manager.ffmpeg.path))
+
+        let badDir = root.appending(path: "bad-tools", directoryHint: .isDirectory)
+        let bad = ToolsManager(directory: badDir, sources: [
+            ToolSource(fileName: "yt-dlp", label: "Downloader", url: plain, check: .sums(badSums, entry: "yt-dlp_macos"), isZip: false),
+        ])
+        await bad.prepare()
+        var failed = false
+        if case .failed = bad.state { failed = true }
+        let left = ((try? fm.contentsOfDirectory(atPath: badDir.path)) ?? []).filter { !$0.hasPrefix(".") }
+        check("a wrong checksum installs nothing and reports an error", failed && left.isEmpty, left.joined(separator: ", "))
+    }
+
+    // MARK: Helpers
+
+    private static func waitUntil(_ seconds: Double, _ condition: () -> Bool) async -> Bool {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return condition()
+    }
+
+    private static func toolIsRunning(_ directory: URL) -> Bool {
+        let pgrep = Process()
+        pgrep.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        pgrep.arguments = ["-f", directory.appending(path: "yt-dlp").path]
+        pgrep.standardOutput = FileHandle.nullDevice
+        try? pgrep.run()
+        pgrep.waitUntilExit()
+        return pgrep.terminationStatus == 0
+    }
+
+    private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
+        count += 1
+        if !ok { failures += 1 }
+        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+    }
+
+    /// Quits through NSApp.terminate, never exit(), and closes sheets first:
+    /// an open sheet refuses terminate, and the run would wait forever.
+    static func finish(code: Int32) {
+        exitCode = code
+        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+        NSApp.terminate(nil)
+    }
+}

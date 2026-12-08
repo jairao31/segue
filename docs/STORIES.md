@@ -1,4 +1,4 @@
-# Grab: user stories
+# Segue: user stories
 
 Source: `docs/BRIEF.md`. No research or screen index exists, so `Screens:` names the snapshot pages that will show each story. Snapshot pages: `home`, `home-playlist`, `history`, `settings`, `tools-setup`, `about`.
 
@@ -7,7 +7,7 @@ Source: `docs/BRIEF.md`. No research or screen index exists, so `Screens:` names
 Paste a link, pick video or audio, download it, and find the file. Data survives a restart.
 
 ### S-001 Set up the download tools on first launch
-As the user, I open Grab for the first time and it fetches yt-dlp and ffmpeg so downloads can work.
+As the user, I open Segue for the first time and it fetches yt-dlp and ffmpeg so downloads can work.
 Screens: tools-setup
 Acceptance:
 - [snap] A setup page shows "Getting ready" with a progress bar and the name of the tool being fetched.
@@ -121,7 +121,7 @@ UX:
 Status: done
 
 ### S-008 Keep downloads after a restart
-As the user, I quit and reopen Grab and my queue and history are still there.
+As the user, I quit and reopen Segue and my queue and history are still there.
 Screens: home, history
 Depends: S-004
 Acceptance:
@@ -141,14 +141,14 @@ Status: done
 Paste a playlist, choose items, and download them in bulk.
 
 ### S-009 Recognize a playlist link
-As the user, I paste a playlist link and Grab tells me it is a playlist and how many items it has.
+As the user, I paste a playlist link and Segue tells me it is a playlist and how many items it has.
 Screens: home-playlist
 Depends: S-002
 Acceptance:
 - [snap] The preview row shows the playlist title, "Playlist · N items", and a View items button.
 - [unit] A playlist URL, and a watch URL that carries a playlist, are told apart; the watch URL asks which one to use.
 - [self] A known small public playlist reports the right item count.
-- [manual] 2026-12-02: the real Downloader read Blender Studio's "Grease Pencil" playlist (2 items) and Grab saved both as MP3 files, with no partial files or running tools left.
+- [manual] 2026-12-02: the real Downloader read Blender Studio's "Grease Pencil" playlist (2 items) and Segue saved both as MP3 files, with no partial files or running tools left.
 Status: done
 
 ### S-010 Choose which playlist items to download
@@ -207,7 +207,7 @@ Screens: settings
 Depends: S-004
 Acceptance:
 - [snap] Settings shows the current folder path and a Choose button.
-- [unit] The default is `~/Downloads/Grab`, created on first use.
+- [unit] The default is `~/Downloads/Segue`, created on first use.
 - [self] After choosing a new folder, a download lands there.
 Status: done
 
@@ -232,7 +232,7 @@ Acceptance:
 Status: done
 
 ### S-018 Update automatically in the background
-As the user, I let Grab check for a new yt-dlp once a day and update it when a download fails because the site changed.
+As the user, I let Segue check for a new yt-dlp once a day and update it when a download fails because the site changed.
 Screens: settings
 Depends: S-017
 Acceptance:
@@ -294,12 +294,12 @@ Acceptance:
 Status: done
 
 ### S-024 Drop a link onto the window or Dock icon
-As the user, I drag a link from the browser onto Grab and it is pasted.
+As the user, I drag a link from the browser onto Segue and it is pasted.
 Screens: home
 Depends: S-002
 Acceptance:
 - [snap] While dragging over the window, a "Drop link to add" overlay shows.
-- [manual] Dragging a link from Safari onto the Dock icon opens Grab with that link filled. Not tried: Grab registers the grab:// scheme and opens links it is handed, but macOS may not offer the Dock drop for web links.
+- [manual] Dragging a link from Safari onto the Dock icon opens Segue with that link filled. Not tried: Segue registers the segue:// scheme and opens links it is handed, but macOS may not offer the Dock drop for web links.
 Status: done
 
 ### S-025 Show Dock progress and notify when done
@@ -308,7 +308,7 @@ Screens: home
 Depends: S-011
 Acceptance:
 - [self] The Dock icon shows a progress bar while downloads run.
-- [manual] Not tried by hand (needs notification permission): a notification says "12 downloads finished" when a batch completes while Grab is in the background.
+- [manual] Not tried by hand (needs notification permission): a notification says "12 downloads finished" when a batch completes while Segue is in the background.
 Status: done
 
 ### S-026 Empty states, window size, and menu commands
@@ -322,7 +322,7 @@ Acceptance:
 Status: done
 
 ### S-027 App icon
-As the user, I see a Grab icon in the Dock and Finder.
+As the user, I see a Segue icon in the Dock and Finder.
 Screens: about
 Depends: S-004
 Acceptance:
@@ -343,7 +343,7 @@ Acceptance:
 Status: done
 
 ### S-029 Import a rekordbox collection
-Dropped on 2026-12-03: rekordbox exports the whole collection, not a playlist, and Jai prefers analysis inside Grab (see Later).
+Dropped on 2026-12-03: rekordbox exports the whole collection, not a playlist, and Jai prefers analysis inside Segue (see Later).
 Status: dropped
 
 ### S-030 See the Crate with keys in both notations
@@ -423,7 +423,7 @@ Not tried by hand: reading tags from files that rekordbox wrote with "Write the 
 ## M7 Analyse our own tracks
 
 ### S-037 Analyse music as it joins the Crate
-As the user, I add music and Grab works out its key and BPM when the file has none.
+As the user, I add music and Segue works out its key and BPM when the file has none.
 Depends: S-028
 Acceptance:
 - [self] A track whose tags hold both values is not analysed; one without them gets a key and BPM; one that cannot be read stays blank.
@@ -498,6 +498,13 @@ Acceptance:
 - [unit] The folder playlist points at the copies.
 - [self] The export makes a new folder (a second export makes another), copies every track, writes the playlist, and leaves the originals alone.
 - [snap] The Sets toolbar has an Export menu with Playlist File and Folder with Music.
+Status: done
+
+### S-048 The app is called Segue
+As the user, I open Segue and find the Crate, sets, download history, and settings I had when it was called Grab.
+Acceptance:
+- [unit] The database, tools, and settings are copied once, and Grab's folder is left as it was.
+- [unit] Settings already made in Segue are not overwritten.
 Status: done
 
 ## Later
