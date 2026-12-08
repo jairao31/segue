@@ -4,6 +4,8 @@
 
 A native Mac app for practising DJing. Download music you are allowed to keep, find which tracks mix well, plan a set, and learn your controller.
 
+> **Why this exists:** I built Segue to learn to DJ. The download feature is there only to get tracks to practise with. It is not meant for infringing copyright, for sharing or selling music, or for playing downloaded tracks in public or commercially. Please buy or license the music you perform with and support the artists.
+
 Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. It was called Grab until December 2026.
 
 ![The Crate and Mix Finder](docs/images/crate.png)
@@ -81,7 +83,7 @@ On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The 
 
 ## Fair use
 
-Only download content you are allowed to keep: your own, Creative Commons, public domain, or where the site permits it. Downloading from some sites may breach their terms. Segue does not bypass sign-ins, paywalls or private videos.
+Segue is for learning and private practice. That purpose alone does not give permission to download copyrighted music, and you are responsible for what you download. Only download content you are allowed to keep: your own, Creative Commons, public domain, or where the site permits it. Downloading from some sites may breach their terms. Segue does not bypass sign-ins, paywalls or private videos.
 
 Pioneer DJ, DDJ-FLX4 and rekordbox are trademarks of their owners. Segue is not affiliated with or endorsed by them.
 
