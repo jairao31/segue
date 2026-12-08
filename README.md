@@ -84,3 +84,7 @@ On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The 
 Only download content you are allowed to keep: your own, Creative Commons, public domain, or where the site permits it. Downloading from some sites may breach their terms. Segue does not bypass sign-ins, paywalls or private videos.
 
 Pioneer DJ, DDJ-FLX4 and rekordbox are trademarks of their owners. Segue is not affiliated with or endorsed by them.
+
+## License
+
+[MIT](LICENSE). It covers Segue's own code; yt-dlp and FFmpeg keep their own licenses.
