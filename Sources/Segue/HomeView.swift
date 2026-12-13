@@ -346,11 +346,17 @@ struct PlaylistSheet: View {
         .frame(width: 840, height: 620)
         .noInitialFocus()
         .onChange(of: query) { page = 1 }
-        .confirmationDialog("Download all \(info.availableEntries.count) videos?", isPresented: $confirmAll) {
-            Button("Download \(info.availableEntries.count) Videos") { start(all: true) }
+        .confirmationDialog("Download all \(info.availableEntries.count) \(noun(info.availableEntries.count))?", isPresented: $confirmAll) {
+            Button("Download \(info.availableEntries.count) \(noun(info.availableEntries.count, capitalized: true))") { start(all: true) }
         } message: {
             Text("They are queued and saved \(Preferences.concurrentDownloads) at a time. You can pause or cancel from Home.")
         }
+    }
+
+    /// What the items are called: tracks when saving audio, videos when saving video.
+    private func noun(_ count: Int = 2, capitalized: Bool = false) -> String {
+        let word = model.composer.options.kind == .audio ? (count == 1 ? "track" : "tracks") : (count == 1 ? "video" : "videos")
+        return capitalized ? word.capitalized : word
     }
 
     // MARK: Parts
@@ -363,7 +369,7 @@ struct PlaylistSheet: View {
                 if let uploader = info.uploader { Text(uploader).foregroundStyle(.secondary) }
             }
             Spacer()
-            Text("\(info.entries.count.formatted()) videos in this playlist · \(model.composer.selection.count.formatted()) selected")
+            Text("\(info.entries.count.formatted()) \(noun(info.entries.count)) in this playlist · \(model.composer.selection.count.formatted()) selected")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             Button("Close", systemImage: "xmark") { dismiss() }
@@ -386,7 +392,7 @@ struct PlaylistSheet: View {
                     .foregroundStyle(all ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             }
             .buttonStyle(.plain)
-            .help(all ? "Untick the videos on this page" : "Tick the videos on this page")
+            .help(all ? "Untick the \(noun()) on this page" : "Tick the \(noun()) on this page")
             .accessibilityLabel("Select this page")
             Text("#").frame(width: 40, alignment: .trailing)
             Text("Title")
@@ -468,11 +474,11 @@ struct PlaylistSheet: View {
             HStack(spacing: Space.md) {
                 Button("Previous Page", systemImage: "chevron.left") { page = pager.clamped(page - 1) }
                     .labelStyle(.iconOnly).disabled(page <= 1)
-                    .help("Show the previous 20 videos")
+                    .help("Show the previous 20 \(noun())")
                 Text("Page \(pager.clamped(page)) of \(pager.pageCount)").monospacedDigit()
                 Button("Next Page", systemImage: "chevron.right") { page = pager.clamped(page + 1) }
                     .labelStyle(.iconOnly).disabled(page >= pager.pageCount)
-                    .help("Show the next 20 videos")
+                    .help("Show the next 20 \(noun())")
                 Spacer()
                 Button("Download Entire Playlist") {
                     if info.availableEntries.count > 50 { confirmAll = true } else { start(all: true) }
@@ -482,7 +488,7 @@ struct PlaylistSheet: View {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(composer.selection.count == 0)
-                    .help("Queue only the ticked videos (↩)")
+                    .help("Queue only the ticked \(noun()) (↩)")
             }
         }
         .padding(Space.lg)
