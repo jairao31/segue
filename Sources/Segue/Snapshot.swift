@@ -78,6 +78,21 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.6))
                 }
             }
+            if only == nil || only?.contains("tidy-sheet") == true {
+                model.sidebar = .crate
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    for tab in TidyTab.allCases {
+                        model.tidyTab = tab
+                        model.showsTidy = true
+                        try? await Task.sleep(for: .seconds(1))
+                        let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                        capture(to: "\(dir)/tidy-\(tab.rawValue)-\(mode).png", window: main?.attachedSheet ?? main)
+                        model.showsTidy = false
+                        try? await Task.sleep(for: .seconds(0.6))
+                    }
+                }
+            }
             if only == nil || only?.contains("clear-crate-alert") == true {
                 model.sidebar = .crate
                 for mode in ["light", "dark"] {

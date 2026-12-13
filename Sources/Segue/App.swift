@@ -131,6 +131,12 @@ struct SegueApp: App {
                 Button("Analyse All Tracks Again") { model.analyseAllAgain() }
                     .keyboardShortcut("a", modifiers: [.command, .option, .shift])
                     .disabled(!model.hasTracks)
+                Button("Tidy Crate…") { model.sidebar = .crate; model.showsTidy = true }
+                    .keyboardShortcut("t", modifiers: [.command, .option])
+                    .disabled(!model.hasTracks)
+                Button("Restore Original Names") { model.restoreNames() }
+                    .keyboardShortcut("t", modifiers: [.command, .option, .shift])
+                    .disabled(!model.hasCleanedNames)
                 Button("Clear Crate…") { model.asksToClearCrate = true }
                     .keyboardShortcut(.delete, modifiers: [.command, .option, .shift])
                     .disabled(!model.hasTracks)

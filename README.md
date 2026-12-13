@@ -20,6 +20,7 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
 - Analyses key and BPM on your Mac.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
+- Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Learn**
 - A clickable guide to the Pioneer DJ DDJ-FLX4.
@@ -80,6 +81,7 @@ On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The 
 - Key detection is an estimate. On the 27 tracks it was tuned with, it matched rekordbox on 17, so check keys by ear.
 - YouTube sometimes asks a connection to sign in, and downloads fail until it stops. Segue does not sign in or use browser cookies.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
+- Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 
 ## Fair use
 

@@ -91,6 +91,10 @@ final class Track {
     var addedAt: Date = Date.now
     /// 0: not looked at yet. 1: analysed, or nothing was missing. 2: the file could not be read.
     var analysisState: Int = 0
+    /// The title and artist before Clean Names changed them. Empty means the names were never cleaned.
+    var originalTitle: String = ""
+    var originalArtist: String = ""
+    var namesCleaned: Bool = false
 
     init(_ info: TrackInfo) {
         self.path = info.path
@@ -220,6 +224,14 @@ final class AppModel {
     var analysingIDs: Set<UUID> = []
     /// Asks the person before the whole Crate is cleared.
     var asksToClearCrate = false
+    /// The Tidy Crate window, and the tab it is on.
+    var showsTidy = false
+    var tidyTab: TidyTab = .names
+    /// Words about a running genre search ("Looking up 3 of 12…"), or nil.
+    var tidyStatus: String?
+    var tidyTask: Task<Void, Never>?
+    /// Answers a MusicBrainz search address with its JSON. Nil goes to the internet; the self-test swaps in a fake.
+    var genreSearch: (@Sendable (URL) async -> Data?)?
     /// Reads a file and answers with its tempo and key. Nil uses the Converter; the self-test swaps in a fake.
     var analyseFile: (@Sendable (_ path: String, _ durationSeconds: Int) async -> AudioAnalysis.Result?)?
     var analysisTask: Task<Void, Never>?

@@ -38,3 +38,5 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Compatible | Safe to mix by key: same key, one step either way, or the A/B switch | matching |
 | Energy Boost | Advanced move: up two steps (8A to 10A) | key boost |
 | Practice Pair | Two Tracks with close tempos and compatible keys, for beatmatching practice | exercise, match |
+| Tidy Crate | The window that cleans names, finds songs added twice and fills in genres. It changes what the Crate shows, never the files | organise, fix, repair |
+| Clean Names | Remove junk like [FREE DL] from track names and split "Artist - Title". The old names are kept | rename, fix names |

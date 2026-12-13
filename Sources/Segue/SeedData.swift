@@ -79,6 +79,10 @@ enum SeedData {
             ("Backseat", "Kite & Co", "House", "Em", 126, 341), ("Warehouse 12", "The Hollows", "Techno", "Abm", 135, 445),
             ("Slow Burn", "Nova Lane", "Deep House", "Gm", 120, 367), ("Afterglow", "Mara Quill", "Melodic House", "F#m", 123, 402),
             ("Untitled 4", "Unknown", "", "", 0, 280),
+            // What a download folder looks like: a junk-filled name, a copy of a track, a track with no genre.
+            ("03_Nova_Lane_-_Midnight_Drive_[FREE DL]_320kbps", "", "", "Am", 126, 372),
+            ("Pier 9 - Static (Promo)", "", "Techno", "Fm", 132, 412),
+            ("Marble Steps", "Mara Quill", "", "Dm", 124, 365),
         ]
         for item in sampleTracks {
             context.insert(Track(TrackInfo(path: "/tmp/Segue-seed-files/\(item.0).mp3", title: item.0, artist: item.1, genre: item.2,

@@ -160,6 +160,9 @@ enum SelfTest {
         // S-028 to S-035 the Crate
         await checkCrate(model)
 
+        // S-049 to S-051 Tidy Crate
+        await checkTidy(model)
+
         // Clear Finished
         let finishedBefore = downloads().filter { !$0.state.isActive }.count
         let activeBefore = downloads().filter { $0.state.isActive }.count
@@ -522,6 +525,73 @@ enum SelfTest {
         check("Clear Crate empties the Crate and its filters", tracks().isEmpty && model.wheelKey == nil && !model.crateFilter.isActive)
         check("Clear Crate keeps the music files", fm.fileExists(atPath: folder.appending(path: "Ana - One [8A 126].mp3").path))
         model.analyseFile = nil
+    }
+
+    // MARK: Tidy Crate
+
+    private static func checkTidy(_ model: AppModel) async {
+        func all() -> [Track] { model.tracks }
+        func add(_ title: String, _ artist: String, _ seconds: Int, genre: String = "") {
+            model.context.insert(Track(TrackInfo(path: "/tmp/Segue-tidy/\(title).mp3", title: title, artist: artist, genre: genre, durationSeconds: seconds)))
+        }
+        for track in all() { model.context.delete(track) }
+        add("04_Nova_Lane_-_Midnight_Drive_[FREE DL]_320kbps", "", 372)
+        add("Midnight Drive", "Nova Lane", 372, genre: "Tech House")
+        add("Glue (Radio Edit)", "Bicep", 200)
+        add("Glue (Extended Mix)", "Bicep", 400)
+        add("99 Problems", "Jay-Z", 235)
+        try? model.context.save()
+
+        // Names
+        check("Tidy finds the track with a messy name", model.nameChanges.count == 1)
+        check("Tidy Crate asks nothing and changes nothing until told", all().contains { $0.title.hasPrefix("04_") })
+        check("Clean Names changes one track", model.cleanNames() == 1)
+        let cleaned = all().first { $0.namesCleaned }
+        check("the name is split into artist and title", cleaned?.artist == "Nova Lane" && cleaned?.title == "Midnight Drive")
+        check("the old name is kept", cleaned?.originalTitle.hasPrefix("04_") == true)
+        check("a title that starts with a number is left alone", all().contains { $0.title == "99 Problems" })
+        check("the music file's name is untouched", cleaned?.path.hasSuffix("[FREE DL]_320kbps.mp3") == true)
+        check("Clean Names finds nothing left to do", model.nameChanges.isEmpty && model.cleanNames() == 0)
+
+        // Duplicates
+        let groups = model.duplicateGroups
+        check("the cleaned copy and the original are one duplicate group", groups.count == 1 && groups[0].count == 2)
+        check("a Radio Edit and an Extended Mix are not duplicates", !groups.joined().contains { $0.title.hasPrefix("Glue") })
+        if let extra = groups.first?.first(where: { $0.namesCleaned }) {
+            let path = extra.path
+            model.removeFromCrate(extra)
+            check("removing a copy keeps the other and leaves the file path alone", model.duplicateGroups.isEmpty && all().contains { $0.title == "Midnight Drive" } && !path.isEmpty)
+        } else {
+            check("a duplicate group has a cleaned copy", false)
+        }
+
+        // Restore
+        add("07_Pier_9_-_Static_[PROMO]", "", 412)
+        try? model.context.save()
+        model.cleanNames()
+        check("Restore Names brings the old names back", model.restoreNames() == 1 && all().contains { $0.title == "07_Pier_9_-_Static_[PROMO]" } && !model.hasCleanedNames)
+
+        // Genres
+        add("Strobe", "deadmau5", 480)
+        add("Untitled", "Unknown", 100)
+        try? model.context.save()
+        check("only tracks with an artist and no genre are looked up", model.tracksMissingGenre.map(\.title).contains("Strobe") && !model.tracksMissingGenre.contains { $0.artist == "Unknown" })
+        final class Seen: @unchecked Sendable { nonisolated(unsafe) var urls: [URL] = [] }
+        let seen = Seen()
+        model.genreSearch = { url in
+            seen.urls.append(url)
+            return Data(#"{"recordings":[{"score":100,"title":"Strobe","artist-credit":[{"name":"deadmau5"}],"tags":[{"count":4,"name":"progressive house"}]}]}"#.utf8)
+        }
+        model.findGenres()
+        let finished = await waitUntil(10) { model.tidyTask == nil }
+        check("the genre search finishes", finished)
+        check("a genre is filled in", all().first { $0.title == "Strobe" }?.genre == "Progressive House")
+        check("a genre already on a track is not replaced", all().first { $0.title == "Midnight Drive" }?.genre == "Tech House")
+        check("only the artist and title are sent", !seen.urls.isEmpty && seen.urls.allSatisfy { $0.host == "musicbrainz.org" && !$0.absoluteString.contains("tmp") && !$0.absoluteString.contains("mp3") } && seen.urls.contains { $0.absoluteString.contains("deadmau5") })
+        model.genreSearch = nil
+        model.tidyStatus = nil
+        for track in all() { model.context.delete(track) }
+        try? model.context.save()
     }
 
     // MARK: Duplicates and speed limit

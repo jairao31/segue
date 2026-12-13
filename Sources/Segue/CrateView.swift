@@ -59,6 +59,11 @@ struct CrateView: View {
                     .disabled(tracks.isEmpty)
             }
             ToolbarItem {
+                Button("Tidy Crate", systemImage: "wand.and.stars") { model.showsTidy = true }
+                    .help("Clean names, find songs added twice and fill in genres (⌥⌘T)")
+                    .disabled(tracks.isEmpty)
+            }
+            ToolbarItem {
                 Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
                     .help("Pick two tracks that are easy to practise on (⇧⌘P)")
             }
@@ -80,6 +85,7 @@ struct CrateView: View {
             Task { await model.addMusic(urls) }
             return !urls.isEmpty
         }
+        .sheet(isPresented: $model.showsTidy) { TidySheet() }
         .alert("Clear the Crate?", isPresented: $model.asksToClearCrate) {
             Button("Clear Crate", role: .destructive) { model.clearCrate() }
             Button("Cancel", role: .cancel) {}

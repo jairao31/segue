@@ -507,6 +507,50 @@ Acceptance:
 - [unit] Settings already made in Segue are not overwritten.
 Status: done
 
+### S-049 Clean messy track names
+As the user, I open Tidy Crate and clean names like "03_Nova_Lane_-_Midnight_Drive_[FREE DL]_320kbps" into "Nova Lane - Midnight Drive".
+Screens: tidy-names-light.png, tidy-names-dark.png
+Acceptance:
+- [unit] Source junk (free download, promo, kbps, links), track numbers and underscores go; remix and version words stay.
+- [unit] A title that starts with a number ("99 Problems") keeps it.
+- [unit] A track with no artist is split at "Artist - Title"; a track with an artist keeps it.
+- [self] Clean Names changes only the Crate, keeps the old names, and Restore Names brings them back.
+- [snap] The Names tab lists each new name over the old one.
+UX:
+- Flow: Crate toolbar Tidy Crate or Crate menu, Tidy Crate… (⌥⌘T) -> Names tab -> Clean N Names (Return) -> Restore Names (⌥⇧⌘T) undoes
+- Surface: sheet (a short task that finishes or cancels)
+- States: empty "Names Look Clean"
+- Words: "Clean 2 Names", "Restore Names"
+Status: done
+
+### S-050 Find songs added twice
+As the user, I see which songs are in the Crate more than once and remove the extra copy.
+Screens: tidy-duplicates-light.png, tidy-duplicates-dark.png
+Acceptance:
+- [unit] A messy copy matches the clean one, ignoring case, accents and punctuation.
+- [unit] Different versions (Radio Edit, Extended Mix) and lengths more than 3 seconds apart are not duplicates.
+- [self] Removing a copy takes it out of the Crate and leaves the file alone.
+- [snap] The Duplicates tab groups copies with length, location, Show in Finder and Remove.
+UX:
+- Flow: Tidy Crate -> Duplicates tab -> Show in Finder to compare, Remove from Crate on the copy to drop
+- Surface: same sheet, second tab
+- States: empty "No Duplicates"
+Status: done
+
+### S-051 Fill in missing genres
+As the user, I ask Segue to find the genre of tracks that have none.
+Screens: tidy-genres-light.png, tidy-genres-dark.png
+Acceptance:
+- [unit] The genre is the most-used specific tag of a strong match; the artist must match; broad tags only when nothing else exists.
+- [self] Only tracks with an artist and no genre are looked up; a genre already there is never replaced; only artist and title are sent.
+- [snap] The Genres tab says what is sent and where, before anything is sent.
+UX:
+- Flow: Tidy Crate -> Genres tab -> Find Genres (one song a second, Stop at any time)
+- Surface: same sheet, third tab
+- States: empty "Every Track Has a Genre"; progress "Looking up 3 of 12…"; result "Found 5 of 12 genres."
+- Words: "Find Genres", "Stop"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
