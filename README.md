@@ -8,7 +8,7 @@ A native Mac app for practising DJing. Download music you are allowed to keep, f
 
 Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. It was called Grab until December 2026.
 
-![The Crate and Mix Finder](docs/images/crate.png)
+![Segue Studio with a practice shortcut, library counts and recently added tracks](docs/images/studio.png)
 
 ## Practice Studio
 
@@ -16,7 +16,9 @@ Start with the [practice walkthrough](docs/STUDIO.md) or [try the branch on anot
 
 The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio with waveform seeking, tempo-based loops and cues. Edit tags, energy and ratings, protect corrected values, find exact copies and relink moved files. Practise a suggested transition, log attempts, review a recording or build an approximate timed set and export its transition notes. Downloads can group multiple individual links into one collection.
 
-The original screenshots below show the earlier interface.
+| Practice | Review |
+| --- | --- |
+| ![Transition coach with a track pair, drill timer and waveform](docs/images/practice.png) | ![Recording review with a waveform and timestamped notes](docs/images/review.png) |
 
 ## What it does
 
@@ -39,13 +41,17 @@ The original screenshots below show the earlier interface.
 - Suggest an order, then practise any join.
 - Export an M3U8 playlist, or a folder of numbered tracks with its playlist.
 
+## Explore the app
+
+| Downloads | Crate and Mix Finder |
+| --- | --- |
+| ![Link preview, browser selector and download queue](docs/images/downloads.png) | ![Track library with BPM, keys and suggested matches](docs/images/crate.png) |
+
 | Sets | Learn |
 | --- | --- |
-| ![A planned set](docs/images/sets.png) | ![The deck guide](docs/images/learn.png) |
+| ![Set order with energy curve and transition suggestions](docs/images/sets.png) | ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) |
 
-![Downloads](docs/images/downloads.png)
-
-The screenshots show made-up sample tracks.
+Captured in dark mode with sample tracks and simulated downloads. Select any screenshot to view it at full size.
 
 ## Requirements
 
