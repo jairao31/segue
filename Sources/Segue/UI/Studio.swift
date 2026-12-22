@@ -84,15 +84,17 @@ struct SideRail: View {
                 }.padding(.horizontal, Space.md)
             }.padding(Space.md)
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 if StubTools.requested && ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil {
                     Text("Preview · Temporary library").font(.caption).foregroundStyle(.secondary)
                 }
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
             }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(Space.xxl)
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(Space.xxl)
+            .background(StudioStyle.rail)
+            .overlay(alignment: .top) { Divider() }
         }
         .background(StudioStyle.rail.ignoresSafeArea())
         .navigationSplitViewColumnWidth(min: 172, ideal: 200, max: 248)

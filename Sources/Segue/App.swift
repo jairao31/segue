@@ -66,11 +66,12 @@ struct SegueApp: App {
                 Divider()
                 Button("Deck Guide") { model.sidebar = .learn; model.learnSection = .deck }
                     .keyboardShortcut("1", modifiers: [.command, .option])
-                Button("Mark Drill as Done") {
+                Button("Toggle Drill Completion") {
                     guard let id = model.learnDrill else { return }
                     if model.drillsDone.contains(id) { model.drillsDone.remove(id) } else { model.drillsDone.insert(id) }
                 }
-                .disabled(model.sidebar != .learn || model.learnSection != .drills)
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .disabled(model.sidebar != .learn || model.learnSection != .drills || model.learnDrill == nil)
                 Button("Drills") { model.sidebar = .learn; model.learnSection = .drills }
                     .keyboardShortcut("2", modifiers: [.command, .option])
                 Button("Glossary") { model.sidebar = .learn; model.learnSection = .glossary }

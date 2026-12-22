@@ -4,27 +4,33 @@ import SegueKit
 /// The Learn page: the controller, guided drills, and a glossary.
 struct LearnView: View {
     @Environment(AppModel.self) private var model
+    static let sectionPickerID = "learn-sections"
+    @State private var deckControl: String? = "left.sync"
+    @State private var glossary = GlossaryState()
 
     var body: some View {
         @Bindable var model = model
-        Group {
+        // A Group forwards the toolbar to each branch, replacing the picker
+        // on every click. Keep a single toolbar owner as the section changes.
+        VStack(spacing: 0) {
             switch model.learnSection {
-            case .deck: DeckGuideView()
+            case .deck: DeckGuideView(chosen: $deckControl)
             case .drills: DrillsView()
-            case .glossary: GlossaryView()
+            case .glossary: GlossaryView(state: $glossary)
             }
         }
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Section", selection: $model.learnSection) {
+            ToolbarItem(id: Self.sectionPickerID, placement: .principal) {
+                Picker("Learn section", selection: $model.learnSection) {
                     ForEach(LearnSection.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier(Self.sectionPickerID)
                 .help("Switch between the deck guide, drills, and glossary (⌥⌘1, ⌥⌘2, ⌥⌘3)")
             }
         }
         .navigationTitle("Learn")
-        .navigationSubtitle("Pioneer DJ DDJ-FLX4 with rekordbox")
+        .navigationSubtitle("DDJ-FLX4 · rekordbox")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("learn", inset: 0)
     }
@@ -34,7 +40,7 @@ struct LearnView: View {
 
 /// A drawing of the controller. Choose any control to see what it does.
 struct DeckGuideView: View {
-    @State private var chosen: String? = "left.sync"
+    @Binding var chosen: String?
 
     var body: some View {
         ScrollView {
@@ -99,6 +105,7 @@ struct DeckDiagram: View {
                 ForEach(DeckLayout.controls.filter { DeckLayout.captioned[$0.id] != nil }) { control in
                     Text(DeckLayout.captioned[control.id] ?? "")
                         .font(.system(size: 10, weight: .medium))
+                        .fontWidth(.condensed)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -130,17 +137,30 @@ private struct ControlShape: View {
 
     private var frame: CGSize { CGSize(width: control.width * size.width, height: control.height * size.height) }
 
+    // Keep a legible face label on small drawings. Help and VoiceOver
+    // always use the full control name.
+    private var faceLabel: String {
+        switch control.id {
+        case "left.shift", "right.shift": frame.width < 24 ? "⇧" : control.label
+        case "mixer.smartcfx": frame.width < 24 ? "FX" : control.label
+        case "mixer.smartfader": frame.width < 28 ? "SF" : control.label
+        case "mixer.fxchannel": frame.width < 36 ? "1·2" : control.label
+        default: control.label
+        }
+    }
+
     var body: some View {
         Button(action: action) {
             ZStack {
                 shape
                 if !control.label.isEmpty {
-                    Text(control.label)
+                    Text(faceLabel)
                         .font(.system(size: 10, weight: .semibold))
-                        .minimumScaleFactor(0.7)
+                        .fontWidth(frame.width < 28 ? .compressed : .condensed)
+                        .minimumScaleFactor(0.65)
                         .lineLimit(1)
                         .foregroundStyle(selected ? Palette.onAccent : .primary)
-                        .padding(.horizontal, 2)
+                        .padding(.horizontal, 1)
                 }
             }
             .frame(width: frame.width, height: frame.height)
@@ -194,7 +214,10 @@ struct DrillsView: View {
                 }
                 .tag(drill.id)
             }
-            .frame(width: 260)
+            .scrollContentBackground(.hidden)
+            .background(StudioStyle.rail)
+            .environment(\.defaultMinListRowHeight, Space.section)
+            .containerRelativeFrame(.horizontal) { width, _ in width < 720 ? 208 : 260 }
             Divider()
             if let drill = Drills.all.first(where: { $0.id == chosen }) {
                 DrillDetail(drill: drill).id(drill.id)
@@ -246,8 +269,7 @@ private struct DrillDetail: View {
                             .buttonStyle(.borderedProminent)
                     }
                 }
-
-                .help("Tick this drill off (⇧⌘D)")
+                .help("Toggle drill completion (⇧⌘Return)")
             }
             .padding(Space.margin)
             .frame(maxWidth: 640, alignment: .leading)
@@ -278,19 +300,24 @@ private struct DrillDetail: View {
 
 // MARK: Glossary
 
-struct GlossaryView: View {
-    @State private var search = ""
-    @State private var group: GlossaryTerm.Group?
-    @State private var focused: String?
+private struct GlossaryState {
+    var search = ""
+    var group: GlossaryTerm.Group?
+    var focused: String?
+    var topTerm: String?
+}
+
+private struct GlossaryView: View {
+    @Binding var state: GlossaryState
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
-                TextField("Search the glossary", text: $search)
+                TextField("Search the glossary", text: $state.search)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 320)
                     .accessibilityLabel("Search the glossary")
-                Picker("Group", selection: $group) {
+                Picker("Group", selection: $state.group) {
                     Text("All Groups").tag(GlossaryTerm.Group?.none)
                     ForEach(GlossaryTerm.Group.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                 }
@@ -300,28 +327,26 @@ struct GlossaryView: View {
             .padding(.horizontal, Space.margin)
             .padding(.vertical, Space.md)
             Divider()
-            let terms = Glossary.search(search, in: group)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: Space.xl) {
-                        ForEach(terms) { term in
-                            TermCard(term: term, highlighted: focused == term.name) { name in
-                                search = ""
-                                group = nil
-                                focused = name
-                                withAnimation { proxy.scrollTo(name, anchor: .top) }
-                            }
-                            .id(term.name)
-                        }
-                        if terms.isEmpty {
-                            ContentUnavailableView.search(text: search)
+            let terms = Glossary.search(state.search, in: state.group)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Space.xl) {
+                    ForEach(terms) { term in
+                        TermCard(term: term, highlighted: state.focused == term.name) { name in
+                            // Restore the full list and its destination together, even
+                            // when the related term was excluded by the search.
+                            state = GlossaryState(focused: name, topTerm: name)
                         }
                     }
-                    .padding(Space.margin)
-                    .frame(maxWidth: 640, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+                    if terms.isEmpty {
+                        ContentUnavailableView.search(text: state.search)
+                    }
                 }
+                .scrollTargetLayout()
+                .padding(Space.margin)
+                .frame(maxWidth: 640, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
+            .scrollPosition(id: $state.topTerm, anchor: .top)
         }
         .gridProbe("glossary", area: "learn", edge: nil)
     }

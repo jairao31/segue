@@ -159,6 +159,7 @@ enum SelfTest {
 
         // S-028 to S-035 the Crate
         await checkCrate(model)
+        await checkLearnPicker(model)
 
         // Clear Finished
         let finishedBefore = downloads().filter { !$0.state.isActive }.count
@@ -522,6 +523,35 @@ enum SelfTest {
         check("Clear Crate empties the Crate and its filters", tracks().isEmpty && model.wheelKey == nil && !model.crateFilter.isActive)
         check("Clear Crate keeps the music files", fm.fileExists(atPath: folder.appending(path: "Ana - One [8A 126].mp3").path))
         model.analyseFile = nil
+    }
+
+    // MARK: Learn
+
+    private static func checkLearnPicker(_ model: AppModel) async {
+        let previousPage = model.sidebar
+        let previousSection = model.learnSection
+        defer {
+            model.sidebar = previousPage
+            model.learnSection = previousSection
+        }
+        func picker() -> NSView? {
+            let window = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+            return window?.toolbar?.items.first { $0.itemIdentifier.rawValue == LearnView.sectionPickerID }?.view
+        }
+
+        model.learnSection = .deck
+        model.sidebar = .learn
+        guard await waitUntil(3, { picker()?.window != nil }), let original = picker() else {
+            check("Learn shows the section picker", false)
+            return
+        }
+        for section in [LearnSection.drills, .glossary, .deck] {
+            model.learnSection = section
+            // Allow SwiftUI to commit the change to the window's toolbar.
+            try? await Task.sleep(for: .milliseconds(150))
+            check("Learn keeps the same picker when switching to \(section.title)",
+                  picker() === original && original.window != nil)
+        }
     }
 
     // MARK: Duplicates and speed limit
