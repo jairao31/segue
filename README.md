@@ -10,9 +10,9 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 
 ![The Crate and Mix Finder](docs/images/crate.png)
 
-## Studio update
+## Practice Studio
 
-[Local review guide](docs/STUDIO.md) · Use ./tools/review.sh for a disposable sample library before installing.
+Start with the [practice walkthrough](docs/STUDIO.md) or [try the branch on another Mac](#try-the-branch-on-another-mac).
 
 The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio with waveform seeking, tempo-based loops and cues. Edit tags, energy and ratings, protect corrected values, find exact copies and relink moved files. Practise a suggested transition, log attempts, review a recording or build an approximate timed set and export its transition notes. Downloads can group multiple individual links into one collection.
 
@@ -32,7 +32,7 @@ The original screenshots below show the earlier interface.
 **Learn**
 - A clickable guide to the Pioneer DJ DDJ-FLX4.
 - Short drills to do on the controller, using two tracks from your Crate.
-- A searchable glossary.
+- A searchable glossary. Switching tabs keeps your selected control, drill and glossary search. Use ⌥⌘1, ⌥⌘2 and ⌥⌘3 to switch, and ⇧⌘Return to toggle drill completion.
 
 **Sets**
 - Put tracks in order and see which joins are smooth, bold or risky.
@@ -52,23 +52,42 @@ The screenshots show made-up sample tracks.
 - macOS 26 or later
 - Xcode 26 or later (for Swift and the icon tools)
 
+## Try the branch on another Mac
+
+Open Xcode once to finish installing its components. In Terminal, clone the feature branch into a separate folder.
+
+```bash
+git clone --branch local/practice-studio https://github.com/jairao31/segue.git segue-studio
+cd segue-studio
+./tools/review.sh --check
+./tools/review.sh
+```
+
+The first run should print `STUDIO PASS`. The second opens a fresh temporary library with generated audio and simulated downloads. Try playing a track, seeking in the waveform, logging a transition and switching between Deck, Drills and Glossary. Quit the sample app before installing.
+
 ## Build and install
 
-```bash
-git clone https://github.com/jairao31/segue.git
-```
-
-```bash
-cd segue
-```
+To test your own files or real downloads, run the following from the checkout. This replaces the copy in your personal Applications folder. If you already use Segue, quit it and back up `~/Library/Application Support/Segue/` first.
 
 ```bash
 ./build.sh --open
 ```
 
-This builds the app, installs it to `~/Applications/Segue.app` and opens it. There is no Xcode project: it is a Swift package.
+The Swift package installs to `~/Applications/Segue.app`. Libraries, practice history and music stay on each Mac. Cloning the repository does not transfer them. Use **Add Music** to import local files.
 
 On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The Unlicense) and [FFmpeg](https://ffmpeg.org) (GPL 3 or later, built by [Martin Riedl](https://ffmpeg.martin-riedl.de)). Neither is included in this repository. Data is kept in `~/Library/Application Support/Segue/`.
+
+## YouTube Music
+
+1. In **Downloads**, paste a link you have permission to save. Leave **YouTube · Off** selected for public links.
+2. If YouTube requests verification, sign in to YouTube in Chrome or Brave on the same Mac. Choose that browser in the **YouTube** menu and read the access prompt. The selection resets when Segue quits.
+3. Check the preview, select **Audio**, choose a format and download. Verify playback in the Crate.
+
+The optional browser setting lets yt-dlp read the selected browser profile’s cookies, including cookies for other sites. Segue passes the browser name for YouTube requests and does not export cookies. Use a separate browser profile for testing where possible. To stop using the session, select **Off**.
+
+The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration enabling Node.js. Those machine-specific settings are outside this repository. Check **Settings → Downloader** if setup fails on a fresh Mac.
+
+**Known issue.** On the development Mac, macOS denied access to both browser profiles. A public MP3 downloaded and passed an audio stream check, but a signed-in YouTube Music download remains unverified. If the browser session cannot be read, check the browser is signed in and select it again to retry. A successful sample run does not test YouTube. Local music works independently.
 
 ## Development
 
@@ -86,7 +105,7 @@ On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The 
 ## Known limits
 
 - Key detection is an estimate. On the 27 tracks it was tuned with, it matched rekordbox on 17, so check keys by ear.
-- YouTube sometimes asks a connection to sign in, and downloads fail until it stops. Segue does not sign in or use browser cookies.
+- YouTube may still require verification or refuse a download even with a browser session.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 
 ## Fair use

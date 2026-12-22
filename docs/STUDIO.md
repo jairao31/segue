@@ -11,7 +11,7 @@ On a Mac with full Xcode 26 or later selected, run these from the repository.
 
 Each invocation builds this checkout into a fresh temporary directory, prints its path and runs with original synthetic tracks and simulated download tools. The first command opens the app for manual testing. The second runs seven checks and quits. The temporary folder contains the build, library and audio. Neither command installs Segue or opens your usual database. Choose a separate folder for anything you export. The generated loops are timing fixtures, not reference recordings for key detection.
 
-The separate Segue Preview app prepared on this Mac uses an in-memory substitute for SwiftData because Command Line Tools lack the required macros. Preview sessions reset at quit. Download and tag tools are simulated, so use the provided tracks for practice. Exported files saved outside the preview folder stay on disk. Use folder export to keep copies of the sample audio. Playlist-only exports point at temporary files.
+Playlist-only exports point at temporary files. Use folder export to keep copies of the sample audio outside the review folder. For live downloads, follow the [installation instructions](../README.md#build-and-install).
 
 ## Try this first
 
