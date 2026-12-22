@@ -76,6 +76,7 @@ extension AppModel {
     /// Adds tracks to a set, at the end. A track already in the set is not added twice. Returns how many were added.
     @discardableResult
     func add(_ tracks: [Track], to set: MixSet) -> Int {
+        set.previousOrder = []
         var added = 0
         for track in tracks where !set.trackIDs.contains(track.uuid.uuidString) {
             set.trackIDs.append(track.uuid.uuidString)
@@ -94,6 +95,8 @@ extension AppModel {
     }
 
     func remove(_ track: Track, from set: MixSet) {
+        set.previousOrder = []
+        set.pins.removeAll { $0 == track.uuid.uuidString }
         set.trackIDs.removeAll { $0 == track.uuid.uuidString }
         try? context.save()
     }
@@ -103,25 +106,59 @@ extension AppModel {
         let live = items(of: set).map { $0.uuid.uuidString }
         var order = live
         order.move(fromOffsets: offsets, toOffset: destination)
+        set.previousOrder = set.trackIDs
         set.trackIDs = order
         try? context.save()
     }
 
     func suggestOrderForCurrentSet() {
         guard let set = currentSet else { return }
-        let ordered = SetPlanner.suggestedOrder(items(of: set).map(\.setItem))
-        set.trackIDs = ordered.map(\.id)
+        let live = items(of: set).map(\.setItem)
+        guard live.count == set.trackIDs.count else { problem = "This set contains missing references."; return }
+        let pinned = Set(set.pins)
+        let ordered = SetPlanner.suggestedOrder(live.filter { !pinned.contains($0.id) })
+        var iterator = ordered.makeIterator()
+        set.previousOrder = set.trackIDs
+        set.trackIDs = live.map { pinned.contains($0.id) ? $0.id : iterator.next()?.id ?? $0.id }
         try? context.save()
         setStatus = "Reordered \(ordered.count) tracks"
     }
 
-    /// Opens the Learn drills with this join as the Practice Pair.
+    /// Opens the transition coach for the selected join.
     func practiseJoin(from a: Track, to b: Track) {
-        practicePair = (a.uuid, b.uuid)
-        practiceMessage = nil
-        learnSection = .drills
-        learnDrill = "match-ear"
-        sidebar = .learn
+        coach(a,b)
+    }
+
+    func validate(_ set: MixSet) -> Bool {
+        let items = items(of: set).map(\.setItem)
+        guard !items.isEmpty, items.count == set.trackIDs.count else {
+            problem = "The set is empty or some tracks left the Crate. Check the track list."
+            return false
+        }
+        let failed = SetPlanner.exportIssues(items)
+        guard failed.isEmpty else {
+            problem = "Relink these files before exporting. " + failed.joined(separator: ", ")
+            return false
+        }
+        return true
+    }
+
+    func exportNotes() {
+        guard let set = currentSet else { return }
+        let items = items(of: set).map(\.setItem)
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = SetPlanner.safeName(set.name) + " — cues.txt"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        var lines = [set.name, "\(set.bars)-bar overlaps · about \(StatusText.duration(SetPlanner.playingTime(items, bars: set.bars)))"]
+        for (index, track) in items.enumerated() {
+            lines.append("\n\(index + 1). \(track.artist) — \(track.title) · \(track.key?.code ?? "Check key")")
+            if index > 0 {
+                lines.append(SetPlanner.join(from: items[index-1], to: track).note)
+                lines += Transition.plan(items[index-1], track, bars: set.bars)
+            }
+        }
+        do { try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8) }
+        catch { problem = error.localizedDescription }
     }
 
     // MARK: Export
@@ -137,6 +174,7 @@ extension AppModel {
 
     @discardableResult
     func writePlaylist(for set: MixSet, to url: URL) -> Bool {
+        guard validate(set) else { return false }
         let text = SetPlanner.m3u(items(of: set).map(\.setItem))
         do {
             try text.write(to: url, atomically: true, encoding: .utf8)
@@ -165,6 +203,7 @@ extension AppModel {
     /// The originals are never touched.
     @discardableResult
     func exportSetAsFolder(_ set: MixSet, into parent: URL, reveal: Bool = true) async -> (folder: URL, copied: Int, skipped: Int)? {
+        guard validate(set) else { return nil }
         let all = items(of: set).map(\.setItem)
         let plan = SetPlanner.copyPlan(all)
         guard !plan.isEmpty else { setStatus = "No tracks to export"; return nil }

@@ -97,13 +97,16 @@ extension AppModel {
     @discardableResult
     func addMusic(_ urls: [URL]) async -> Int {
         crateStatus = "Looking for music…"
-        var paths: [String] = []
-        for url in urls {
-            var isFolder: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else { continue }
-            if isFolder.boolValue { paths += Self.audioFiles(in: url) } else if TrackTags.isAudio(url.path) { paths.append(url.path) }
-        }
-        let infos = await readTags(of: Array(Set(paths)).sorted())
+        let paths = await Task.detached(priority: .utility) {
+            var paths: [String] = []
+            for url in urls {
+                var isFolder: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else { continue }
+                if isFolder.boolValue { paths += Self.audioFiles(in: url) } else if TrackTags.isAudio(url.path) { paths.append(url.path) }
+            }
+            return Array(Set(paths)).sorted()
+        }.value
+        let infos = await readTags(of: paths)
         crateStatus = nil
         return addTracks(infos)
     }
@@ -123,34 +126,52 @@ extension AppModel {
     /// A finished audio download joins the Crate. Videos do not.
     func addDownloadToCrate(_ download: Download) {
         guard download.options.kind == .audio, !download.filePath.isEmpty else { return }
-        let path = download.filePath
+        let path = download.filePath, source = download.urlString, collection = download.batchTitle
         Task {
             let infos = await readTags(of: [path])
             addTracks(infos)
+            if let saved = tracks.first(where: { $0.path == path }) {
+                saved.source = source
+                saved.collection = collection
+                if download.modelContext != nil, download.title == LinkParser.parse(source)?.videoID,
+                   let name = infos.first?.title, !name.isEmpty { download.title = name }
+                saveChanges()
+            }
         }
     }
 
     // MARK: Removing
 
     func removeFromCrate(_ track: Track) {
+        let used = sets.filter { $0.trackIDs.contains(track.uuid.uuidString) }
+        guard used.isEmpty else {
+            problem = "Remove this track from these sets first. " + used.map(\.name).joined(separator: ", ")
+            return
+        }
+        if player.id == track.uuid { player.close() }
+        if practicePair?.0 == track.uuid || practicePair?.1 == track.uuid { practicePair = nil }
         if crateSelection == track.uuid { crateSelection = nil }
         context.delete(track)
         try? context.save()
     }
 
-    /// Takes every track out of the Crate and stops any analysis. The music files stay where they are.
+    /// Keeps tracks needed by saved sets and stops any analysis. The music files stay where they are.
     func clearCrate() {
         analysisGeneration += 1
         analysisTask?.cancel()
         analysisTask = nil
         analysingIDs = []
         crateStatus = nil
-        for track in tracks { context.delete(track) }
+        player.close()
+        let keep = Set(sets.flatMap(\.trackIDs))
+        for track in tracks where !keep.contains(track.uuid.uuidString) { context.delete(track) }
         try? context.save()
         crateSelection = nil
         wheelKey = nil
         practicePair = nil
         practiceMessage = nil
+        shelf = .all
+        collection = ""
         crateFilter = CrateFilter()
     }
 
@@ -165,10 +186,15 @@ extension AppModel {
     func visibleEntries(_ all: [Track]) -> [CrateEntry] {
         var filter = crateFilter
         if let wheelKey { filter.keys = MixFinder.compatibleKeys(of: wheelKey) }
-        return filter.apply(to: all.map(\.entry))
+        return filter.apply(to: all.map { t in
+            CrateEntry(id: t.uuid.uuidString, title: t.title, artist: t.artist + " " + t.tags + " " + t.collection,
+                       genre: t.shownGenre, key: t.key, bpm: t.bpmValue)
+        })
     }
 
     func resetCrateFilter() {
+        shelf = .all
+        collection = ""
         crateFilter = CrateFilter()
         wheelKey = nil
     }
@@ -179,13 +205,15 @@ extension AppModel {
     }
 
     func suggestions(for track: Track, includeAdvanced: Bool) -> [MixSuggestion] {
-        MixFinder.suggestions(for: track.entry.candidate, in: tracks.map { $0.entry.candidate }, includeAdvanced: includeAdvanced)
+        let all = tracks
+        let found = MixFinder.suggestions(for: track.entry.candidate, in: all.map { $0.entry.candidate }, includeAdvanced: includeAdvanced)
+        return mixMode.order(found, base: track, tracks: all)
     }
 
     /// Picks two tracks that are easy to practise on and selects the first.
     func pickPracticePair(showCrate: Bool = true) {
         var generator = SystemRandomNumberGenerator()
-        let all = tracks
+        let all = tracks.filter { $0.fileExists }
         guard let pair = PracticePair.pick(from: all.map { $0.entry.candidate }, using: &generator),
               let a = UUID(uuidString: pair.0.id), let b = UUID(uuidString: pair.1.id) else {
             practicePair = nil
@@ -205,7 +233,7 @@ extension AppModel {
 
 extension AppModel {
     /// Tracks that nobody has looked at yet.
-    var pendingTracks: [Track] { tracks.filter { $0.analysisState == 0 }.sorted { $0.addedAt < $1.addedAt } }
+    var pendingTracks: [Track] { tracks.filter { $0.analysisState == 0 && !$0.locked }.sorted { $0.addedAt < $1.addedAt } }
 
     /// Starts analysing every track that still needs it, unless that is already going on.
     func analysePending() {
@@ -226,6 +254,7 @@ extension AppModel {
     func analyse(_ targets: [Track], force: Bool) async {
         let generation = analysisGeneration
         let work = targets.map { (id: $0.uuid, path: $0.path, duration: $0.durationSeconds) }
+        let workPaths = Dictionary(uniqueKeysWithValues: work.map { ($0.id, $0.path) })
         let ffmpeg = tools.directory.appending(path: "ffmpeg")
         let toolsPath = tools.directory.path
         let custom = analyseFile
@@ -247,7 +276,7 @@ extension AppModel {
             for await (id, result) in group {
                 done += 1
                 analysingIDs.remove(id)
-                if generation == analysisGeneration, let track = track(id) {
+                if generation == analysisGeneration, let track = track(id), track.path == workPaths[id] {
                     apply(result, to: track, force: force)
                     crateStatus = work.count > 1 ? "Analysing \(done) of \(work.count)…" : "Analysing…"
                 }
@@ -263,7 +292,12 @@ extension AppModel {
 
     private func apply(_ result: AudioAnalysis.Result?, to track: Track, force: Bool) {
         guard let result else { track.analysisState = 2; return }
-        if let key = result.key, force || track.keyCode.isEmpty { track.keyCode = key.code }
+        guard !track.locked else { return }
+        if let key = result.key, force || track.keyCode.isEmpty {
+            track.keyCode = key.code
+            track.keyConfidence = result.keyConfidence
+        }
+        track.analysisVersion = 1
         if let bpm = result.bpm, force || track.bpm == 0 { track.bpm = bpm }
         track.analysisState = 1
     }
@@ -285,7 +319,7 @@ extension AppModel {
     /// The Analyse Again command: look at the selected track once more and replace its key and tempo.
     /// Looks at every track once more and replaces its key and tempo. Use it after the analysis got better.
     func analyseAllAgain() {
-        let all = tracks.filter { $0.fileExists }
+        let all = tracks.filter { $0.fileExists && !$0.locked }
         analysisTask?.cancel()
         analysisTask = Task { @MainActor [weak self] in
             await self?.analyse(all, force: true)

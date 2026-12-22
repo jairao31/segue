@@ -27,7 +27,7 @@ struct KeyBadge: View {
 }
 
 /// One of the 24 pieces of the wheel: a ring (minor inside, major outside) and a slot from 1 to 12.
-private struct Wedge: Shape {
+nonisolated private struct Wedge: Shape {
     let key: CamelotKey
     let inner: CGFloat
     let outer: CGFloat

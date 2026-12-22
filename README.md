@@ -10,6 +10,14 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 
 ![The Crate and Mix Finder](docs/images/crate.png)
 
+## Studio update
+
+[Local review guide](docs/STUDIO.md) · Use ./tools/review.sh for a disposable sample library before installing.
+
+The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio with waveform seeking, tempo-based loops and cues. Edit tags, energy and ratings, protect corrected values, find exact copies and relink moved files. Practise a suggested transition, log attempts, review a recording or build an approximate timed set and export its transition notes. Downloads can group multiple individual links into one collection.
+
+The original screenshots below show the earlier interface.
+
 ## What it does
 
 **Downloads**

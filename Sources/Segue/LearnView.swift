@@ -37,14 +37,15 @@ struct DeckGuideView: View {
     @State private var chosen: String? = "left.sync"
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.xl) {
-            DeckDiagram(chosen: $chosen)
-                .frame(minWidth: 520)
-                .layoutPriority(1)
-            detail
-                .frame(width: 300)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                Text("Controller guide").font(.largeTitle.bold())
+                Text("PIONEER DJ   /   DDJ-FLX4").eyebrow().foregroundStyle(Palette.accentText)
+                DeckDiagram(chosen: $chosen)
+                detail.padding(Space.xl).surface()
+            }.padding(Space.xxl).frame(maxWidth: 1040)
         }
-        .padding(Space.margin)
+        .frame(maxWidth: .infinity)
         .gridProbe("deck-guide", area: "learn", edge: nil)
     }
 
@@ -260,6 +261,7 @@ private struct DrillDetail: View {
             Text("Your tracks").font(.headline)
             if let pair = model.practicePair, let a = model.track(pair.0), let b = model.track(pair.1) {
                 PairCard(a: a, b: b)
+                Button("Open transition coach") { model.coach(a, b) }
                 Text("Load A on the left deck and B on the right.").foregroundStyle(.secondary)
             } else if let message = model.practiceMessage {
                 Text(message).foregroundStyle(.secondary)

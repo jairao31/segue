@@ -33,6 +33,13 @@ enum Snapshot {
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
+                    if page == .practice, let a = model.tracks.first(where: { $0.title == "Midnight Drive" }),
+                       let b = model.tracks.first(where: { $0.title == "Glass Rooms" }) {
+                        model.coach(a,b)
+                        try? model.player.load(a, at: 86, autoPlay: false)
+                    } else if page == .review, let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) {
+                        try? model.player.load(a, at: 86, autoPlay: false)
+                    } else { model.player.close() }
                     model.sidebar = page
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")

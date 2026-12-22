@@ -715,7 +715,7 @@ private enum Synth {
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "10A", 126)).level == .bold)
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "2B", 126)).level == .risky)
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "8A", 140)).level == .risky)
-        #expect(SetPlanner.join(from: item("a", nil, 124), to: item("b", "8A", 124)).level == .risky)
+        #expect(SetPlanner.join(from: item("a", nil, 124), to: item("b", "8A", 124)).level == .unknown)
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "9A", 126)).bpmDifference == 2)
     }
 

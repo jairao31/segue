@@ -10,14 +10,19 @@ struct CrateView: View {
 
     private var rows: [Track] {
         let ids = Set(model.visibleEntries(tracks).map(\.id))
-        return tracks.filter { ids.contains($0.uuid.uuidString) }.sorted(using: sortOrder)
+        return tracks.filter { ids.contains($0.uuid.uuidString) && model.shelf.includes($0, model: model)
+            && (model.collection.isEmpty || $0.collection == model.collection) }.sorted(using: sortOrder)
     }
 
-    private var selection: Binding<PersistentIdentifier?> {
-        Binding(
-            get: { tracks.first { $0.uuid == model.crateSelection }?.persistentModelID },
-            set: { id in model.crateSelection = id.flatMap { id in tracks.first { $0.persistentModelID == id }?.uuid } }
-        )
+    @State private var multi = Set<PersistentIdentifier>()
+    private var selection: Binding<Set<PersistentIdentifier>> {
+        Binding(get: {
+            if let id = tracks.first(where: { $0.uuid == model.crateSelection })?.persistentModelID { return [id] }
+            return multi
+        }, set: { ids in
+            multi = ids.count > 1 ? ids : []
+            model.crateSelection = ids.count == 1 ? tracks.first { $0.persistentModelID == ids.first }?.uuid : nil
+        })
     }
 
     var body: some View {
@@ -34,6 +39,17 @@ struct CrateView: View {
                 }
             } else {
                 VStack(spacing: 0) {
+                    HStack {
+                        Picker("Show", selection: $model.shelf) {
+                            ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
+                        }.labelsHidden().fixedSize()
+                        Picker("Collection", selection: $model.collection) {
+                            Text("All collections").tag("")
+                            ForEach(Set(tracks.map(\.collection)).sorted().filter { !$0.isEmpty }, id: \.self) { Text($0) }
+                        }.labelsHidden().frame(maxWidth: 172)
+                        Spacer()
+                        Button(model.scanning ? "Scanning…" : "Find copies") { model.scanDuplicates() }.disabled(model.scanning)
+                    }.padding(.horizontal, Space.margin).padding(.top, Space.md)
                     filterBar
                         .padding(.horizontal, Space.margin)
                         .padding(.vertical, Space.md)
@@ -43,7 +59,7 @@ struct CrateView: View {
                 }
             }
         }
-        .searchable(text: $model.crateFilter.search, prompt: "Search title or artist")
+        .searchable(text: $model.crateFilter.search, prompt: "Title, artist, genre or tag")
         .inspector(isPresented: $model.showsMixFinder) {
             MixFinderPanel()
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
@@ -55,7 +71,7 @@ struct CrateView: View {
             }
             ToolbarItem {
                 Button("Clear Crate", systemImage: "trash") { model.asksToClearCrate = true }
-                    .help("Remove every track from the Crate (⌥⇧⌘⌫)")
+                    .help("Remove tracks outside saved sets (⌥⇧⌘⌫)")
                     .disabled(tracks.isEmpty)
             }
             ToolbarItem {
@@ -84,7 +100,7 @@ struct CrateView: View {
             Button("Clear Crate", role: .destructive) { model.clearCrate() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes all \(tracks.count) tracks from the Crate. Your music files are not touched.")
+            Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets and all music files stay.")
         }
         .navigationTitle("Crate")
         .navigationSubtitle(tracks.isEmpty ? "" : "\(shown.count) of \(tracks.count) tracks")
@@ -115,7 +131,7 @@ struct CrateView: View {
             }
             Spacer()
             Button("Reset Filters") { model.resetCrateFilter() }
-                .disabled(!model.crateFilter.isActive && model.wheelKey == nil)
+                .disabled(!model.crateFilter.isActive && model.wheelKey == nil && model.shelf == .all && model.collection.isEmpty)
                 .help("Clear every filter")
         }
     }
@@ -123,7 +139,17 @@ struct CrateView: View {
     private func table(_ shown: [Track]) -> some View {
         Table(shown, selection: selection, sortOrder: $sortOrder) {
             TableColumn("Title", value: \.title) { track in
-                Text(track.title).lineLimit(1).help(track.title)
+                HStack(spacing: Space.sm) {
+                    Button("Play", systemImage: "play.fill") { model.preview(track) }
+                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Palette.accentText)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(track.title).lineLimit(1).help(track.title)
+                        if track.energy > 0 || track.stars > 0 {
+                            Text([track.energy > 0 ? "E \(track.energy)" : "", String(repeating: "★", count: track.stars)].joined(separator: " ")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText) }
+                }.padding(.vertical, Space.xs)
             }
             TableColumn("Artist", value: \.artist) { track in
                 Text(track.artist).lineLimit(1).foregroundStyle(.secondary)
@@ -150,7 +176,28 @@ struct CrateView: View {
             .width(min: 56, ideal: 64)
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
-            if let track = tracks.first(where: { ids.contains($0.persistentModelID) }) {
+            let chosen = shown.filter { ids.contains($0.persistentModelID) }
+            if chosen.count > 1 {
+                Button("Favourite \(chosen.count) tracks") {
+                    for track in chosen { track.favourite = true }
+                    model.saveChanges()
+                }
+                if chosen.count == 2 { Button("Practise together") { model.coach(chosen[0], chosen[1]) } }
+                Menu("Add \(chosen.count) tracks to set") {
+                    ForEach(model.sets) { set in
+                        Button(set.name) { model.currentSetID = set.uuid; model.addToCurrentSet(chosen) }
+                    }
+                    Button("New set") {
+                        model.createSet(named: "Set \(model.sets.count + 1)")
+                        model.addToCurrentSet(chosen)
+                    }
+                }
+            } else if let track = chosen.first {
+                Button("Play") { model.preview(track) }
+                Button("Review audio") { model.openReview(track) }
+                Button("Edit Track…") { model.editingTrack = track }
+                Button(track.favourite ? "Unfavourite" : "Favourite") { track.favourite.toggle(); model.saveChanges() }
+                Button("Relink or Replace File…") { model.relink(track) }
                 Button("Show in Finder") { model.revealTrack(track) }
                     .disabled(!track.fileExists)
                 Menu("Add to Set") {
@@ -164,11 +211,13 @@ struct CrateView: View {
                     }
                 }
                 Button("Analyse Again") { model.analyseAgain(track) }
-                    .disabled(!track.fileExists)
+                    .disabled(!track.fileExists || track.locked)
                 Divider()
                 Button("Remove from Crate") { model.removeFromCrate(track) }
             }
         }
+        .onChange(of: model.crateSelection) { if model.crateSelection != nil { multi = [] } }
+        .scrollContentBackground(.hidden)
         .overlay {
             if shown.isEmpty {
                 ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
@@ -193,6 +242,7 @@ struct MixFinderPanel: View {
             VStack(alignment: .leading, spacing: Space.lg) {
                 if let selected {
                     header(selected)
+                    headerActions(selected)
                     suggestions(for: selected)
                 } else {
                     ContentUnavailableView("Pick a Track", systemImage: "arrow.left.arrow.right",
@@ -216,7 +266,8 @@ struct MixFinderPanel: View {
 
     private func header(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Playing next after").font(.callout).foregroundStyle(.secondary)
+            Text("Mix Finder").eyebrow().foregroundStyle(Palette.accentText)
+            Cover(title: track.title, size: 56)
             Text(track.title).font(.title3.bold()).lineLimit(3)
             if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(2) }
             HStack(spacing: Space.md) {
@@ -224,6 +275,27 @@ struct MixFinderPanel: View {
                 if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(2)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
             }
             .padding(.top, Space.xs)
+        }
+    }
+
+    private func headerActions(_ track: Track) -> some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: Space.md) {
+            HStack {
+                Button("Listen", systemImage: "play.fill") { model.preview(track) }.buttonStyle(.borderedProminent)
+                Button("Edit") { model.editingTrack = track }
+                Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
+                    track.favourite.toggle(); model.saveChanges()
+                }.labelStyle(.iconOnly)
+            }
+            if !track.fileExists { Button("File missing · Relink…") { model.relink(track) } }
+            if let value = track.keyConfidence {
+                Text("Key confidence \(Int(value * 100)) / 100").font(.caption).foregroundStyle(.secondary)
+            }
+            if !track.notes.isEmpty { Text(track.notes).font(.callout).lineLimit(3) }
+            Picker("Rank by", selection: $model.mixMode) {
+                ForEach(MixMode.allCases, id: \.self) { Text($0.rawValue) }
+            }
         }
     }
 
@@ -254,6 +326,12 @@ struct MixFinderPanel: View {
                 ForEach(shown.prefix(40), id: \.id) { item in
                     if let match = byID[item.id] {
                         SuggestionRow(track: match, suggestion: item)
+                        HStack {
+                            if let score = item.score { Text("\(score)/100").font(.caption.monospacedDigit().bold()).help("Practice fit from key and tempo") }
+                            Spacer()
+                            Button("Listen") { model.preview(match) }
+                            Button("Practise") { model.coach(track, match) }
+                        }.controlSize(.small).padding(.bottom, Space.sm)
                         Divider()
                     }
                 }
@@ -271,6 +349,7 @@ struct MixFinderPanel: View {
                 Text(message).foregroundStyle(.secondary)
             } else if let pair = model.practicePair, let a = model.track(pair.0), let b = model.track(pair.1) {
                 PairCard(a: a, b: b)
+                Button("Practise this pair") { model.coach(a,b) }
             }
         }
     }

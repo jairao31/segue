@@ -59,8 +59,16 @@ struct HomeView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            ComposerView()
-                .padding(Space.margin)
+            if StubTools.requested && ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil {
+                Label("Review mode uses simulated downloads. No music is fetched.", systemImage: "info.circle")
+                    .foregroundStyle(.secondary).padding(.top, Space.md)
+            }
+            HStack {
+                Text("Downloads").font(.largeTitle.bold())
+                Spacer()
+                Button("Multiple links", systemImage: "square.stack") { model.showsBatch = true }
+            }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
+            ComposerView().padding(Space.margin)
             if queue.isEmpty {
                 ContentUnavailableView(
                     "No Downloads",
@@ -136,6 +144,7 @@ struct HomeView: View {
                  ? "Keep Both: save a numbered copy.\nReplace: old file goes to the Trash.\nSkip: download nothing."
                  : "Keep Both: save a numbered copy.\nReplace: old files go to the Trash.\nSkip Existing: get only the other \(prompt.total - prompt.duplicates).")
         }
+        .sheet(isPresented: $model.showsBatch) { BatchImport() }
         .navigationTitle("Downloads")
         .gridArea("home")
     }
@@ -183,7 +192,7 @@ struct ComposerView: View {
             controls
         }
         .padding(Space.lg)
-        .background(.fill.quaternary, in: .rect(cornerRadius: Space.lg))
+        .surface()
     }
 
     @ViewBuilder
@@ -537,5 +546,31 @@ struct Thumbnail: View {
         .frame(width: square ? 48 : 80, height: square ? 48 : 45)
         .clipShape(.rect(cornerRadius: Space.xs))
         .accessibilityHidden(true)
+    }
+}
+
+struct BatchImport: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    var body: some View {
+        @Bindable var model = model
+        let links = MusicLinks.batch(model.batchText)
+        VStack(alignment: .leading, spacing: Space.lg) {
+            Text("Import tracks").font(.title.bold())
+            Text("Paste individual YouTube or YouTube Music links. Use Downloads for a full playlist.")
+            TextField("Collection name", text: $name).textFieldStyle(.roundedBorder)
+            TextEditor(text: $model.batchText).font(.body.monospaced()).padding(Space.sm).surface()
+            HStack {
+                Text("\(links.count) unique tracks · \(model.composer.options.audioFormat.title)").foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Queue audio") {
+                    model.batchText = ""
+                    dismiss()
+                    model.queueLinks(links, name: name)
+                }.disabled(links.isEmpty).keyboardShortcut(.defaultAction)
+            }
+        }.padding(Space.xxl).frame(width: 560, height: 380)
     }
 }

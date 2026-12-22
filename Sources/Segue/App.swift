@@ -46,12 +46,15 @@ struct SegueApp: App {
                 }
         }
         .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
+        .defaultSize(width: 1220, height: 820)
         .windowToolbarStyle(.unified)
         .commands {
             ToolbarCommands()
             SidebarCommands()
             CommandGroup(after: .sidebar) {
+                Button("Studio") { model.sidebar = .studio }.keyboardShortcut("0")
+                Button("Review Audio") { model.sidebar = .review }.keyboardShortcut("6")
+                Button("Practice") { model.sidebar = .practice }.keyboardShortcut("5")
                 Button("Show Downloads") { model.sidebar = .home }
                     .keyboardShortcut("1")
                 Button("Show Crate") { model.sidebar = .crate }
@@ -72,6 +75,18 @@ struct SegueApp: App {
                     .keyboardShortcut("2", modifiers: [.command, .option])
                 Button("Glossary") { model.sidebar = .learn; model.learnSection = .glossary }
                     .keyboardShortcut("3", modifiers: [.command, .option])
+            }
+            CommandMenu("Studio") {
+                Button("Play or Pause") {
+                    if let field = NSApp.keyWindow?.firstResponder as? NSTextView, field.isEditable { field.insertText(" ", replacementRange: field.selectedRange()); return }
+                    if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
+                    else { model.player.toggle() }
+                }.keyboardShortcut(.space, modifiers: [])
+                Button("Edit Track…") { model.editingTrack = model.selectedTrack }
+                    .keyboardShortcut("i").disabled(model.selectedTrack == nil)
+                Button("Start Practice") { model.startPractice() }.keyboardShortcut("j")
+                Button("Generate Set…") { model.sidebar = .sets; model.showsGenerator = true }.keyboardShortcut("g", modifiers: [.command,.option])
+                Button("Add Multiple Links…") { model.sidebar = .home; model.showsBatch = true }.keyboardShortcut("b", modifiers: [.command,.shift])
             }
             CommandGroup(after: .pasteboard) {
                 Button("Paste Link") { model.pasteLink() }
@@ -184,9 +199,19 @@ enum Store {
 
     static func makeContainer() -> ModelContainer {
         do {
+            if !isOverridden {
+                guard url.lastPathComponent == "Segue.store" else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try StoreBackup.beforeUpgrade(at: url)
+            }
             return try ModelContainer(for: Download.self, Track.self, MixSet.self, configurations: ModelConfiguration(url: url))
         } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t back up or open your library"
+            alert.informativeText = "\(url.path)\n\(error.localizedDescription)\nCheck free space and access, then reopen Segue."
+            alert.runModal()
+            exit(1)
         }
     }
 }
