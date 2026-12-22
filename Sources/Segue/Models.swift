@@ -486,7 +486,7 @@ final class AppModel {
         let parallel = engine.runningCount + all.filter { ids.contains($0.uuid) && !engine.isRunning($0) }.count
         let rate = SpeedLimit.argument(totalKilobytesPerSecond: Preferences.speedLimit, parallel: parallel)
         for download in all where ids.contains(download.uuid) {
-            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
+            engine.start(download, session: composer.youtubeSession, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
         }
     }
 

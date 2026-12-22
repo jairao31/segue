@@ -37,7 +37,7 @@ final class DownloadEngine {
     var runningCount: Int { running.count }
 
     /// `rateLimit` is the `--limit-rate` value for this download, or nil for no cap.
-    func start(_ download: Download, tools: ToolsManager, saveFolder: URL, rateLimit: String? = nil, context: ModelContext) {
+    func start(_ download: Download, session: YouTubeSession, tools: ToolsManager, saveFolder: URL, rateLimit: String? = nil, context: ModelContext) {
         let id = download.uuid
         guard running[id] == nil else { return }
 
@@ -66,7 +66,7 @@ final class DownloadEngine {
         process.arguments = download.options.arguments(
             saveFolder: stage.path, tempFolder: partial.path, ffmpegDirectory: tools.directory.path,
             squareCover: download.squareArt, rateLimit: rateLimit
-        ) + [download.urlString]
+        ) + session.arguments(for: download.urlString) + [download.urlString]
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = tools.directory.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
         environment["PYTHONUNBUFFERED"] = "1"
