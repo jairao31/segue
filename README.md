@@ -10,33 +10,43 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 
 ![Segue Studio with a practice shortcut, library counts and recently added tracks](docs/images/studio.png)
 
-## Practice Studio
+## Highlights
 
-Start with the [practice walkthrough](docs/STUDIO.md) or [try the branch on another Mac](#try-the-branch-on-another-mac).
+- **Songs from a DJ set.** Paste a YouTube set link, check the match for each song, and download the ones you pick.
+- **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
+- **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
+- **Key, BPM and energy** for every track, worked out on your Mac.
 
-The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio with waveform seeking, tempo-based loops and cues. Edit tags, energy and ratings, protect corrected values, find exact copies and relink moved files. Practise a suggested transition, log attempts, review a recording or build an approximate timed set and export its transition notes. Downloads can group multiple individual links into one collection.
+New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with sample music](#try-it-with-sample-music).
 
-| Practice | Review |
+| Songs in a DJ set | Practice |
 | --- | --- |
-| ![Transition coach with a track pair, drill timer and waveform](docs/images/practice.png) | ![Recording review with a waveform and timestamped notes](docs/images/review.png) |
+| ![List of songs found in a DJ set, each with its match and a checkbox](docs/images/set-finder.png) | ![Two decks with waveforms, phrase marks, the mix zone and step-by-step instructions](docs/images/practice.png) |
 
 ## What it does
 
 **Downloads**
-- Paste a video or playlist link and save it as audio (MP3 or M4A) or video (MP4).
-- Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Quit halfway and resume it later.
+- Paste a video or playlist link, or several links at once, and save it as audio (MP3 or M4A) or video (MP4).
+- Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
 
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
 - Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
+- Shows the cover stored in each file. Point at it to play the track.
+- Shelves for favourites, warm up, peak time, missing files and exact copies.
 - Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Practice**
-- Waveforms show every 8 bars, where the music changes, and a good place to start the next track.
-- Rate each mix. Hard pairs come back the next day, and good ones wait longer. A chart shows your weeks.
+- Get a pair that fits, or change either deck by searching. Tracks that fit the other deck come first, with the reason.
+- Follow the steps for the blend, with the tempo change worked out and a session timer.
+- Rate each mix and keep a note. A chart on the Studio page shows your weeks.
+- Play any track with loops, speed, cue marks and jumps from phrase to phrase (⌥⌘← and ⌥⌘→).
+
+**Review**
+- Import a recording of your mix, see its waveform and levels, and save notes at the moments that matter.
 
 **Learn**
 - A clickable guide to the Pioneer DJ DDJ-FLX4.
@@ -45,38 +55,45 @@ The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio w
 
 **Sets**
 - Put tracks in order and see which joins are smooth, bold or risky.
-- Suggest an order, then practise any join.
+- Generate a set for a length of time, or suggest an order, then practise any join.
 - Export an M3U8 playlist, or a folder of numbered tracks with its playlist.
 
 ## Explore the app
 
 | Downloads | Crate and Mix Finder |
 | --- | --- |
-| ![Link preview and download queue](docs/images/downloads.png) | ![Track library with BPM, keys and suggested matches](docs/images/crate.png) |
+| ![Link preview and download queue](docs/images/downloads.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
 
-| Sets | Learn |
+| Change a deck's track | Edit several tracks |
 | --- | --- |
-| ![Set order with energy curve and transition suggestions](docs/images/sets.png) | ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) |
+| ![Track search with tracks that fit the other deck listed first](docs/images/track-picker.png) | ![Form that changes genre, tags, energy and rating for five tracks](docs/images/batch-editor.png) |
 
-Captured in dark mode with sample tracks and simulated downloads. Select any screenshot to view it at full size.
+| Sets | Review |
+| --- | --- |
+| ![Set order with a tempo curve and notes on each join](docs/images/sets.png) | ![Waveform of a recording with phrase marks and a field for notes](docs/images/review.png) |
+
+| Learn | |
+| --- | --- |
+| ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) | |
+
+Shown in dark mode with sample tracks and simulated downloads. Segue also has a light mode and a choice of accent colors, and fits half a screen beside rekordbox.
 
 ## Requirements
 
 - macOS 26 or later
 - Xcode 26 or later (for Swift and the icon tools)
 
-## Try the branch on another Mac
+## Try it with sample music
 
-Open Xcode once to finish installing its components. In Terminal, clone the feature branch into a separate folder.
+Open Xcode once to finish installing its components. Then, in Terminal:
 
 ```bash
-git clone --branch local/practice-studio https://github.com/jairao31/segue.git segue-studio
-cd segue-studio
-./tools/review.sh --check
+git clone https://github.com/jairao31/segue.git
+cd segue
 ./tools/review.sh
 ```
 
-The first run should print `STUDIO PASS`. The second opens a fresh temporary library with generated audio and simulated downloads. Try playing a track, seeking in the waveform, logging a transition and switching between Deck, Drills and Glossary. Quit the sample app before installing.
+This opens Segue with a temporary library, generated audio and simulated downloads. It installs nothing and does not touch an existing library. Quit it before installing. `./tools/review.sh --check` runs a short check instead and ends with `STUDIO PASS`.
 
 ## Build and install
 
@@ -89,6 +106,8 @@ To test your own files or real downloads, run the following from the checkout. T
 The Swift package installs to `~/Applications/Segue.app`. Libraries, practice history and music stay on each Mac. Cloning the repository does not transfer them. Use **Add Music** to import local files.
 
 On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The Unlicense) and [FFmpeg](https://ffmpeg.org) (GPL 3 or later, built by [Martin Riedl](https://ffmpeg.martin-riedl.de)). Neither is included in this repository. Data is kept in `~/Library/Application Support/Segue/`.
+
+After an update that improves the analysis, Segue checks your tracks again in the background. Keys and tempos you typed or locked stay as they are.
 
 ## YouTube Music
 
