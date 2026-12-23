@@ -69,7 +69,7 @@ nonisolated struct Envelope: Sendable {
         let stamp = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let key = url.path + String(stamp?.timeIntervalSince1970 ?? 0)
         if let saved = cache[key] { wave = saved; return }
-        let work = Task.detached(priority: .utility) { try? Envelope.read(url) }
+        let work = Task.detached(priority: .userInitiated) { try? Envelope.read(url) }
         analysis = work
         Task { [weak self] in
             guard let value = await work.value, let self, !work.isCancelled else { return }

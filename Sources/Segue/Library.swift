@@ -57,8 +57,9 @@ extension AppModel {
     func preview(_ t: Track, at seconds: Double = 0) {
         do {
             try player.load(t, at: seconds)
+            // No save here: saving redraws every list of tracks, which froze the app on a big Crate.
+            // The database saves this by itself a little later.
             t.lastPlayed = .now
-            saveChanges()
         } catch { problem = "Can’t play \(t.title). Check its location and audio format. \(error.localizedDescription)" }
     }
 

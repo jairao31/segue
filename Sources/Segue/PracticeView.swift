@@ -36,6 +36,8 @@ struct PracticeView: View {
                     Button("Shuffle pair", systemImage: "shuffle") { model.pickPracticePair(showCrate: false) }
                     Button("Drills", systemImage: "graduationcap") { model.learnSection = .drills; model.sidebar = .learn }
                 }
+                // Found once: every search of the library costs time on a big Crate.
+                let pair = pair
                 if pair.count == 2 {
                     session(pair[0], pair[1])
                 } else {
@@ -56,15 +58,16 @@ struct PracticeView: View {
         .onChange(of: pair.map(\.uuid)) { started = nil; note = ""; rated = false }
     }
 
-    private func deck(_ t: Track, label: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.md) {
+    private func deck(_ t: Track, label: String, partner: Track) -> some View {
+        let taken: Set<UUID> = [t.uuid, partner.uuid]
+        return VStack(alignment: .leading, spacing: Space.md) {
             HStack {
                 Text(label).eyebrow().foregroundStyle(Palette.accentText)
                 Spacer()
                 Menu("Change") {
-                    ForEach(tracks.filter { other in !pair.contains(where: { $0.uuid == other.uuid }) }, id: \.uuid) { other in
+                    ForEach(tracks.filter { !taken.contains($0.uuid) }, id: \.uuid) { other in
                         Button(other.title) {
-                            if label == "Deck A" { model.coach(other, pair[1]) } else { model.coach(pair[0], other) }
+                            if label == "Deck A" { model.coach(other, partner) } else { model.coach(partner, other) }
                         }
                     }
                 }.fixedSize()
@@ -90,9 +93,9 @@ struct PracticeView: View {
 
     @ViewBuilder private func session(_ a: Track, _ b: Track) -> some View {
         HStack(spacing: Space.md) {
-            deck(a, label: "Deck A")
+            deck(a, label: "Deck A", partner: b)
             Button("Swap decks", systemImage: "arrow.left.arrow.right") { model.coach(b,a) }.labelStyle(.iconOnly)
-            deck(b, label: "Deck B")
+            deck(b, label: "Deck B", partner: a)
         }
         let join = SetPlanner.join(from: a.setItem, to: b.setItem)
         let steps = Transition.plan(a.setItem, b.setItem, bars: bars)
