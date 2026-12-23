@@ -9,13 +9,19 @@ public enum AudioAnalysis {
     public struct Result: Equatable, Sendable {
         public var bpm: Double?
         public var key: CamelotKey?
-        /// 0 to 1: how clearly one key beat the others.
+        /// 0 to 1: how sure Segue is. Under 0.3, check the key by ear.
         public var keyConfidence: Double
+        /// 1 (calm) to 10 (peak time), or nil when the audio is too short or silent.
+        public var energy: Int?
+        /// What versions of Segue before 0.2 would have answered. It tells an old automatic key from one typed by hand.
+        public var earlierKey: CamelotKey?
 
-        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0) {
+        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0, energy: Int? = nil, earlierKey: CamelotKey? = nil) {
             self.bpm = bpm
             self.key = key
             self.keyConfidence = keyConfidence
+            self.energy = energy
+            self.earlierKey = earlierKey
         }
     }
 
@@ -27,7 +33,18 @@ public enum AudioAnalysis {
         let normalized = normalize(samples)
         let tempo = Tempo.estimate(normalized)
         let key = KeyFinder.estimate(normalized)
-        return Result(bpm: tempo, key: key?.key, keyConfidence: key?.confidence ?? 0)
+        let earlier = KeyFinder.earlier(normalized)
+        return Result(bpm: tempo, key: key?.key, keyConfidence: confidence(key?.key, second: earlier),
+                      energy: Energy.estimate(samples, bpm: tempo), earlierKey: earlier)
+    }
+
+    /// Two ways of listening that agree are nearly always right: on 25 tracks checked against rekordbox,
+    /// every wrong key was one where they differed.
+    static func confidence(_ key: CamelotKey?, second: CamelotKey?) -> Double {
+        guard let key else { return 0 }
+        guard let second else { return 0.25 }
+        if key == second { return 0.9 }
+        return MixMove.between(key, second)?.isCompatible == true ? 0.5 : 0.25
     }
 
     /// Scales the audio to a steady level so quiet and loud files behave alike.
@@ -204,37 +221,46 @@ enum Tempo {
 }
 
 enum KeyFinder {
-    static let window = 8192
-    static let hop = 4096
+    static let window = 16_384
 
     // How much each of the 12 notes belongs to a major or minor key, starting from the key's own note.
-    // Profiles for electronic dance music: the key's own note and its fifth dominate. They were picked by
-    // checking 27 tracks against rekordbox: Temperley's pop profiles matched about a third, these match 17 of 27.
+    // Profiles for electronic dance music: the key's own note and its fifth dominate.
     static let major: [Double] = [1.0, 0.0, 0.15, 0.0, 0.6, 0.25, 0.0, 0.8, 0.0, 0.2, 0.0, 0.2]
     static let minor: [Double] = [1.0, 0.0, 0.15, 0.6, 0.0, 0.25, 0.0, 0.8, 0.2, 0.0, 0.3, 0.0]
-    /// Only these frequencies count: bass and chords, not hats and vocals' overtones.
-    static let lowestHz = 70.0
-    static let highestHz = 1_500.0
+    /// Only these frequencies count: bass and low chords, not hats and vocals' overtones.
+    static let lowestHz = 50.0
+    static let highestHz = 800.0
+    /// Dance music is mostly minor, so minor wins a close call. All of this was picked by checking 25 tracks
+    /// against rekordbox: the earlier settings (8192, 70 to 1500 Hz, no lean) matched 15, these match 22.
+    static let minorLean = 0.15
 
     private static let minorNames = ["Cm", "Dbm", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "Abm", "Am", "Bbm", "Bm"]
     private static let majorNames = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 
-    static func estimate(_ samples: [Float]) -> (key: CamelotKey, confidence: Double)? {
-        let chroma = chromagram(samples)
+    static func estimate(_ samples: [Float]) -> (key: CamelotKey, score: Double)? {
+        estimate(samples, window: window, low: lowestHz, high: highestHz, minorLean: minorLean)
+    }
+
+    static func earlier(_ samples: [Float]) -> CamelotKey? {
+        estimate(samples, window: 8192, low: 70, high: 1_500, minorLean: 0)?.key
+    }
+
+    private static func estimate(_ samples: [Float], window: Int, low: Double, high: Double, minorLean: Double) -> (key: CamelotKey, score: Double)? {
+        let chroma = chromagram(samples, window: window, lowestHz: low, highestHz: high)
         guard chroma.reduce(0, +) > 0 else { return nil }
         var scores: [(CamelotKey, Double)] = []
         for tonic in 0..<12 {
             if let key = CamelotKey(majorNames[tonic]) { scores.append((key, correlation(chroma, major, tonic))) }
-            if let key = CamelotKey(minorNames[tonic]) { scores.append((key, correlation(chroma, minor, tonic))) }
+            if let key = CamelotKey(minorNames[tonic]) { scores.append((key, correlation(chroma, minor, tonic) + minorLean)) }
         }
         scores.sort { $0.1 > $1.1 }
         guard let best = scores.first, best.1 > 0 else { return nil }
-        let margin = best.1 - (scores.dropFirst().first?.1 ?? 0)
-        return (best.0, min(1, max(0, margin * 8)))
+        return (best.0, best.1)
     }
 
     /// The strength of each of the 12 notes over the whole audio.
-    static func chromagram(_ samples: [Float]) -> [Double] {
+    static func chromagram(_ samples: [Float], window: Int, lowestHz: Double, highestHz: Double) -> [Double] {
+        let hop = window / 2
         let fft = FFT(size: window)
         let hann = FFT.hann(window)
         let binWidth = AudioAnalysis.sampleRate / Double(window)

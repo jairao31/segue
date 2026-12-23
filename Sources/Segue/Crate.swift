@@ -214,7 +214,10 @@ extension AppModel {
     func pickPracticePair(showCrate: Bool = true) {
         var generator = SystemRandomNumberGenerator()
         let all = tracks.filter { $0.fileExists }
-        guard let pair = PracticePair.pick(from: all.map { $0.entry.candidate }, using: &generator),
+        // Prefer tracks whose key Segue is sure of: a wrong key makes a pair that clashes.
+        let sure = all.filter { !$0.keyIsUnsure }
+        guard let pair = PracticePair.pick(from: sure.map { $0.entry.candidate }, using: &generator)
+                ?? PracticePair.pick(from: all.map { $0.entry.candidate }, using: &generator),
               let a = UUID(uuidString: pair.0.id), let b = UUID(uuidString: pair.1.id) else {
             practicePair = nil
             practiceMessage = all.contains(where: { $0.key != nil && $0.bpmValue != nil })
@@ -232,8 +235,16 @@ extension AppModel {
 // MARK: Analysis
 
 extension AppModel {
-    /// Tracks that nobody has looked at yet.
-    var pendingTracks: [Track] { tracks.filter { $0.analysisState == 0 && !$0.locked }.sorted { $0.addedAt < $1.addedAt } }
+    /// Bumps when the analysis learns something new. Tracks with an older number are looked at once more.
+    static let analysisVersion = 2
+
+    /// Tracks that nobody has looked at yet, then the ones an older version of Segue analysed.
+    var pendingTracks: [Track] {
+        let all = tracks
+        let new = all.filter { $0.analysisState == 0 && !$0.locked }.sorted { $0.addedAt < $1.addedAt }
+        guard new.isEmpty else { return new }
+        return all.filter { $0.analysisState != 2 && $0.analysisVersion < Self.analysisVersion && $0.fileExists }
+    }
 
     /// Starts analysing every track that still needs it, unless that is already going on.
     func analysePending() {
@@ -246,7 +257,7 @@ extension AppModel {
                 if batch.isEmpty { break }
                 await self.analyse(batch, force: false)
             }
-            self.analysisTask = nil
+            if !Task.isCancelled { self.analysisTask = nil }
         }
     }
 
@@ -261,6 +272,16 @@ extension AppModel {
         var done = 0
         var next = 0
         analysingIDs.formUnion(work.map(\.id))
+        // Every change to a track redraws the lists that show it. In a long run, write the answers in groups.
+        var ready: [(UUID, AudioAnalysis.Result?)] = []
+        func write() {
+            for (id, result) in ready {
+                if let track = track(id), track.path == workPaths[id] { apply(result, to: track, force: force) }
+            }
+            analysingIDs.subtract(ready.map(\.0))
+            ready = []
+        }
+        let groupSize = work.count > 40 ? 20 : 1
 
         await withTaskGroup(of: (UUID, AudioAnalysis.Result?).self) { group in
             func launch() {
@@ -275,14 +296,15 @@ extension AppModel {
             for _ in 0..<min(2, work.count) { launch() }
             for await (id, result) in group {
                 done += 1
-                analysingIDs.remove(id)
-                if generation == analysisGeneration, let track = track(id), track.path == workPaths[id] {
-                    apply(result, to: track, force: force)
+                if generation == analysisGeneration {
+                    ready.append((id, result))
+                    if ready.count >= groupSize { write() }
                     crateStatus = work.count > 1 ? "Analysing \(done) of \(work.count)…" : "Analysing…"
                 }
-                if generation != analysisGeneration { group.cancelAll() } else { launch() }
+                if generation != analysisGeneration || Task.isCancelled { group.cancelAll() } else { launch() }
             }
         }
+        if generation == analysisGeneration { write() }
         if generation == analysisGeneration {
             analysingIDs.subtract(work.map(\.id))
             crateStatus = nil
@@ -291,13 +313,22 @@ extension AppModel {
     }
 
     private func apply(_ result: AudioAnalysis.Result?, to track: Track, force: Bool) {
-        guard let result else { track.analysisState = 2; return }
+        let upgrade = track.analysisState == 1 && track.analysisVersion < Self.analysisVersion
+        track.analysisVersion = Self.analysisVersion
+        guard let result else {
+            if !upgrade || force { track.analysisState = 2 }
+            return
+        }
+        // Energy never replaces a number someone chose.
+        if track.energy == 0, let energy = result.energy { track.energy = energy }
         guard !track.locked else { return }
-        if let key = result.key, force || track.keyCode.isEmpty {
+        // A key is replaced when it is missing, when asked, or when it is what an older version of Segue answered.
+        // Anything else was typed or came with the file.
+        let isOldAnswer = upgrade && track.keyConfidence == nil && result.earlierKey?.code == track.keyCode
+        if let key = result.key, force || track.keyCode.isEmpty || isOldAnswer {
             track.keyCode = key.code
             track.keyConfidence = result.keyConfidence
         }
-        track.analysisVersion = 1
         if let bpm = result.bpm, force || track.bpm == 0 { track.bpm = bpm }
         track.analysisState = 1
     }
@@ -320,8 +351,11 @@ extension AppModel {
     /// Looks at every track once more and replaces its key and tempo. Use it after the analysis got better.
     func analyseAllAgain() {
         let all = tracks.filter { $0.fileExists && !$0.locked }
-        analysisTask?.cancel()
+        let running = analysisTask
+        running?.cancel()
         analysisTask = Task { @MainActor [weak self] in
+            // Let the run that was going on stop first, so two never write at once.
+            await running?.value
             await self?.analyse(all, force: true)
             self?.analysisTask = nil
         }

@@ -23,6 +23,10 @@ import Observation
         entries = next
         update()
     }
+    /// Pairs whose time to play again has come, the most overdue first.
+    var due: [PracticeMemory.Due] { PracticeMemory.due(entries) }
+    var progress: PracticeMemory.Progress { PracticeMemory.progress(entries) }
+
     private func update() {
         var seen = Set<String>()
         revisit = []

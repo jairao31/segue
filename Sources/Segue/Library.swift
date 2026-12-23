@@ -16,7 +16,7 @@ enum Shelf: String, CaseIterable {
         case .warm: (1...4).contains(t.energy)
         case .peak: t.energy >= 8
         case .missing: !t.fileExists
-        case .incomplete: t.key == nil || t.bpm == 0 || (t.keyConfidence ?? 1) < 0.3
+        case .incomplete: t.key == nil || t.bpm == 0 || t.keyIsUnsure
         case .duplicates: model.duplicateIDs.contains(t.uuid)
         case .revisit: model.journal.revisit.contains(t.uuid)
         }
@@ -182,7 +182,9 @@ struct TrackEditor: View {
         track.stars = stars; track.energy = energy; track.notes = notes; track.favourite = favourite
         track.locked = locked
         let code = CamelotKey(key)?.code ?? ""
-        if track.keyCode != code { track.keyConfidence = nil }
+        // Typed values are kept: the next analysis must not undo them.
+        if track.keyCode != code || track.bpm != (tempo ?? 0) { track.locked = true }
+        if track.keyCode != code { track.keyConfidence = 1 }
         track.keyCode = code; track.bpm = tempo ?? 0
         track.analysisState = 1
         model.saveChanges()

@@ -120,7 +120,9 @@ nonisolated final class Track {
         self.bpm = info.bpm ?? 0
         self.keyCode = info.key?.code ?? ""
         self.durationSeconds = info.durationSeconds
-        // Tags that already hold both values leave nothing to analyse.
+        // A key that came with the file was chosen by the seller or by DJ software, so it counts as sure.
+        self.keyConfidence = info.key == nil ? nil : 1
+        // Tags that already hold both values leave only the energy to work out.
         self.analysisState = (info.key != nil && info.bpm != nil) ? 1 : 0
     }
 
@@ -131,6 +133,9 @@ nonisolated final class Track {
     var bpmValue: Double? { bpm > 0 ? bpm : nil }
     var fileURL: URL { URL(fileURLWithPath: path) }
     var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
+
+    /// Two ways of listening disagreed about the key, so it needs a check by ear.
+    var keyIsUnsure: Bool { !keyCode.isEmpty && (keyConfidence ?? 1) < 0.3 }
 
     var entry: CrateEntry {
         CrateEntry(id: uuid.uuidString, title: title, artist: artist, genre: shownGenre, key: key, bpm: bpmValue)
@@ -197,6 +202,8 @@ final class AppModel {
     var sidebar: SidebarItem? = .studio
     let player = Monitor()
     let journal = Journal()
+    let waves = Waves()
+    let setFinder = SetFinder()
     var editingTrack: Track?
     var problem: String?
     var shelf = Shelf.all
@@ -232,6 +239,9 @@ final class AppModel {
 
     /// The selected Track, by `Track.uuid`.
     var crateSelection: UUID?
+    /// More than one selected Track, for editing them together.
+    var crateMulti: Set<UUID> = []
+    var showsBatchEditor = false
     var crateFilter = CrateFilter()
     /// The key last clicked on the wheel. While set, the list shows it and its safe neighbours.
     var wheelKey: CamelotKey?
@@ -291,6 +301,7 @@ final class AppModel {
         self.container = container
         self.tools = tools
         composer.tools = tools
+        player.waves = waves
         engine.onChange = { [weak self] in self?.pump() }
         engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
         engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }
@@ -448,6 +459,18 @@ final class AppModel {
         composer.clear()
         pump()
         return made
+    }
+
+    /// Queues songs found for a set. They land in the Crate as a collection named after the set.
+    @discardableResult
+    func queueEntries(_ entries: [PlaylistEntry], name: String) -> Int {
+        let candidates = entries.enumerated().map { index, entry in
+            Candidate(url: LinkParser.parse(entry.url.absoluteString)?.url ?? entry.url, title: entry.title, thumbnail: entry.thumbnail,
+                      duration: entry.durationSeconds, position: index)
+        }
+        var options = composer.options
+        options.kind = .audio
+        return begin(candidates, options: options, square: false, batchTitle: name).count
     }
 
     func queueLinks(_ links: [ParsedLink], name: String) {

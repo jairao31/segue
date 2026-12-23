@@ -420,6 +420,65 @@ enum SelfTest {
             check("Analyse Again replaces the key and tempo", six.keyCode == "5A")
         }
 
+        // Energy, and the second look at tracks an older version analysed
+        if let one = named("One"), let six = named("Eve - Six") {
+            let answer = AudioAnalysis.Result(bpm: 111, key: CamelotKey("7A"), keyConfidence: 0.9, energy: 6, earlierKey: CamelotKey("2B"))
+            let saved = model.analyseFile
+            model.analyseFile = { _, _ in answer }
+            func age(_ track: Track, key: String, energy: Int) {
+                track.keyCode = key; track.keyConfidence = nil; track.energy = energy
+                track.analysisState = 1; track.analysisVersion = 0; track.locked = false
+            }
+            age(six, key: "2B", energy: 0)
+            await model.analyse([six], force: false)
+            check("a key the older Segue worked out is replaced by the better one", six.keyCode == "7A" && six.keyConfidence == 0.9, six.keyCode)
+            check("energy is filled in", six.energy == 6)
+            age(six, key: "11A", energy: 3)
+            await model.analyse([six], force: false)
+            check("a key and energy someone chose stay", six.keyCode == "11A" && six.energy == 3, "\(six.keyCode) \(six.energy)")
+            check("a looked-at track is not queued again", !model.pendingTracks.contains { $0.uuid == six.uuid })
+            six.keyCode = "5A"; six.bpm = 100; six.energy = 0; one.energy = 0
+            model.analyseFile = saved
+
+            model.apply(TrackChanges(genre: "House", addTags: "opener, Sunset", energy: 7, stars: 4, favourite: true), to: [one, six])
+            check("several tracks change together", [one, six].allSatisfy { $0.genre == "House" && $0.energy == 7 && $0.stars == 4 && $0.favourite && $0.tags.contains("Sunset") })
+            let artist = one.artist
+            model.apply(TrackChanges(addTags: "sunset, vocal"), to: [one])
+            check("fields left empty stay, and a tag is not added twice", one.genre == "House" && one.artist == artist && one.tags == "opener, Sunset, vocal", one.tags)
+            one.genre = ""; six.genre = ""
+        } else { check("there are tracks to analyse again", false) }
+
+        // Practice brings a badly rated pair back
+        if let one = named("One"), let two = named("Two") {
+            try? model.journal.add(PracticeLog(a: one.uuid, b: two.uuid, title: "One → Two", drill: "Bass swap", note: "", rating: 1, seconds: 60, date: .now.addingTimeInterval(-2 * 86_400)))
+            check("a pair rated too hard is due again", model.duePairs.first?.a == one.uuid)
+            model.practicePair = nil
+            model.nextPracticePair()
+            check("the next practice pair is the due one", model.practicePair?.0 == one.uuid && model.practicePair?.1 == two.uuid)
+            try? model.journal.add(PracticeLog(a: one.uuid, b: two.uuid, title: "One → Two", drill: "Bass swap", note: "", rating: 4, seconds: 60))
+            check("a pair rated well waits", model.duePairs.isEmpty)
+            model.practicePair = nil
+        }
+
+        // The songs of a set
+        model.composer.text = "https://www.youtube.com/watch?v=stubset01"
+        model.composer.lookUpNow()
+        _ = await waitUntil(10) { model.setInField != nil }
+        check("a set's page lists its songs", model.setInField?.songs.count == 4, "\(model.setInField?.songs.count ?? 0)")
+        model.findSetSongs()
+        _ = await waitUntil(20) { !model.setFinder.isSearching }
+        let rows = model.setFinder.rows
+        check("each song is looked for, and unknown ones are marked", rows.map(\.match).filter { $0 == .missing }.count == 2 && model.setFinder.chosen.count == 2, "\(rows.map(\.match))")
+        check("a cover version is not chosen", !model.setFinder.chosen.contains { $0.title.contains("cover") })
+        if rows.count == 4 { model.setFinder.rows[0].chosen = false }
+        let beforeSet = tracks().count
+        model.downloadSetSongs()
+        _ = await waitUntil(20) { tracks().count == beforeSet + 1 }
+        check("only the chosen songs download, into a collection named after the set",
+              tracks().filter { $0.collection == "Stub Set at the Lake" }.count == 1, "\(tracks().count - beforeSet)")
+        for track in tracks() where track.collection == "Stub Set at the Lake" { model.removeFromCrate(track) }
+        model.composer.clear()
+
         // S-031 and S-032 filters and wheel
         let all = tracks()
         model.resetCrateFilter()

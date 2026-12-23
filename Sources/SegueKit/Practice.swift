@@ -97,9 +97,9 @@ public struct PracticeLog: Codable, Identifiable, Sendable {
     public let title, drill, note: String
     public let rating: Int
     public let seconds: Int
-    public init(a: UUID, b: UUID, title: String, drill: String, note: String, rating: Int, seconds: Int) {
+    public init(a: UUID, b: UUID, title: String, drill: String, note: String, rating: Int, seconds: Int, date: Date = .now) {
         id = UUID()
-        date = .now
+        self.date = date
         self.a = a
         self.b = b
         self.title = title

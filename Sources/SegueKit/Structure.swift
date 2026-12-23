@@ -1,0 +1,125 @@
+import Foundation
+
+/// Where a track's phrases start, for the waveform and for planning a mix.
+/// Dance music changes every 8 bars (32 beats), so once the beat is found, the phrase line that
+/// falls on the most changes is the right one.
+public struct TrackStructure: Equatable, Sendable {
+    /// Seconds between two beats.
+    public var beat: Double
+    /// The first beat of every 8-bar phrase, in seconds.
+    public var phrases: [Double]
+    /// The phrases where the music clearly changes: a drop, a break, drums in or out.
+    public var changes: [Double]
+    /// A good place to bring the next track in: the last clear change that leaves room for a blend.
+    public var mixOut: Double?
+    /// The first phrase, where this track can start under another one.
+    public var mixIn: Double?
+
+    public init(beat: Double, phrases: [Double], changes: [Double], mixOut: Double?, mixIn: Double?) {
+        self.beat = beat; self.phrases = phrases; self.changes = changes; self.mixOut = mixOut; self.mixIn = mixIn
+    }
+
+    static let window = 1024, hop = 512
+    static let beatsInPhrase = 32
+
+    /// `samples` is the whole track as mono audio at `rate`. Nil when there is no tempo or too little music.
+    public static func find(_ samples: [Float], rate: Double, bpm: Double) -> TrackStructure? {
+        let seconds = Double(samples.count) / rate
+        guard (60...220).contains(bpm), seconds > 60 / bpm * Double(beatsInPhrase) * 3 else { return nil }
+        let bands = bandLevels(samples, rate: rate)
+        let fps = rate / Double(hop)
+        guard bands.count > 100, let tempo = refine(bands, fps: fps, bpm: bpm) else { return nil }
+        let step = 60 / tempo.bpm * fps
+        let count = Int((Double(bands.count) - tempo.phase) / step)
+        guard count > beatsInPhrase * 2 else { return nil }
+
+        // How each beat sounds: low, middle, and high level.
+        let beats: [[Double]] = (0..<count).map { n in
+            let a = Int(tempo.phase + Double(n) * step), b = min(bands.count, max(a + 1, Int(tempo.phase + Double(n + 1) * step)))
+            var sum = [0.0, 0, 0]
+            for i in a..<b { for k in 0..<3 { sum[k] += bands[i][k] } }
+            return sum.map { $0 / Double(b - a) }
+        }
+        // How much the four bars after a beat differ from the four bars before it.
+        var running = [[0.0, 0, 0]]
+        for beat in beats { running.append(zip(running[running.count - 1], beat).map(+)) }
+        func mean(_ a: Int, _ b: Int) -> [Double] {
+            let lo = max(0, a), hi = min(count, b)
+            return hi > lo ? zip(running[hi], running[lo]).map { ($0 - $1) / Double(hi - lo) } : [0, 0, 0]
+        }
+        func change(at beat: Int) -> Double {
+            zip(mean(beat - 16, beat), mean(beat, beat + 16)).reduce(0) { $0 + abs($1.0 - $1.1) }
+        }
+        let novelty = (0..<count).map { $0 < 4 || $0 > count - 4 ? 0 : change(at: $0) }
+        let line = (0..<beatsInPhrase).max { a, b in
+            func total(_ first: Int) -> Double { stride(from: first, to: count, by: beatsInPhrase).reduce(0) { $0 + novelty[$1] * novelty[$1] } }
+            return total(a) < total(b)
+        } ?? 0
+
+        func time(_ beat: Int) -> Double { (tempo.phase + Double(beat) * step) / fps }
+        let starts = Array(stride(from: line, to: count, by: beatsInPhrase))
+        let typical = starts.map { novelty[$0] }.sorted()
+        let bar = max(0.35, typical[typical.count / 2] * 1.3)
+        let strong = starts.filter { novelty[$0] >= bar }
+        // Leave at least one phrase after it to blend, and stay in the last part of the track.
+        let late = strong.filter { time($0) > seconds * 0.55 && count - $0 >= 32 }
+        let out = late.last ?? starts.last { count - $0 >= 64 }
+        return TrackStructure(beat: 60 / tempo.bpm, phrases: starts.map(time), changes: strong.map(time),
+                              mixOut: out.map(time), mixIn: starts.first.map(time))
+    }
+
+    /// The level of the low, middle, and high part of the sound in each step, on a log scale.
+    static func bandLevels(_ samples: [Float], rate: Double) -> [[Double]] {
+        let fft = FFT(size: window), hann = FFT.hann(window)
+        let width = rate / Double(window)
+        let low = max(2, Int(160 / width)), middle = Int(2_000 / width), high = min(window / 2, Int(9_000 / width))
+        var re = [Float](repeating: 0, count: window), im = re
+        var out: [[Double]] = []
+        out.reserveCapacity(samples.count / hop)
+        var start = 0
+        while start + window <= samples.count {
+            for i in 0..<window { re[i] = samples[start + i] * hann[i]; im[i] = 0 }
+            fft.transform(re: &re, im: &im)
+            var sum: (Float, Float, Float) = (0, 0, 0)
+            for b in 1..<high {
+                let power = re[b] * re[b] + im[b] * im[b]
+                if b <= low { sum.0 += power } else if b <= middle { sum.1 += power } else { sum.2 += power }
+            }
+            out.append([sum.0, sum.1, sum.2].map { log10(1 + Double($0)) })
+            start += hop
+        }
+        return out
+    }
+
+    /// The exact tempo and the step of the first beat: the pair whose beats land on the most hits.
+    static func refine(_ bands: [[Double]], fps: Double, bpm: Double) -> (bpm: Double, phase: Double)? {
+        var hits = [Double](repeating: 0, count: bands.count)
+        for i in 1..<bands.count {
+            hits[i] = max(0, bands[i][0] - bands[i - 1][0]) * 2 + max(0, bands[i][1] - bands[i - 1][1]) * 0.5 + max(0, bands[i][2] - bands[i - 1][2]) * 0.5
+        }
+        guard hits.contains(where: { $0 > 0 }) else { return nil }
+        func total(_ bpm: Double, _ phase: Double) -> Double {
+            let step = 60 / bpm * fps
+            var at = phase, sum = 0.0
+            while at < Double(hits.count - 1) {
+                let i = Int(at), f = at - Double(i)
+                sum += hits[i] * (1 - f) + hits[i + 1] * f
+                at += step
+            }
+            return sum
+        }
+        // A whole-number tempo is nearly always exact. Any other may be a little off, so try its neighbours.
+        let tries = bpm == bpm.rounded() ? [bpm] : stride(from: -0.05, through: 0.05, by: 0.01).map { bpm + $0 }
+        var best = (bpm: bpm, phase: 0.0, score: -1.0)
+        for candidate in tries {
+            let step = 60 / candidate * fps
+            var phase = 0.0
+            while phase < step {
+                let score = total(candidate, phase)
+                if score > best.score { best = (candidate, phase, score) }
+                phase += 0.5
+            }
+        }
+        return (best.bpm, best.phase)
+    }
+}

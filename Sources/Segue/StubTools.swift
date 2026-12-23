@@ -54,6 +54,15 @@ enum StubTools {
     # Stand-in for yt-dlp. Never touches the network.
     if [ "$1" = "--version" ]; then echo "${SEGUE_STUB_VERSION:-2026.01.01}"; exit 0; fi
     for a in "$@"; do
+      case "$a" in ytsearch*)
+        query="${a#*:}"
+        if [ "$query" = "Nobody Missing Song" ]; then echo '{"title":"x","entries":[{"id":"stubother1","title":"Something else","duration":200}]}'; exit 0; fi
+        printf '{"title":"search","entries":[{"id":"stubcover1","title":"%s karaoke cover","duration":200},{"id":"stub%s","title":"%s","duration":215,"channel":"Stub"}]}\n' \
+          "$query" "$(echo "$query" | tr -dc 'A-Za-z0-9' | cut -c1-20)" "$query"
+        exit 0;;
+      esac
+    done
+    for a in "$@"; do
       if [ "$a" = "--flat-playlist" ]; then
         echo '{"title":"Stub Playlist","uploader":"Stub Channel","entries":[{"id":"stubitem1","title":"Stub One","url":"https://www.youtube.com/watch?v=stubitem1","duration":61},{"id":"stubitem2","title":"Stub Two","url":"https://www.youtube.com/watch?v=stubitem2","duration":62},{"id":"stubitem3","title":"Stub Three","url":"https://www.youtube.com/watch?v=stubitem3","duration":63},{"id":"stubitem4","title":"[Private video]"}]}'
         exit 0
@@ -61,6 +70,10 @@ enum StubTools {
     done
     for a in "$@"; do
       if [ "$a" = "--dump-single-json" ]; then
+        case "${@: -1}" in *v=stubset01*)
+          echo '{"title":"Stub Set at the Lake","thumbnail":null,"duration":3600,"uploader":"Stub DJ","description":"Recorded live.\n\n00:00 Nova Lane - Midnight Drive [Night Label]\n04:10 ID - ID\n09:30 Pier 9 - Low Tide (Extended Mix)\n1:02:05 Nobody - Missing Song\nFollow: https://example.com"}'
+          exit 0;;
+        esac
         if [ "$SEGUE_STUB" = "unsupported" ]; then echo "ERROR: Unsupported URL: x" >&2; exit 1; fi
         echo '{"title":"Stub Video","thumbnail":null,"duration":61,"uploader":"Stub Channel"}'
         exit 0

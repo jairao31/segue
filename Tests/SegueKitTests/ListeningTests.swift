@@ -1,0 +1,139 @@
+import Foundation
+import Testing
+@testable import SegueKit
+
+@Suite("Energy and phrases") struct ListeningTests {
+    /// Drum hits on every beat, with a hat and a held tone from the given beat on.
+    static func track(seconds: Double, bpm: Double, first: Double = 0, hats: ClosedRange<Int>? = nil, level: Float = 0.5) -> [Float] {
+        let rate = AudioAnalysis.sampleRate
+        var out = [Float](repeating: 0, count: Int(seconds * rate))
+        var beat = 0, at = first
+        var noise: UInt32 = 7
+        while at < seconds {
+            let start = Int(at * rate)
+            for i in 0..<Int(0.12 * rate) where start + i < out.count {
+                out[start + i] += level * Float(exp(-Double(i) / 700) * sin(2 * .pi * 60 * Double(i) / rate))
+            }
+            if hats?.contains(beat) == true {
+                for i in 0..<Int(60 / bpm * rate) where start + i < out.count {
+                    noise = noise &* 1_664_525 &+ 1_013_904_223
+                    out[start + i] += level * 0.4 * (Float(noise >> 16) / 32_768 - 1)
+                }
+            }
+            beat += 1
+            at = first + Double(beat) * 60 / bpm
+        }
+        return out
+    }
+
+    @Test func aLoudBusyTrackHasMoreEnergy() throws {
+        let calm = try #require(Energy.estimate(Self.track(seconds: 20, bpm: 100, level: 0.05), bpm: 100))
+        let hard = try #require(Energy.estimate(Self.track(seconds: 20, bpm: 130, hats: 0...100, level: 0.9), bpm: 130))
+        #expect(calm < hard)
+        #expect((1...10).contains(calm) && (1...10).contains(hard))
+        #expect(Energy.estimate([Float](repeating: 0, count: 100_000), bpm: 120) == nil)
+    }
+
+    @Test func phrasesStartWhereTheMusicChanges() throws {
+        // The first beat is at 0.3 s and the hats play from beat 36 to 99: phrases start on beats 4, 36, 68, 100.
+        let samples = Self.track(seconds: 90, bpm: 120, first: 0.3, hats: 36...99)
+        let found = try #require(TrackStructure.find(samples, rate: AudioAnalysis.sampleRate, bpm: 120))
+        #expect(abs(found.beat - 0.5) < 0.001)
+        #expect(abs((found.phrases.first ?? 0) - 2.3) < 0.08, "\(found.phrases.prefix(3))")
+        for time in [18.3, 50.3] { #expect(found.changes.contains { abs($0 - time) < 0.1 }, "\(found.changes)") }
+        #expect(found.mixOut.map { found.phrases.contains($0) } == true)
+    }
+
+    @Test func aTrackWithoutTempoOrLengthHasNoPhrases() {
+        #expect(TrackStructure.find([Float](repeating: 0.1, count: 22_050 * 60), rate: 22_050, bpm: 0) == nil)
+        #expect(TrackStructure.find(Self.track(seconds: 10, bpm: 120), rate: 22_050, bpm: 120) == nil)
+    }
+
+    @Test func twoAnswersThatAgreeAreSure() {
+        let key = CamelotKey("8A")!
+        #expect(AudioAnalysis.confidence(key, second: key) == 0.9)
+        #expect(AudioAnalysis.confidence(key, second: CamelotKey("9A")) == 0.5)
+        #expect(AudioAnalysis.confidence(key, second: CamelotKey("3B")) < 0.3)
+        #expect(AudioAnalysis.confidence(nil, second: key) == 0)
+    }
+}
+
+@Suite("Practice memory") struct PracticeMemoryTests {
+    let a = UUID(), b = UUID(), c = UUID()
+    let now = Date(timeIntervalSince1970: 1_790_000_000)
+    func log(_ x: UUID, _ y: UUID, _ rating: Int, daysAgo: Double) -> PracticeLog {
+        PracticeLog(a: x, b: y, title: "Pair", drill: "Bass swap", note: "", rating: rating, seconds: 120, date: now.addingTimeInterval(-daysAgo * 86_400))
+    }
+
+    @Test func hardPairsComeBackFirst() {
+        let due = PracticeMemory.due([log(a, b, 1, daysAgo: 3), log(b, c, 3, daysAgo: 5), log(a, c, 4, daysAgo: 5)], now: now)
+        #expect(due.map(\.a) == [b, a] || due.map(\.a) == [a, b])
+        #expect(!due.contains { $0.a == a && $0.b == c })
+    }
+
+    @Test func everyGoodAttemptWaitsLonger() {
+        #expect(PracticeMemory.due([log(a, b, 3, daysAgo: 5)], now: now).count == 1)
+        #expect(PracticeMemory.due([log(a, b, 3, daysAgo: 5), log(a, b, 3, daysAgo: 9)], now: now).isEmpty)
+        #expect(PracticeMemory.wait(rating: 4, streak: 20) == 90)
+        // The latest attempt decides.
+        #expect(PracticeMemory.due([log(a, b, 1, daysAgo: 2), log(a, b, 4, daysAgo: 3)], now: now).first?.rating == 1)
+    }
+
+    @Test func progressCountsDaysAndWeeks() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let progress = PracticeMemory.progress([log(a, b, 4, daysAgo: 0), log(a, b, 2, daysAgo: 1), log(b, c, 3, daysAgo: 2), log(b, c, 1, daysAgo: 20)], now: now, calendar: calendar)
+        #expect(progress.streak == 3)
+        #expect(progress.goodPercent == 50)
+        #expect(progress.weeks.count == 8)
+        #expect(progress.weeks.reduce(0) { $0 + $1.good + $1.rough } == 4)
+        #expect(PracticeMemory.progress([], now: now).streak == 0)
+    }
+}
+
+@Suite("Set lists") struct SetListTests {
+    @Test func readsTimedLines() {
+        let songs = SetListParser.parse(chapters: [], description: """
+        Recorded live. Doors open at 22:00
+        00:00 Nova Lane - Midnight Drive [Night Label]
+        [04:10] ID - ID
+        09:30 Pier 9 – Low Tide [Extended Mix]
+        1:02:05 | 04. Mara, Jon - Glass (Club Mix)
+        https://example.com/12:30
+        """)
+        #expect(songs.map(\.title) == ["Midnight Drive", "ID", "Low Tide [Extended Mix]", "Glass (Club Mix)"])
+        #expect(songs.map(\.start) == [0, 250, 570, 3725])
+        #expect(songs.map(\.artist) == ["Nova Lane", "ID", "Pier 9", "Mara, Jon"])
+        #expect(songs[1].isUnknown)
+    }
+
+    @Test func readsNumberedLinesAndChapters() {
+        let numbered = SetListParser.parse(chapters: [], description: "Tracklist:\n1. A - One\n2. B - Two\n3) C - Three")
+        #expect(numbered.map(\.title) == ["One", "Two", "Three"] && numbered[0].start == nil)
+        let chapters = [("A - One", 0), ("B - Two", 200), ("C - Three", 400)].map { SetListParser.Chapter(title: $0.0, start: $0.1) }
+        #expect(SetListParser.parse(chapters: chapters, description: "").map(\.start) == [0, 200, 400])
+        #expect(SetListParser.parse(chapters: [.init(title: "Intro", start: 0), .init(title: "Part 1", start: 60), .init(title: "Part 2", start: 90)], description: "").isEmpty)
+        #expect(SetListParser.parse(chapters: [], description: "My day\n10:00 Lunch - great\nBye").isEmpty)
+    }
+
+    @Test func aShortVideoIsNotASet() throws {
+        func preview(_ seconds: Int) throws -> MediaPreview {
+            let object: [String: Any] = ["title": "X", "duration": seconds, "description": "0:00 A - One\n1:00 B - Two\n2:00 C - Three"]
+            return try PreviewParser.parse(JSONSerialization.data(withJSONObject: object))
+        }
+        #expect(try preview(240).songs.isEmpty)
+        #expect(try preview(3_600).songs.count == 3)
+    }
+
+    @Test func picksTheSongAndNotACover() {
+        func entry(_ id: String, _ title: String, _ seconds: Int, _ channel: String = "") -> PlaylistEntry {
+            PlaylistEntry(id: id, title: title, url: URL(string: "https://youtu.be/\(id)")!, durationSeconds: seconds, channel: channel)
+        }
+        let song = SetSong(id: 0, start: 0, artist: "Nova Lane", title: "Midnight Drive")
+        let results = [entry("a", "Nova Lane - Midnight Drive karaoke", 200), entry("b", "Nova Lane live at the lake: Midnight Drive", 3_600),
+                       entry("c", "Midnight Drive", 210, "Nova Lane - Topic"), entry("d", "Midnight Train", 200, "Nova Lane")]
+        #expect(SongMatcher.best(for: song, in: results)?.id == "c")
+        #expect(SongMatcher.best(for: song, in: [entry("d", "Something else", 200)]) == nil)
+        #expect(SongMatcher.best(for: SetSong(id: 1, start: 0, artist: "ID", title: "ID"), in: results) == nil)
+    }
+}

@@ -8,19 +8,37 @@ nonisolated struct Envelope: Sendable {
     var peak: Float = 0
     var rms: Double = 0
     var hotSpots: [Double] = []
-    static func read(_ url: URL) throws -> Envelope {
+    var structure: TrackStructure?
+    /// Longer than this is a recorded set, which has many tempos.
+    static let longestTrack = 15.0 * 60
+
+    static func read(_ url: URL, bpm: Double? = nil) throws -> Envelope {
         let file = try AVAudioFile(forReading: url)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8192),
               file.length > 0 else { throw CocoaError(.fileReadCorruptFile) }
         var result = Envelope()
         var sum = 0.0, count = 0
         let length = file.length
+        let rate = file.processingFormat.sampleRate
+        let channels = Int(file.processingFormat.channelCount)
+        // Beats need no more than about 22 kHz, so high rates are averaged down.
+        let step = max(1, Int((rate / 22_050).rounded()))
+        let wantsBeats = bpm != nil && Double(length) / rate <= longestTrack
+        var mono: [Float] = []
+        if wantsBeats { mono.reserveCapacity(Int(length) / step + 1) }
         while file.framePosition < length {
             try Task.checkCancellation()
             let start = file.framePosition
             try file.read(into: buffer)
             guard buffer.frameLength > 0, let data = buffer.floatChannelData else { break }
-            for c in 0..<Int(file.processingFormat.channelCount) {
+            if wantsBeats {
+                for i in stride(from: 0, to: Int(buffer.frameLength) - step + 1, by: step) {
+                    var sum: Float = 0
+                    for k in 0..<step { for c in 0..<channels { sum += data[c][i + k] } }
+                    mono.append(sum / Float(step * channels))
+                }
+            }
+            for c in 0..<channels {
                 for i in 0..<Int(buffer.frameLength) {
                     let x = abs(data[c][i])
                     let bucket = min(719, Int((start + Int64(i)) * 720 / length))
@@ -36,15 +54,42 @@ nonisolated struct Envelope: Sendable {
         }
         result.peak = result.peaks.max() ?? 0
         result.rms = sqrt(sum / Double(max(1,count)))
+        if wantsBeats, let bpm { result.structure = TrackStructure.find(mono, rate: rate / Double(step), bpm: bpm) }
         return result
+    }
+}
+
+/// Waveforms with their phrases, read once and shared by the player and the Practice decks.
+@Observable final class Waves {
+    private var cache: [String: Envelope] = [:]
+    private var order: [String] = []
+    private var running: [String: Task<Envelope?, Never>] = [:]
+
+    private func key(_ t: Track) -> String {
+        let stamp = try? t.fileURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        return "\(t.path)|\(stamp?.timeIntervalSince1970 ?? 0)|\(t.bpm)"
+    }
+
+    func envelope(for t: Track) async -> Envelope? {
+        let key = key(t), url = t.fileURL, bpm = t.bpmValue
+        if let saved = cache[key] { return saved }
+        let task = running[key] ?? Task.detached(priority: .userInitiated) { try? Envelope.read(url, bpm: bpm) }
+        running[key] = task
+        let value = await task.value
+        running[key] = nil
+        if let value, cache[key] == nil {
+            cache[key] = value
+            order.append(key)
+            if order.count > 40 { cache[order.removeFirst()] = nil }
+        }
+        return value
     }
 }
 
 @Observable final class Monitor {
     private var audio: AVAudioPlayer?
     private var clock: Task<Void, Never>?
-    private var analysis: Task<Envelope?, Never>?
-    private var cache: [String: Envelope] = [:]
+    var waves = Waves()
     private(set) var track: Track?
     var id: UUID? { track?.uuid }
     private(set) var time = 0.0
@@ -66,17 +111,18 @@ nonisolated struct Envelope: Sendable {
         audio = next; track = t; duration = next.duration
         seek(seconds)
         if autoPlay { toggle() }
-        let stamp = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        let key = url.path + String(stamp?.timeIntervalSince1970 ?? 0)
-        if let saved = cache[key] { wave = saved; return }
-        let work = Task.detached(priority: .userInitiated) { try? Envelope.read(url) }
-        analysis = work
+        let id = t.uuid
         Task { [weak self] in
-            guard let value = await work.value, let self, !work.isCancelled else { return }
-            if cache.count >= 30, let old = cache.keys.first { cache.removeValue(forKey: old) }
-            cache[key] = value
+            guard let value = await self?.waves.envelope(for: t), let self, self.id == id else { return }
             wave = value
         }
+    }
+
+    /// Jumps to the phrase before or after the current moment. Without phrases, 10 seconds.
+    func skipPhrase(_ direction: Int) {
+        guard let phrases = wave?.structure?.phrases, !phrases.isEmpty else { seek(time + Double(direction) * 10); return }
+        if direction > 0 { seek(phrases.first { $0 > time + 0.2 } ?? duration) }
+        else { seek(phrases.last { $0 < time - 1 } ?? 0) }
     }
 
     func toggle() {
@@ -118,7 +164,7 @@ nonisolated struct Envelope: Sendable {
     }
 
     func close() {
-        clock?.cancel(); analysis?.cancel()
+        clock?.cancel()
         audio?.stop(); audio = nil; playing = false; time = 0; loop = 0; wave = nil
         track = nil; rate = 1; duration = 0
     }

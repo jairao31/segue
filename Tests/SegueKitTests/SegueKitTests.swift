@@ -408,10 +408,11 @@ import Testing
 
     @Test func aBigPlaylistIsCheckedQuickly() {
         let index = DuplicateFinder.Index((0..<2_000).map { "Artist \($0) - Song Number \($0).mp3" }, fileExtension: "mp3")
-        let start = ContinuousClock.now
+        // Processor time, not the clock on the wall, so other tests running beside this one do not count.
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         let hits = (0..<500).filter { index.existing(title: "Song Number \($0 * 5)") != nil }
         #expect(hits.count == 400)
-        #expect(ContinuousClock.now - start < .seconds(2))
+        #expect(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start < 2_000_000_000)
     }
 
     @Test func keepBothPicksAFreeName() {

@@ -4,8 +4,26 @@ import SegueKit
 
 extension AppModel {
     func startPractice() {
-        if practicePair == nil { pickPracticePair(showCrate: false) }
+        if practicePair == nil { nextPracticePair() }
         sidebar = .practice
+    }
+
+    /// Practice pairs that are due and can be played now.
+    var duePairs: [PracticeMemory.Due] {
+        let due = journal.due
+        guard !due.isEmpty else { return [] }
+        return due.filter { track($0.a)?.fileExists == true && track($0.b)?.fileExists == true }
+    }
+
+    /// The pair to play next: one that is due again, else a new one.
+    func nextPracticePair() {
+        let next = duePairs.first { !(practicePair?.0 == $0.a && practicePair?.1 == $0.b) }
+        if let next {
+            practicePair = (next.a, next.b)
+            practiceMessage = nil
+        } else {
+            pickPracticePair(showCrate: false)
+        }
     }
     func coach(_ a: Track, _ b: Track) {
         practicePair = (a.uuid, b.uuid)

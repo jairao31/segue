@@ -6,8 +6,11 @@ public struct MediaPreview: Equatable, Sendable {
     public var thumbnail: URL?
     public var durationSeconds: Int?
     public var uploader: String?
+    /// The songs, when the video is a DJ set that lists them.
+    public var songs: [SetSong]
 
-    public init(title: String, thumbnail: URL? = nil, durationSeconds: Int? = nil, uploader: String? = nil) {
+    public init(title: String, thumbnail: URL? = nil, durationSeconds: Int? = nil, uploader: String? = nil, songs: [SetSong] = []) {
+        self.songs = songs
         self.title = title
         self.thumbnail = thumbnail
         self.durationSeconds = durationSeconds
@@ -25,7 +28,13 @@ public enum PreviewParser {
         }
         let thumbnail = (object["thumbnail"] as? String).flatMap(URL.init(string:))
         let duration = (object["duration"] as? NSNumber).map { Int(truncating: $0) }
-        return MediaPreview(title: title, thumbnail: thumbnail, durationSeconds: duration, uploader: object["uploader"] as? String)
+        let chapters = ((object["chapters"] as? [[String: Any]]) ?? []).compactMap { item -> SetListParser.Chapter? in
+            guard let name = item["title"] as? String, let start = item["start_time"] as? NSNumber else { return nil }
+            return SetListParser.Chapter(title: name, start: Int(truncating: start))
+        }
+        // A single song can have chapters too; only a long video is a set.
+        let songs = (duration ?? 0) >= 900 ? SetListParser.parse(chapters: chapters, description: object["description"] as? String ?? "") : []
+        return MediaPreview(title: title, thumbnail: thumbnail, durationSeconds: duration, uploader: object["uploader"] as? String, songs: songs)
     }
 }
 
