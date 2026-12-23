@@ -138,8 +138,13 @@ struct MonitorBar: View {
                         Text(track.artist).foregroundStyle(.secondary).lineLimit(1)
                     }.frame(maxWidth: 172, alignment: .leading)
                     Button("Back 10 seconds", systemImage: "gobackward.10") { p.seek(p.time - 10) }
-                    Button(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill") { p.toggle() }
-                        .font(.title3).foregroundStyle(Palette.onAccent).frame(width: 36, height: 36).background(Palette.accent, in: .circle)
+                    // The circle is part of the button's label, so a click anywhere inside it works.
+                    Button { p.toggle() } label: {
+                        Label(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill")
+                            .font(.title3).foregroundStyle(Palette.onAccent)
+                            .frame(width: 36, height: 36).background(Palette.accent, in: .circle)
+                            .contentShape(.circle)
+                    }
                     Button("Forward 10 seconds", systemImage: "goforward.10") { p.seek(p.time + 10) }
                     Spacer(minLength: 0)
                     if let bpm = track.bpmValue {
