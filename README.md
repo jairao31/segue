@@ -46,7 +46,7 @@ The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio w
 
 | Downloads | Crate and Mix Finder |
 | --- | --- |
-| ![Link preview, browser selector and download queue](docs/images/downloads.png) | ![Track library with BPM, keys and suggested matches](docs/images/crate.png) |
+| ![Link preview and download queue](docs/images/downloads.png) | ![Track library with BPM, keys and suggested matches](docs/images/crate.png) |
 
 | Sets | Learn |
 | --- | --- |
@@ -86,15 +86,12 @@ On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The 
 
 ## YouTube Music
 
-1. In **Downloads**, paste a link you have permission to save. Leave **YouTube · Off** selected for public links.
-2. If YouTube requests verification, sign in to YouTube in Chrome or Brave on the same Mac. Choose that browser in the **YouTube** menu and read the access prompt. The selection resets when Segue quits.
-3. Check the preview, select **Audio**, choose a format and download. Verify playback in the Crate.
-
-The optional browser setting lets yt-dlp read the selected browser profile’s cookies, including cookies for other sites. Segue passes the browser name for YouTube requests and does not export cookies. Use a separate browser profile for testing where possible. To stop using the session, select **Off**.
+1. In **Downloads**, paste a link you have permission to save.
+2. Check the preview, select **Audio**, choose a format and download. Verify playback in the Crate.
 
 The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration enabling Node.js. Those machine-specific settings are outside this repository. Check **Settings → Downloader** if setup fails on a fresh Mac.
 
-**Known issue.** On the development Mac, macOS denied access to both browser profiles. A public MP3 downloaded and passed an audio stream check, but a signed-in YouTube Music download remains unverified. If the browser session cannot be read, check the browser is signed in and select it again to retry. A successful sample run does not test YouTube. Local music works independently.
+Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in, so a download that fails on one may work on another.
 
 ## Development
 
@@ -112,7 +109,7 @@ The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration en
 ## Known limits
 
 - Key detection is an estimate. On the 27 tracks it was tuned with, it matched rekordbox on 17, so check keys by ear.
-- YouTube may still require verification or refuse a download even with a browser session.
+- YouTube may ask for a sign-in or refuse a download, more often on some networks.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 

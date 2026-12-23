@@ -3,18 +3,6 @@ import Testing
 @testable import SegueKit
 
 @Suite("Links") struct LinkTests {
-    @Test func browserOptIn() {
-        let url = "https://music.youtube.com/watch?v=JseJETvMtHY"
-        #expect(YouTubeSession.off.arguments(for: url).isEmpty)
-        for browser in [YouTubeSession.chrome, .brave] {
-            #expect(browser.arguments(for: url) == ["--cookies-from-browser", browser.rawValue])
-            for other in ["https://youtube.com.example.org", "https://example.org", "http://youtube.com", "https://youtube.com@evil.example"] {
-                #expect(browser.arguments(for: other).isEmpty)
-            }
-        }
-        #expect(FailureMessage.from("Sign in to confirm you’re not a bot").contains("verification"))
-    }
-
     @Test("One video id from many forms", arguments: [
         "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
         "https://youtu.be/aqz-KE-bpKQ",

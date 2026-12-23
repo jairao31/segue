@@ -61,8 +61,6 @@ enum RealCheck {
         }
 
         let composer = model.composer
-        if let browser = ProcessInfo.processInfo.environment["REALCHECK_BROWSER"],
-           let session = YouTubeSession(rawValue: browser) { composer.youtubeSession = session }
         composer.text = link
         composer.lookUpNow()
         _ = await wait(120) {
@@ -71,14 +69,13 @@ enum RealCheck {
             default: true
             }
         }
-        if case .failed(let message) = composer.lookup { print("REALCHECK failed: \(message)"); return }
-        print("REALCHECK ready: \(composer.canDownload)")
+        print("REALCHECK lookup: \(composer.lookup)")
 
         if case .playlist(_, let info) = composer.lookup {
             await runPlaylist(model, info: info)
             return
         }
-        let all = [DownloadOptions(kind: .audio, audioFormat: .mp3High), DownloadOptions(kind: .video, videoQuality: .p480)]
+        let all = [DownloadOptions(kind: .audio, audioFormat: .mp3Low), DownloadOptions(kind: .video, videoQuality: .p480)]
         let only = ProcessInfo.processInfo.environment["REALCHECK_ONLY"]
         for options in all where only == nil || only == options.kind.rawValue {
             guard composer.canDownload || { composer.text = link; composer.lookUpNow(); return true }() else { continue }

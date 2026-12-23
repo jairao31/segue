@@ -13,7 +13,6 @@ struct HomeView: View {
         downloads.filter { $0.state != .done || ($0.finishedAt ?? .distantPast) >= model.launchedAt }
     }
 
-    @State private var pendingSession: YouTubeSession?
     @State private var dropTargeted = false
 
     /// A link or text from a drop or paste.
@@ -67,28 +66,6 @@ struct HomeView: View {
             HStack {
                 Text("Downloads").font(.largeTitle.bold())
                 Spacer()
-                Menu {
-                    ForEach(YouTubeSession.allCases, id: \.self) { session in
-                        Button(session.rawValue.capitalized) {
-                            if session == .off || session == model.composer.youtubeSession {
-                                model.composer.youtubeSession = session
-                            } else {
-                                pendingSession = session
-                            }
-                        }
-                    }
-                } label: {
-                    Label("YouTube · " + model.composer.youtubeSession.rawValue.capitalized, systemImage: "person.crop.circle")
-                }
-                .fixedSize()
-                .alert("Use \(pendingSession?.rawValue.capitalized ?? "browser") for YouTube?",
-                       isPresented: Binding(get: { pendingSession != nil }, set: { if !$0 { pendingSession = nil } }),
-                       presenting: pendingSession) { session in
-                    Button("Use \(session.rawValue.capitalized)") { model.composer.youtubeSession = session }
-                    Button("Cancel", role: .cancel) {}
-                } message: { _ in
-                    Text("The downloader reads cookies from this browser profile, including other sites, for YouTube previews and downloads. Use a dedicated profile if possible. YouTube may limit your account. This turns off when you quit Segue.")
-                }
                 Button("Multiple links", systemImage: "square.stack") { model.showsBatch = true }
             }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
             ComposerView().padding(Space.margin)
