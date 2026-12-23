@@ -33,20 +33,38 @@ public enum DuplicateFinder {
     /// The first file in `fileNames` that has the right extension and carries `title`
     /// (a video is named after its title; audio is "Artist - Title").
     public static func existing(title: String, fileExtension: String, in fileNames: [String]) -> String? {
-        let wanted = normalize(title)
-        guard !wanted.isEmpty else { return nil }
-        let ext = fileExtension.lowercased()
-        for name in fileNames where !name.hasPrefix(".") {
-            let url = URL(fileURLWithPath: name)
-            guard url.pathExtension.lowercased() == ext else { continue }
-            let stem = normalize(url.deletingPathExtension().lastPathComponent)
-            if wanted.count <= 80 {
-                if stem == wanted || stem.hasSuffix(wanted) { return name }
-            } else if stem.contains(wanted.prefix(80)) {
-                return name
+        Index(fileNames, fileExtension: fileExtension).existing(title: title)
+    }
+
+    /// The names of a folder's files, read once. A playlist asks about hundreds of titles,
+    /// so the names are compared as plain bytes instead of being worked out again each time.
+    public struct Index: Sendable {
+        private let files: [(name: String, stem: [UInt8])]
+
+        public init(_ fileNames: [String], fileExtension: String) {
+            let ext = fileExtension.lowercased()
+            files = fileNames.compactMap { name in
+                guard !name.hasPrefix(".") else { return nil }
+                let path = name as NSString
+                guard path.pathExtension.lowercased() == ext else { return nil }
+                return (name, Array(normalize(path.deletingPathExtension).utf8))
             }
         }
-        return nil
+
+        public func existing(title: String) -> String? {
+            let normal = normalize(title)
+            guard !normal.isEmpty else { return nil }
+            if normal.count <= 80 {
+                let wanted = Array(normal.utf8)
+                return files.first { $0.stem.count >= wanted.count && $0.stem.suffix(wanted.count).elementsEqual(wanted) }?.name
+            }
+            // The downloader cuts long titles short, so only the start can match.
+            let wanted = Array(normal.prefix(80).utf8)
+            return files.first { file in
+                guard file.stem.count >= wanted.count else { return false }
+                return (0...(file.stem.count - wanted.count)).contains { file.stem[$0..<($0 + wanted.count)].elementsEqual(wanted) }
+            }?.name
+        }
     }
 
     /// A name that is free in the folder: "Song.mp3" becomes "Song 2.mp3", then "Song 3.mp3".

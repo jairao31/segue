@@ -331,6 +331,12 @@ final class AppModel {
             count += 1
         }
         if count > 0 { try? context.save() }
+        // Nothing runs at launch, so half-made files from the last run are of no use.
+        let fm = FileManager.default
+        for name in (try? fm.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
+        where name.hasPrefix(".segue-") && UUID(uuidString: String(name.dropFirst(7))) != nil {
+            try? fm.removeItem(at: Preferences.saveFolder.appending(path: name))
+        }
         return count
     }
 
@@ -378,11 +384,12 @@ final class AppModel {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
         let active = Set(((try? context.fetch(FetchDescriptor<Download>())) ?? [])
             .filter { $0.state.isActive }.map(\.urlString))
-        let known = Set(tracks.filter { !$0.source.isEmpty && $0.fileExists }.map(\.source))
+        let known = options.kind == .audio ? Set(tracks.filter { !$0.source.isEmpty && $0.fileExists }.map(\.source)) : []
+        let onDisk = DuplicateFinder.Index(files, fileExtension: options.outputExtension)
         var found = Set<Int>()
         for (index, candidate) in candidates.enumerated() {
-            if active.contains(candidate.url.absoluteString) || (options.kind == .audio && known.contains(candidate.url.absoluteString))
-                || DuplicateFinder.existing(title: candidate.title, fileExtension: options.outputExtension, in: files) != nil {
+            if active.contains(candidate.url.absoluteString) || known.contains(candidate.url.absoluteString)
+                || onDisk.existing(title: candidate.title) != nil {
                 found.insert(index)
             }
         }
@@ -544,12 +551,31 @@ final class AppModel {
         pump()
     }
 
-    /// Puts every failed item of a batch back in the queue.
-    func retryFailed(batch: String) {
-        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
-        let ids = all.filter { $0.batchID == batch }.map { (id: $0.uuid, state: $0.state) }
-        let failed = Set(RetryPlanner.failed(in: ids))
-        for download in all where failed.contains(download.uuid) {
+    /// Downloads that stopped because Segue quit.
+    var interruptedDownloads: [Download] {
+        let raw = DownloadState.interrupted.rawValue
+        return (try? context.fetch(FetchDescriptor<Download>(predicate: #Predicate { $0.stateRaw == raw }))) ?? []
+    }
+
+    /// Downloads that would be lost by quitting now.
+    var activeDownloadCount: Int {
+        ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.state.isActive }.count
+    }
+
+    /// Puts every download that stopped when Segue quit back in the queue.
+    func resumeInterrupted() {
+        requeue(interruptedDownloads)
+    }
+
+    /// Puts every failed or interrupted item of a batch back in the queue.
+    func resumeBatch(_ batch: String) {
+        let items = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID == batch }
+        let unfinished = Set(RetryPlanner.unfinished(in: items.map { (id: $0.uuid, state: $0.state) }))
+        requeue(items.filter { unfinished.contains($0.uuid) })
+    }
+
+    private func requeue(_ downloads: [Download]) {
+        for download in downloads {
             download.state = .queued
             download.progress = 0
             download.errorMessage = ""

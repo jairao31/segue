@@ -26,9 +26,8 @@ struct AppearanceSettings: View {
     }
 }
 
-/// A small sample window in the chosen accent: a sidebar, two tasks, a tag,
+/// A small sample window in the chosen accent: a sidebar, two drills, a key,
 /// a button, and a switch. It redraws as people pick a color.
-/// Swap the sample words for ones from this app.
 private struct AccentPreview: View {
     private let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
@@ -56,9 +55,9 @@ private struct AccentPreview: View {
             }
             .padding(.leading, Space.xs)
             .padding(.bottom, Space.sm)
-            sidebarRow("Inbox", symbol: "tray", selected: true)
-            sidebarRow("Today", symbol: "star", selected: false)
-            sidebarRow("Done", symbol: "checkmark.circle", selected: false)
+            sidebarRow("Studio", symbol: "square.grid.2x2", selected: true)
+            sidebarRow("Crate", symbol: "music.note.list", selected: false)
+            sidebarRow("Practice", symbol: "headphones", selected: false)
             Spacer(minLength: 0)
         }
         .padding(Space.sm)
@@ -79,24 +78,24 @@ private struct AccentPreview: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Inbox").font(.headline)
+                Text("Drills").font(.headline)
                 Spacer()
                 Text("1 left").font(.caption).foregroundStyle(Palette.accentText)
             }
-            task("Pick a color", done: true)
-            task("Ship the first build", done: false, tag: "Today")
+            task("Find the Beat", done: true)
+            task("Swap the Bass", done: false, tag: "8A")
             Spacer(minLength: 0)
             // Drawn, not real controls: the preview is a picture, and real
             // controls turn gray when the window is not in front.
             HStack {
-                Label("Add Task", systemImage: "plus")
+                Label("Practise", systemImage: "play.fill")
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, Space.md)
                     .frame(height: 24)
                     .background(Palette.accent, in: Capsule())
                 Spacer()
-                Text("Focus").font(.caption).foregroundStyle(.secondary)
+                Text("Sync").font(.caption).foregroundStyle(.secondary)
                 Capsule()
                     .fill(Palette.accent)
                     .frame(width: 28, height: 16)

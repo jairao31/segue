@@ -13,6 +13,8 @@ struct HomeView: View {
         downloads.filter { $0.state != .done || ($0.finishedAt ?? .distantPast) >= model.launchedAt }
     }
 
+    private var interrupted: Int { downloads.filter { $0.state == .interrupted }.count }
+
     @State private var dropTargeted = false
 
     /// A link or text from a drop or paste.
@@ -69,6 +71,16 @@ struct HomeView: View {
                 Button("Multiple links", systemImage: "square.stack") { model.showsBatch = true }
             }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
             ComposerView().padding(Space.margin)
+            if interrupted > 0 {
+                HStack(spacing: Space.md) {
+                    Label("\(interrupted) \(interrupted == 1 ? "download" : "downloads") stopped when Segue quit", systemImage: "arrow.clockwise.circle")
+                    Spacer()
+                    Button("Resume All") { model.resumeInterrupted() }
+                        .help("Download everything that did not finish (⌥⌘R)")
+                }
+                .padding(.horizontal, Space.lg).padding(.vertical, Space.md).surface()
+                .padding(.horizontal, Space.margin).padding(.bottom, Space.margin)
+            }
             if queue.isEmpty {
                 ContentUnavailableView(
                     "No Downloads",

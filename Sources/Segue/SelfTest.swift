@@ -259,10 +259,24 @@ enum SelfTest {
         check("the batch reports its failure", summary.text == "2 of 3 done · 1 failed")
         let doneTimes = batch(retryID).filter { $0.state == .done }.map(\.finishedAt)
         unsetenv("SEGUE_STUB_FAIL")
-        model.retryFailed(batch: retryID)
+        model.resumeBatch(retryID)
         let healed = await waitUntil(20) { batch(retryID).allSatisfy { $0.state == .done } }
         check("Retry Failed finishes the failed item", healed)
         check("Retry Failed leaves finished items alone", batch(retryID).filter { $0.batchPosition != 1 }.map(\.finishedAt) == doneTimes)
+        // Quitting mid-playlist: the unfinished items come back together.
+        let cut = batch(retryID)
+        if cut.count == 3 {
+            cut[1].state = .downloading
+            cut[2].state = .queued
+            let half = save.appending(path: ".segue-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try? fm.createDirectory(at: half, withIntermediateDirectories: true)
+            let marked = model.markInterrupted()
+            check("a quit marks unfinished items as interrupted", marked == 2 && model.interruptedDownloads.count >= 2)
+            check("the next launch removes half-made files", !fm.fileExists(atPath: half.path))
+            model.resumeBatch(retryID)
+            let resumed = await waitUntil(20) { batch(retryID).allSatisfy { $0.state == .done } }
+            check("Resume Playlist finishes every interrupted item", resumed)
+        }
         check("a playlist leaves no partial files", ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".segue-") }.isEmpty)
     }
 

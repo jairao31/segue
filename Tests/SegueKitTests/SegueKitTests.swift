@@ -406,6 +406,14 @@ import Testing
         #expect(DuplicateFinder.existing(title: "!!!", fileExtension: "mp3", in: ["a.mp3"]) == nil)
     }
 
+    @Test func aBigPlaylistIsCheckedQuickly() {
+        let index = DuplicateFinder.Index((0..<2_000).map { "Artist \($0) - Song Number \($0).mp3" }, fileExtension: "mp3")
+        let start = ContinuousClock.now
+        let hits = (0..<500).filter { index.existing(title: "Song Number \($0 * 5)") != nil }
+        #expect(hits.count == 400)
+        #expect(ContinuousClock.now - start < .seconds(2))
+    }
+
     @Test func keepBothPicksAFreeName() {
         var taken: Set<String> = ["Song.mp3"]
         #expect(DuplicateFinder.uniqueName("Song.mp3") { taken.contains($0) } == "Song 2.mp3")

@@ -25,6 +25,8 @@ public struct BatchSummary: Equatable, Sendable {
     public var done: Int
     public var failed: Int
     public var active: Int
+    /// Stopped because Segue quit before they were done.
+    public var interrupted: Int
     /// Overall progress from 0 to 1.
     public var fraction: Double
 
@@ -33,25 +35,28 @@ public struct BatchSummary: Equatable, Sendable {
         done = items.filter { $0.state == .done }.count
         failed = items.filter { $0.state == .failed }.count
         active = items.filter { $0.state.isActive }.count
+        interrupted = items.filter { $0.state == .interrupted }.count
         let sum = items.reduce(0.0) { $0 + ($1.state == .done ? 1 : $1.progress) }
         fraction = total == 0 ? 0 : min(sum / Double(total), 1)
     }
 
     public var hasFailures: Bool { failed > 0 }
     public var hasActive: Bool { active > 0 }
+    public var hasInterrupted: Bool { interrupted > 0 }
 
     public var text: String {
         var text = "\(done) of \(total) done"
         if failed > 0 { text += " · \(failed) failed" }
+        if interrupted > 0 { text += " · \(interrupted) not finished" }
         return text
     }
 }
 
 /// Which items of a batch to try again.
 public enum RetryPlanner {
-    /// Only failed items, in order. Finished and cancelled items stay as they are.
-    public static func failed(in items: [(id: UUID, state: DownloadState)]) -> [UUID] {
-        items.filter { $0.state == .failed }.map(\.id)
+    /// Failed and interrupted items, in order. Finished and cancelled items stay as they are.
+    public static func unfinished(in items: [(id: UUID, state: DownloadState)]) -> [UUID] {
+        items.filter { $0.state == .failed || $0.state == .interrupted }.map(\.id)
     }
 }
 

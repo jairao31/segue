@@ -25,7 +25,9 @@ struct SegueApp: App {
         if !Store.isOverridden {
             LegacyData.carryOverSettings(UserDefaults.standard.persistentDomain(forName: LegacyData.oldBundleID), into: .standard)
         }
-        _model = State(initialValue: AppModel(container: Store.makeContainer()))
+        let model = AppModel(container: Store.makeContainer())
+        _model = State(initialValue: model)
+        AppDelegate.model = model
     }
 
     var body: some Scene {
@@ -101,6 +103,8 @@ struct SegueApp: App {
                     .keyboardShortcut(".", modifiers: .command)
                 Button("Retry Download") { if let d = model.selectedDownload, d.state.canRetry { model.retry(d) } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Resume Interrupted Downloads") { model.resumeInterrupted() }
+                    .keyboardShortcut("r", modifiers: [.command, .option])
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
                 Divider()
@@ -182,7 +186,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    static weak var model: AppModel?
+
+    /// Closing the window keeps running downloads going. Without any, it quits.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        (Self.model?.activeDownloadCount ?? 0) == 0
+    }
+
+    /// Asks before a quit that would stop downloads. Tests quit without asking.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !Store.isOverridden, let count = Self.model?.activeDownloadCount, count > 0 else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = "Quit and Stop \(count) \(count == 1 ? "Download" : "Downloads")?"
+        alert.informativeText = "You can resume them the next time you open Segue."
+        alert.addButton(withTitle: "Keep Downloading")
+        alert.addButton(withTitle: "Quit")
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
+    }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {

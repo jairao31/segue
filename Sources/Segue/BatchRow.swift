@@ -87,10 +87,10 @@ struct BatchRow: View {
                     }
                 }
                 Spacer(minLength: Space.md)
-                if summary.hasFailures && !summary.hasActive {
-                    Button("Retry Failed") { model.retryFailed(batch: batchID) }
+                if (summary.hasFailures || summary.hasInterrupted) && !summary.hasActive {
+                    Button(summary.hasInterrupted ? "Resume Playlist" : "Retry Failed") { model.resumeBatch(batchID) }
                         .controlSize(.small)
-                        .help("Try the items that failed again")
+                        .help(summary.hasInterrupted ? "Download every item that did not finish" : "Try the items that failed again")
                 } else if summary.hasActive {
                     Button("Cancel") { items.filter { $0.state.isActive }.forEach(model.cancel) }
                         .controlSize(.small)
