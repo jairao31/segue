@@ -11,15 +11,18 @@ enum CamelotColor {
 /// The key as "Em · 9A" on a tint, or "No key".
 struct KeyBadge: View {
     let key: CamelotKey?
+    /// Segue is not sure of this key.
+    var unsure = false
 
     var body: some View {
         if let key {
-            Text(key.display)
+            Text(unsure ? key.display + " ?" : key.display)
                 .font(.callout.monospacedDigit())
                 .padding(.horizontal, Space.sm)
                 .padding(.vertical, Space.xs)
                 .background(CamelotColor.tint(key).opacity(0.35), in: .capsule)
-                .accessibilityLabel("Key \(key.name), \(key.code)")
+                .accessibilityLabel("Key \(key.name), \(key.code)\(unsure ? ", check by ear" : "")")
+                .help(unsure ? "Segue is not sure of this key. Check it by ear" : key.name)
         } else {
             Text("No key").foregroundStyle(.secondary)
         }

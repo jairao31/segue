@@ -15,12 +15,14 @@ struct CrateView: View {
     }
 
     @State private var multi = Set<PersistentIdentifier>()
+    @SceneStorage("crate.columns") private var columns = TableColumnCustomization<Track>()
     private var selection: Binding<Set<PersistentIdentifier>> {
         Binding(get: {
             if let id = tracks.first(where: { $0.uuid == model.crateSelection })?.persistentModelID { return [id] }
             return multi
         }, set: { ids in
             multi = ids.count > 1 ? ids : []
+            model.crateMulti = ids.count > 1 ? Set(tracks.filter { ids.contains($0.persistentModelID) }.map(\.uuid)) : []
             model.crateSelection = ids.count == 1 ? tracks.first { $0.persistentModelID == ids.first }?.uuid : nil
         })
     }
@@ -39,17 +41,13 @@ struct CrateView: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    HStack {
-                        Picker("Show", selection: $model.shelf) {
-                            ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
-                        }.labelsHidden().fixedSize()
-                        Picker("Collection", selection: $model.collection) {
-                            Text("All collections").tag("")
-                            ForEach(Set(tracks.map(\.collection)).sorted().filter { !$0.isEmpty }, id: \.self) { Text($0) }
-                        }.labelsHidden().frame(maxWidth: 172)
-                        Spacer()
-                        Button(model.scanning ? "Scanning…" : "Find copies") { model.scanDuplicates() }.disabled(model.scanning)
-                    }.padding(.horizontal, Space.margin).padding(.top, Space.md)
+                    ScrollView(.horizontal) {
+                        HStack(spacing: Space.sm) {
+                            ForEach(Shelf.allCases, id: \.self) { shelf in
+                                Chip(title: shelf.rawValue, symbol: shelf.symbol, isOn: model.shelf == shelf) { model.shelf = shelf }
+                            }
+                        }.padding(.horizontal, Space.margin)
+                    }.scrollIndicators(.never).padding(.top, Space.md)
                     filterBar
                         .padding(.horizontal, Space.margin)
                         .padding(.vertical, Space.md)
@@ -60,7 +58,8 @@ struct CrateView: View {
             }
         }
         .searchable(text: $model.crateFilter.search, prompt: "Title, artist, genre or tag")
-        .inspector(isPresented: $model.showsMixFinder) {
+        .inspector(isPresented: Binding(get: { model.showsMixFinder && !model.isNarrow },
+                                         set: { if !model.isNarrow { model.showsMixFinder = $0 } })) {
             MixFinderPanel()
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
         }
@@ -70,14 +69,22 @@ struct CrateView: View {
                     .help("Add music files or a folder to the Crate (⇧⌘O)")
             }
             ToolbarItem {
-                Button("Clear Crate", systemImage: "trash") { model.asksToClearCrate = true }
-                    .help("Remove tracks outside saved sets (⌥⇧⌘⌫)")
-                    .disabled(tracks.isEmpty)
+                Button("Edit", systemImage: "slider.horizontal.3") {
+                    if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }
+                }
+                .help(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) tracks together (⌘I)" : "Edit the selected track (⌘I)")
+                .disabled(model.crateMulti.count < 2 && model.selectedTrack == nil)
             }
             ToolbarItem {
-                Button("Tidy Crate", systemImage: "wand.and.stars") { model.showsTidy = true }
-                    .help("Clean names, find songs added twice and fill in genres (⌥⌘T)")
-                    .disabled(tracks.isEmpty)
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Tidy Crate…", systemImage: "wand.and.stars") { model.showsTidy = true }
+                    Button(model.scanning ? "Looking for Copies…" : "Find Exact Copies", systemImage: "doc.on.doc") { model.scanDuplicates() }.disabled(model.scanning)
+                    Button("Analyse All Tracks Again", systemImage: "waveform.badge.magnifyingglass") { model.analyseAllAgain() }
+                    Divider()
+                    Button("Clear Crate…", systemImage: "trash") { model.asksToClearCrate = true }
+                }
+                .help("Tidy, find copies, analyse again, or clear the Crate")
+                .disabled(tracks.isEmpty)
             }
             ToolbarItem {
                 Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
@@ -94,7 +101,8 @@ struct CrateView: View {
             ToolbarSpacer()
             ToolbarItem {
                 Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
-                    .help("Show or hide the Mix Finder")
+                    .disabled(model.isNarrow)
+                    .help(model.isNarrow ? "Make the window wider to see the Mix Finder" : "Show or hide the Mix Finder")
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -109,7 +117,8 @@ struct CrateView: View {
             Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets and all music files stay.")
         }
         .navigationTitle("Crate")
-        .navigationSubtitle(tracks.isEmpty ? "" : "\(shown.count) of \(tracks.count) tracks")
+        .navigationSubtitle(tracks.isEmpty ? "" : model.crateMulti.count > 1 ? "\(model.crateMulti.count) selected"
+                            : shown.count == tracks.count ? "\(tracks.count.formatted()) tracks" : "\(shown.count.formatted()) of \(tracks.count.formatted()) tracks")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("crate", inset: 0)
     }
@@ -117,12 +126,16 @@ struct CrateView: View {
     private var filterBar: some View {
         @Bindable var model = model
         return HStack(spacing: Space.md) {
-            Text("BPM").foregroundStyle(.secondary)
+            Picker("Collection", selection: $model.collection) {
+                Text("All collections").tag("")
+                ForEach(Set(tracks.map(\.collection)).sorted().filter { !$0.isEmpty }, id: \.self) { Text($0) }
+            }.labelsHidden().fixedSize()
+            Text("BPM").foregroundStyle(.secondary).fixedSize()
             TextField("Min", value: $model.crateFilter.minBPM, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 64)
                 .accessibilityLabel("Lowest BPM")
-            Text("to").foregroundStyle(.secondary)
+            Text("to").foregroundStyle(.secondary).fixedSize()
             TextField("Max", value: $model.crateFilter.maxBPM, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 64)
@@ -136,54 +149,50 @@ struct CrateView: View {
                 .help("Stop filtering by this key")
             }
             Spacer()
-            Button("Reset Filters") { model.resetCrateFilter() }
+            Button("Reset Filters") { model.resetCrateFilter() }.fixedSize()
                 .disabled(!model.crateFilter.isActive && model.wheelKey == nil && model.shelf == .all && model.collection.isEmpty)
                 .help("Clear every filter")
         }
     }
 
     private func table(_ shown: [Track]) -> some View {
-        Table(shown, selection: selection, sortOrder: $sortOrder) {
+        Table(shown, selection: selection, sortOrder: $sortOrder, columnCustomization: $columns) {
             TableColumn("Title", value: \.title) { track in
-                HStack(spacing: Space.sm) {
-                    Button("Play", systemImage: "play.fill") { model.preview(track) }
-                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Palette.accentText)
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(track.title).lineLimit(1).help(track.title)
-                        if track.energy > 0 || track.stars > 0 {
-                            Text([track.energy > 0 ? "E \(track.energy)" : "", String(repeating: "★", count: track.stars)].joined(separator: " ")).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText) }
-                }.padding(.vertical, Space.xs)
+                TitleCell(model: model, track: track)
             }
+            .width(min: 160, ideal: 360).customizationID("title").disabledCustomizationBehavior(.visibility)
+            // The artist is under the title. This column is for sorting: right-click the header to show it.
             TableColumn("Artist", value: \.artist) { track in
                 Text(track.artist).lineLimit(1).foregroundStyle(.secondary)
             }
+            .customizationID("artist").defaultVisibility(.hidden)
             TableColumn("Key") { track in
                 if model.analysingIDs.contains(track.uuid) && track.key == nil {
                     Text("Analysing…").foregroundStyle(.secondary)
                 } else {
-                    KeyBadge(key: track.key)
+                    KeyBadge(key: track.key, unsure: track.keyIsUnsure)
                 }
             }
-                .width(min: 100, ideal: 116)
+            .width(min: 100, ideal: 108, max: 124).customizationID("key")
             TableColumn("BPM", value: \.bpm) { track in
-                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(2))) }
+                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...2))) }
                      ?? (model.analysingIDs.contains(track.uuid) ? "…" : "–"))
                     .monospacedDigit()
             }
-            .width(min: 56, ideal: 64)
+            .width(min: 56, ideal: 60, max: 72).customizationID("bpm")
+            TableColumn("Energy", value: \.energy) { EnergyMeter(value: $0.energy) }
+                .width(min: 72, ideal: 76, max: 88).customizationID("energy")
             TableColumn("Time", value: \.durationSeconds) { track in
                 Text(Duration.seconds(track.durationSeconds).formatted(.time(pattern: .minuteSecond)))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            .width(min: 56, ideal: 64)
+            .width(min: 48, ideal: 52, max: 64).customizationID("time")
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
             let chosen = shown.filter { ids.contains($0.persistentModelID) }
             if chosen.count > 1 {
+                Button("Edit \(chosen.count) Tracks…") { model.crateMulti = Set(chosen.map(\.uuid)); model.showsBatchEditor = true }
                 Button("Favourite \(chosen.count) tracks") {
                     for track in chosen { track.favourite = true }
                     model.saveChanges()
@@ -222,7 +231,8 @@ struct CrateView: View {
                 Button("Remove from Crate") { model.removeFromCrate(track) }
             }
         }
-        .onChange(of: model.crateSelection) { if model.crateSelection != nil { multi = [] } }
+        .onChange(of: model.crateSelection) { if model.crateSelection != nil { multi = []; model.crateMulti = [] } }
+        .onDisappear { multi = []; model.crateMulti = [] }
         .scrollContentBackground(.hidden)
         .overlay {
             if shown.isEmpty {
@@ -230,6 +240,38 @@ struct CrateView: View {
                                        description: Text("No track fits these filters. Press Reset Filters to see them all."))
             }
         }
+    }
+}
+
+/// Cover, title, and artist. The cover turns into a play button under the pointer.
+private struct TitleCell: View {
+    // Handed in, not read from the environment: a recycled Table row can draw without one, and that crashes.
+    let model: AppModel
+    let track: Track
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: Space.md) {
+            Button { model.preview(track) } label: {
+                Cover(track: track, size: 36).overlay {
+                    if hovering {
+                        Image(systemName: "play.fill").foregroundStyle(.white).frame(width: 36, height: 36)
+                            .background(.black.opacity(0.5), in: .rect(cornerRadius: Space.sm))
+                    }
+                }.contentShape(.rect)
+            }.buttonStyle(.plain).accessibilityLabel("Play \(track.title)")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(track.title).fontWeight(.medium).help(track.title)
+                HStack(spacing: Space.sm) {
+                    if !track.artist.isEmpty { Text(track.artist) }
+                    if track.stars > 0 { Text(String(repeating: "★", count: track.stars)).accessibilityLabel("\(track.stars) stars") }
+                }.font(.callout).foregroundStyle(.secondary)
+            }.lineLimit(1)
+            Spacer(minLength: 0)
+            if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText).accessibilityLabel("Favourite") }
+        }
+        .padding(.vertical, Space.xs)
+        .onHover { hovering = $0 }
     }
 }
 
@@ -273,12 +315,16 @@ struct MixFinderPanel: View {
     private func header(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text("Mix Finder").eyebrow().foregroundStyle(Palette.accentText)
-            Cover(title: track.title, size: 56)
-            Text(track.title).font(.title3.bold()).lineLimit(3)
-            if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(2) }
             HStack(spacing: Space.md) {
-                KeyBadge(key: track.key)
-                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(2)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
+                Cover(track: track, size: 64)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(track.title).font(.title3.bold()).lineLimit(2).help(track.title)
+                    if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
+                }
+            }.padding(.top, Space.xs)
+            HStack(spacing: Space.md) {
+                KeyBadge(key: track.key, unsure: track.keyIsUnsure)
+                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...2)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
             }
             .padding(.top, Space.xs)
         }
@@ -295,8 +341,8 @@ struct MixFinderPanel: View {
                 }.labelStyle(.iconOnly)
             }
             if !track.fileExists { Button("File missing · Relink…") { model.relink(track) } }
-            if let value = track.keyConfidence {
-                Text("Key confidence \(Int(value * 100)) / 100").font(.caption).foregroundStyle(.secondary)
+            if track.keyIsUnsure {
+                Label("Segue is not sure of this key. Check it by ear.", systemImage: "ear").font(.callout).foregroundStyle(.secondary)
             }
             if !track.notes.isEmpty { Text(track.notes).font(.callout).lineLimit(3) }
             Picker("Rank by", selection: $model.mixMode) {
@@ -369,6 +415,7 @@ private struct SuggestionRow: View {
     var body: some View {
         Button { model.crateSelection = track.uuid } label: {
             HStack(alignment: .top, spacing: Space.md) {
+                Cover(track: track, size: 36)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(track.title).font(.body.weight(.medium)).lineLimit(2)
                     if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
@@ -427,11 +474,12 @@ struct PairCard: View {
         Button { model.crateSelection = track.uuid } label: {
             HStack(spacing: Space.sm) {
                 Text(label).font(.headline).frame(width: Space.xl)
+                Cover(track: track, size: 36)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(track.title).lineLimit(1)
                     HStack(spacing: Space.sm) {
-                        KeyBadge(key: track.key)
-                        if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(2)))) BPM").monospacedDigit() }
+                        KeyBadge(key: track.key, unsure: track.keyIsUnsure)
+                        if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...2)))) BPM").monospacedDigit() }
                     }
                 }
             }

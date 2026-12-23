@@ -74,7 +74,7 @@ struct SetsView: View {
             }
         }
         .navigationTitle(current?.name ?? "Sets")
-        .navigationSubtitle(model.setStatus ?? "")
+        .toolbar(removing: .title)
         .sheet(isPresented: $model.showsAddToSet) { AddToSetSheet() }
         .alert(model.setNameRenames ? "Rename Set" : "New Set", isPresented: Binding(
             get: { model.setNameDraft != nil }, set: { if !$0 { model.setNameDraft = nil } })) {
@@ -120,9 +120,12 @@ private struct SetDetail: View {
         } else {
             VStack(spacing: 0) {
                 HStack {
-                    Text(set.name).font(.title.bold()).lineLimit(1)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(set.name).font(.largeTitle.bold()).lineLimit(1)
+                        if let status = model.setStatus { Text(status).foregroundStyle(.secondary) }
+                    }
                     Spacer()
-                    Button("Undo order", systemImage: "arrow.uturn.backward") {
+                    Button("Undo Order", systemImage: "arrow.uturn.backward") {
                         set.trackIDs = set.previousOrder; set.previousOrder = []; model.saveChanges()
                     }.disabled(set.previousOrder.isEmpty)
                     Button("Duplicate") {
@@ -227,17 +230,19 @@ private struct SetRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+            HStack(alignment: .center, spacing: Space.md) {
                 if pinned { Image(systemName: "pin.fill").foregroundStyle(Palette.accentText) }
                 if !track.fileExists { Button("Relink") { model.relink(track) } }
                 Text("\(index + 1)").foregroundStyle(.secondary).monospacedDigit().frame(width: Space.xxl, alignment: .trailing)
-                VStack(alignment: .leading, spacing: Space.xs) {
+                Cover(track: track, size: 36)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(track.title).font(.body.weight(.medium)).lineLimit(1)
                     if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer()
-                KeyBadge(key: track.key)
-                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "–")
+                EnergyMeter(value: track.energy).frame(width: 72, alignment: .leading)
+                KeyBadge(key: track.key, unsure: track.keyIsUnsure).frame(width: 104, alignment: .leading)
+                Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...2))) } ?? "–")
                     .monospacedDigit().frame(width: 64, alignment: .trailing)
                 Text(Duration.seconds(track.durationSeconds).formatted(.time(pattern: .minuteSecond)))
                     .monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
@@ -264,7 +269,7 @@ private struct SetRow: View {
         }
         .font(.callout)
         .foregroundStyle(.secondary)
-        .padding(.leading, Space.xxl + Space.md)
+        .padding(.leading, Space.xxl + Space.md + 36 + Space.md)
     }
 
     private func symbol(_ level: SetJoin.Level) -> String {
@@ -297,6 +302,7 @@ struct AddToSetSheet: View {
                 .padding(Space.lg)
             List(shown, id: \.uuid, selection: $chosen) { track in
                 HStack(spacing: Space.md) {
+                    Cover(track: track, size: 36)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text(track.title).lineLimit(1)
                         if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
@@ -377,7 +383,7 @@ struct Generator: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
-                Button(busy ? "Building…" : "Create set") { generate() }.disabled(busy).keyboardShortcut(.defaultAction)
+                Button(busy ? "Building…" : "Create Set") { generate() }.buttonStyle(.borderedProminent).disabled(busy).keyboardShortcut(.defaultAction)
             }
         }.padding(Space.xxl).frame(width: 464).interactiveDismissDisabled(busy)
     }

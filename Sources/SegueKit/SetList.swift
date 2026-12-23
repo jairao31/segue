@@ -27,9 +27,13 @@ public enum SetListParser {
     /// Fewer songs than this is a video with notes, not a set.
     static let minimum = 3
 
-    public static func parse(chapters: [Chapter], description: String) -> [SetSong] {
+    public static func parse(chapters: [Chapter], description: String, isMusic: Bool = false) -> [SetSong] {
         let fromChapters = chapters.compactMap { song($0.title, start: $0.start) }
         let written = lines(description)
+        // Some DJs list only names, without a dash between artist and title. Trust that for music videos only.
+        if isMusic, fromChapters.count >= 6, written.count < minimum, fromChapters.filter({ !$0.artist.isEmpty }).count * 2 < fromChapters.count {
+            return fromChapters.enumerated().map { SetSong(id: $0.offset, start: $0.element.start, artist: $0.element.artist, title: $0.element.title) }
+        }
         // Chapters named "Intro" or "Part 2" say less than a written list with artists.
         let named = fromChapters.filter { !$0.artist.isEmpty }.count
         let best = named >= minimum && named >= written.count ? fromChapters.filter { !$0.artist.isEmpty } : written
@@ -54,10 +58,12 @@ public enum SetListParser {
     }
 
     static func song(_ raw: String, start: Int?) -> SetSong? {
-        guard !raw.contains("http"), !raw.contains("@") else { return nil }
+        guard !raw.contains("http") else { return nil }
         var text = raw.replacing(/[\[\(]\s*[\]\)]/, with: "")
         text = text.replacing(/^[\s•·*|\-–—:.\]\)]+/, with: "")
-        text = text.replacing(/^#?\d{1,3}\s*[.\)\]:]\s+/, with: "")
+        text = text.replacing(/^#?\d{1,3}\s*(?:[.\)\]:]\s+|\)\s*[.:]?\s*)/, with: "")
+        // The label's handle at the end: "Low Tide@nightlabel".
+        text = text.replacing(/\s*@[\w.\-]+\s*$/, with: "")
         text = text.replacing(/^(?:w\/|vs\.?)\s+/, with: "")
         // "[Record Label]" at the end is not part of the name; "[Extended Mix]" is.
         if let tail = text.firstMatch(of: /\s*\[([^\[\]]+)\]\s*$/),
@@ -84,8 +90,13 @@ public enum SongMatcher {
 
     public static func best(for song: SetSong, in results: [PlaylistEntry]) -> PlaylistEntry? {
         guard !song.isUnknown else { return nil }
-        let title = words(song.title), artist = words(song.artist)
-        guard !title.isEmpty else { return nil }
+        guard !words(song.title).isEmpty else { return nil }
+        // Some lists are written "Title - Artist", so try the names both ways round.
+        let ways = [(words(song.title), words(song.artist)), (words(song.artist), words(song.title))].filter { !$0.0.isEmpty }
+        return ways.compactMap { match(title: $0.0, artist: $0.1, in: results) }.max { $0.1 < $1.1 }?.0
+    }
+
+    private static func match(title: Set<String>, artist: Set<String>, in results: [PlaylistEntry]) -> (PlaylistEntry, Double)? {
         let wanted = title.union(artist)
         let unwanted: Set<String> = ["cover", "karaoke", "reaction", "live", "slowed", "reverb", "tutorial", "remix", "bootleg", "mashup", "instrumental"]
         let scored = results.compactMap { entry -> (PlaylistEntry, Double)? in
@@ -99,9 +110,11 @@ public enum SongMatcher {
             var score = titleHit * 2 + artistHit
             score -= Double(name.intersection(unwanted).subtracting(wanted).count) * 0.6
             if name.contains("extended") { score += 0.15 }
+            // Asked for a remix, so the original is second best.
+            if !wanted.isDisjoint(with: ["remix", "bootleg", "mashup", "edit"]), !title.isSubset(of: name) { score -= 0.5 }
             return (entry, score)
         }
         guard let top = scored.max(by: { $0.1 < $1.1 }), top.1 >= 1.4 else { return nil }
-        return top.0
+        return top
     }
 }

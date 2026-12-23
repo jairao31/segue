@@ -116,6 +116,17 @@ import Testing
         #expect(SetListParser.parse(chapters: [], description: "My day\n10:00 Lunch - great\nBye").isEmpty)
     }
 
+    @Test func readsHandlesAndBareNames() {
+        let songs = SetListParser.parse(chapters: [], description: "1) 00:00 A - One (Dub Mix)@label\n2) 04:16 B - Two @other_label\n3) 07:03 C - Three")
+        #expect(songs.map(\.title) == ["One (Dub Mix)", "Two", "Three"])
+        #expect(songs.map(\.artist) == ["A", "B", "C"])
+        let dotted = ["1).A - One@label", "2).B - Two", "3).C - Three"].enumerated().map { SetListParser.Chapter(title: $0.element, start: $0.offset * 200) }
+        #expect(SetListParser.parse(chapters: dotted, description: "").map(\.artist) == ["A", "B", "C"])
+        let bare = (0..<8).map { SetListParser.Chapter(title: "Song number \($0)", start: $0 * 200) }
+        #expect(SetListParser.parse(chapters: bare, description: "", isMusic: true).count == 8)
+        #expect(SetListParser.parse(chapters: bare, description: "").isEmpty)
+    }
+
     @Test func aShortVideoIsNotASet() throws {
         func preview(_ seconds: Int) throws -> MediaPreview {
             let object: [String: Any] = ["title": "X", "duration": seconds, "description": "0:00 A - One\n1:00 B - Two\n2:00 C - Three"]
@@ -133,6 +144,7 @@ import Testing
         let results = [entry("a", "Nova Lane - Midnight Drive karaoke", 200), entry("b", "Nova Lane live at the lake: Midnight Drive", 3_600),
                        entry("c", "Midnight Drive", 210, "Nova Lane - Topic"), entry("d", "Midnight Train", 200, "Nova Lane")]
         #expect(SongMatcher.best(for: song, in: results)?.id == "c")
+        #expect(SongMatcher.best(for: SetSong(id: 2, start: 0, artist: "Midnight Drive", title: "Nova Lane"), in: results)?.id == "c")
         #expect(SongMatcher.best(for: song, in: [entry("d", "Something else", 200)]) == nil)
         #expect(SongMatcher.best(for: SetSong(id: 1, start: 0, artist: "ID", title: "ID"), in: results) == nil)
     }

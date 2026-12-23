@@ -91,9 +91,11 @@ enum SeedData {
             ("Marble Steps", "Mara Quill", "", "Dm", 124, 365),
         ]
         let roots = [110.0, 82.41, 73.42, 110, 87.31, 116.54, 123.47, 130.81, 82.41, 103.83, 98, 92.50, 110]
+        // SEGUE_SEED_MUSIC=<folder> uses real files, to look at covers and waveforms.
+        let real = ProcessInfo.processInfo.environment["SEGUE_SEED_MUSIC"].map { AppModel.audioFiles(in: URL(fileURLWithPath: $0)) } ?? []
         for (index, item) in sampleTracks.enumerated() {
-            let path = folder.appendingPathComponent(item.0 + ".wav")
-            try? loop(at: path, bpm: item.4 > 0 ? item.4 : 120, root: roots[index % roots.count], variant: index, seconds: item.5)
+            let path = index < real.count ? URL(fileURLWithPath: real[index]) : folder.appendingPathComponent(item.0 + ".wav")
+            if index >= real.count { try? loop(at: path, bpm: item.4 > 0 ? item.4 : 120, root: roots[index % roots.count], variant: index, seconds: item.5) }
             let track = Track(TrackInfo(path: path.path, title: item.0, artist: item.1, genre: item.2,
                                         bpm: item.4 > 0 ? item.4 : nil, key: CamelotKey(item.3), durationSeconds: item.5))
             track.energy = max(1, min(10, Int(item.4) - 119))
@@ -105,6 +107,17 @@ enum SeedData {
         // A set with one join of each kind.
         let seeded = (try? context.fetch(FetchDescriptor<Track>())) ?? []
         let order = ["Sunday Light", "Low Tide", "Midnight Drive", "Backseat", "Paper Planes", "Static", "Warehouse 12"]
+        // Some weeks of practice, with two pairs that are due again.
+        func id(_ title: String) -> UUID { seeded.first { $0.title == title }?.uuid ?? UUID() }
+        let attempts: [(String, String, Int, Double)] = [
+            ("Low Tide", "Afterglow", 1, 1.1), ("Midnight Drive", "Glass Rooms", 3, 0.1), ("Neon Alley", "Backseat", 2, 2.5), ("Midnight Drive", "Paper Planes", 4, 3),
+            ("Glass Rooms", "Backseat", 3, 9), ("Low Tide", "Ocean Floor", 2, 10), ("Midnight Drive", "Glass Rooms", 2, 16), ("Static", "Warehouse 12", 1, 23),
+            ("Neon Alley", "Glass Rooms", 3, 24), ("Midnight Drive", "Backseat", 2, 31), ("Low Tide", "Ocean Floor", 1, 38),
+        ]
+        for item in attempts.reversed() where ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
+            try? model.journal.add(PracticeLog(a: id(item.0), b: id(item.1), title: "\(item.0) → \(item.1)", drill: "Bass swap", note: "", rating: item.2, seconds: 540,
+                                               date: .now.addingTimeInterval(-item.3 * 86_400)))
+        }
         let warmUp = MixSet(name: "Friday Warm-Up")
         warmUp.trackIDs = order.compactMap { title in seeded.first { $0.title == title }?.uuid.uuidString }
         context.insert(warmUp)

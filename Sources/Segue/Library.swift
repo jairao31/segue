@@ -7,6 +7,21 @@ enum Shelf: String, CaseIterable {
     case warm = "Warm up", peak = "Peak time", missing = "Missing files", incomplete = "Check BPM or key"
     case duplicates = "Exact copies", revisit = "Needs practice"
 
+    var symbol: String? {
+        switch self {
+        case .all: nil
+        case .favourites: "heart"
+        case .recent: "clock"
+        case .unplayed: "circle.dotted"
+        case .warm: "sunrise"
+        case .peak: "flame"
+        case .missing: "questionmark.folder"
+        case .incomplete: "ear"
+        case .duplicates: "doc.on.doc"
+        case .revisit: "repeat"
+        }
+    }
+
     func includes(_ t: Track, model: AppModel) -> Bool {
         switch self {
         case .all: true

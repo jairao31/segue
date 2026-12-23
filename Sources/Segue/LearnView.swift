@@ -206,6 +206,11 @@ struct DrillsView: View {
         @Bindable var model = model
         let chosen = model.learnDrill
         HStack(spacing: 0) {
+            VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Space.sm) {
+                Text("\(model.drillsDone.count) of \(Drills.all.count) done").font(.headline).monospacedDigit()
+                ProgressView(value: Double(min(model.drillsDone.count, Drills.all.count)), total: Double(Drills.all.count)).accessibilityLabel("Drills done")
+            }.padding(Space.lg)
             List(Drills.all, selection: $model.learnDrill) { drill in
                 HStack {
                     Label(drill.title, systemImage: model.drillsDone.contains(drill.id) ? "checkmark.circle.fill" : "circle")
@@ -215,8 +220,9 @@ struct DrillsView: View {
                 .tag(drill.id)
             }
             .scrollContentBackground(.hidden)
-            .background(StudioStyle.rail)
             .environment(\.defaultMinListRowHeight, Space.section)
+            }
+            .background(StudioStyle.rail)
             .containerRelativeFrame(.horizontal) { width, _ in width < 720 ? 208 : 260 }
             Divider()
             if let drill = Drills.all.first(where: { $0.id == chosen }) {
@@ -369,7 +375,7 @@ private struct TermCard: View {
                 HStack(spacing: Space.sm) {
                     Text("See also").foregroundStyle(.secondary)
                     ForEach(term.related, id: \.self) { name in
-                        Button(name) { jump(name) }.buttonStyle(.link)
+                        Button(name) { jump(name) }.buttonStyle(.plain).foregroundStyle(Palette.accentText)
                     }
                 }
                 .padding(.top, Space.xs)

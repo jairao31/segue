@@ -85,9 +85,26 @@ struct SegueApp: App {
                     if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
                     else { model.player.toggle() }
                 }.keyboardShortcut(.space, modifiers: [])
-                Button("Edit Track…") { model.editingTrack = model.selectedTrack }
-                    .keyboardShortcut("i").disabled(model.selectedTrack == nil)
+                Button("Previous Phrase") { model.player.skipPhrase(-1) }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
+                Button("Next Phrase") { model.player.skipPhrase(1) }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
+                Divider()
+                Button(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) Tracks…" : "Edit Track…") {
+                    if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }
+                }
+                .keyboardShortcut("i").disabled(model.selectedTrack == nil && model.crateMulti.count < 2)
+                Divider()
                 Button("Start Practice") { model.startPractice() }.keyboardShortcut("j")
+                Button("Next Practice Pair") { model.nextPracticePair(); model.sidebar = .practice }
+                    .keyboardShortcut("j", modifiers: [.command, .shift])
+                Button("Change Deck A…") { model.sidebar = .practice; model.pickingDeck = .a }
+                    .keyboardShortcut("1", modifiers: [.command, .control]).disabled(model.practicePair == nil)
+                Button("Change Deck B…") { model.sidebar = .practice; model.pickingDeck = .b }
+                    .keyboardShortcut("2", modifiers: [.command, .control]).disabled(model.practicePair == nil)
+                Divider()
+                Button("Find Songs in Set…") { model.sidebar = .home; model.findSetSongs() }
+                    .keyboardShortcut("f", modifiers: [.command, .option]).disabled(model.setInField == nil)
                 Button("Generate Set…") { model.sidebar = .sets; model.showsGenerator = true }.keyboardShortcut("g", modifiers: [.command,.option])
                 Button("Add Multiple Links…") { model.sidebar = .home; model.showsBatch = true }.keyboardShortcut("b", modifiers: [.command,.shift])
             }

@@ -65,10 +65,8 @@ struct HomeView: View {
                 Label("Review mode uses simulated downloads. No music is fetched.", systemImage: "info.circle")
                     .foregroundStyle(.secondary).padding(.top, Space.md)
             }
-            HStack {
-                Text("Downloads").font(.largeTitle.bold())
-                Spacer()
-                Button("Multiple links", systemImage: "square.stack") { model.showsBatch = true }
+            PageHeader(title: "Downloads", detail: "Songs, videos, playlists, and DJ sets") {
+                Button("Multiple Links", systemImage: "square.stack") { model.showsBatch = true }.help("Paste several links at once (⇧⌘B)")
             }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
             ComposerView().padding(Space.margin)
             if interrupted > 0 {
@@ -85,7 +83,7 @@ struct HomeView: View {
                 ContentUnavailableView(
                     "No Downloads",
                     systemImage: "arrow.down.circle",
-                    description: Text("Paste a link above to save a video or just its audio.")
+                    description: Text("Paste a link above. A DJ set that lists its songs can be split into tracks.")
                 )
                 .frame(maxHeight: .infinity)
             } else {
@@ -108,10 +106,11 @@ struct HomeView: View {
                             }
                         }
                     }
-                }
+                }.scrollContentBackground(.hidden)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .toolbar(removing: .title)
         .onPasteCommand(of: [.plainText, .url]) { providers in
             Task { @MainActor in
                 for provider in providers {
@@ -225,6 +224,16 @@ struct ComposerView: View {
         case .loaded(let link, let preview):
             VStack(alignment: .leading, spacing: Space.sm) {
                 PreviewRow(preview: preview)
+                if !preview.songs.isEmpty {
+                    HStack(spacing: Space.md) {
+                        Label("This set lists \(preview.songs.count) songs", systemImage: "list.bullet.rectangle").fontWeight(.medium)
+                        Spacer()
+                        Button("Find Songs…") { model.findSetSongs() }
+                            .help("Look for each song on YouTube and choose which to download (⌥⌘F)")
+                    }.padding(Space.md).background(Palette.accent.opacity(0.12), in: .rect(cornerRadius: Space.md))
+                } else if (preview.durationSeconds ?? 0) >= 1_800 {
+                    Text("If this is a DJ set, its page does not list the songs, so Segue cannot split it.").font(.callout).foregroundStyle(.secondary)
+                }
                 if link.asPlaylist != nil {
                     HStack(spacing: Space.sm) {
                         Label("This video is part of a playlist.", systemImage: "list.bullet")
@@ -243,39 +252,48 @@ struct ComposerView: View {
         }
     }
 
+    /// One line when it fits, two in a small window.
     private var controls: some View {
-        @Bindable var composer = model.composer
-        return HStack(spacing: Space.md) {
-            Picker("Type", selection: $composer.options.kind) {
-                ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.md) { choices; Spacer(); actions }
+            VStack(alignment: .leading, spacing: Space.md) {
+                HStack(spacing: Space.md) { choices }
+                HStack(spacing: Space.md) { Spacer(); actions }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .help("Choose whether to save picture and sound or sound only")
-
-            if composer.options.kind == .video {
-                Picker("Quality", selection: $composer.options.videoQuality) {
-                    ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .frame(width: 164)
-            } else {
-                Picker("Quality", selection: $composer.options.audioFormat) {
-                    ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .frame(width: 220)
-            }
-
-            Spacer()
-
-            Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
-                .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
-
-            Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
-                .buttonStyle(.borderedProminent)
-                .disabled(!composer.canDownload)
-                .help("Save this link to your Save folder (↩)")
         }
+    }
+
+    @ViewBuilder private var choices: some View {
+        @Bindable var composer = model.composer
+        Picker("Type", selection: $composer.options.kind) {
+            ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help("Choose whether to save picture and sound or sound only")
+
+        if composer.options.kind == .video {
+            Picker("Quality", selection: $composer.options.videoQuality) {
+                ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .frame(width: 164)
+        } else {
+            Picker("Quality", selection: $composer.options.audioFormat) {
+                ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .frame(width: 220)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
+            .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
+
+        Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.composer.canDownload)
+            .help("Save this link to your Save folder (↩)")
     }
 
     private var downloadTitle: String {

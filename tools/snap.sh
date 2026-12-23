@@ -10,7 +10,7 @@ shots=/tmp/Segue-shots
 # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
 rm -rf ~/Library/Saved\ Application\ State/com.jaiganeshrao.segue.savedState
 # Seed data only fills an empty store, so start from nothing.
-rm -f $store $store-shm $store-wal
+rm -f $store $store-shm $store-wal $store.practice.json
 rm -rf $shots
 rm -rf /tmp/Segue-stub-tools
 SEGUE_STUB_TOOLS=1 SEGUE_TOOLS_DIR=/tmp/Segue-stub-tools SEGUE_SAVE_DIR=/tmp/Segue-seed-files \

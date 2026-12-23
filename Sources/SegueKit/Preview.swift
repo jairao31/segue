@@ -33,7 +33,8 @@ public enum PreviewParser {
             return SetListParser.Chapter(title: name, start: Int(truncating: start))
         }
         // A single song can have chapters too; only a long video is a set.
-        let songs = (duration ?? 0) >= 900 ? SetListParser.parse(chapters: chapters, description: object["description"] as? String ?? "") : []
+        let songs = (duration ?? 0) >= 900 ? SetListParser.parse(chapters: chapters, description: object["description"] as? String ?? "",
+                                                                      isMusic: (object["categories"] as? [String])?.contains("Music") == true) : []
         return MediaPreview(title: title, thumbnail: thumbnail, durationSeconds: duration, uploader: object["uploader"] as? String, songs: songs)
     }
 }

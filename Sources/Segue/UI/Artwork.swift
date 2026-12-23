@@ -1,0 +1,85 @@
+import AVFoundation
+import ImageIO
+import SwiftUI
+
+/// The cover picture inside a music file, read once at the size it is shown.
+enum Artwork {
+    private static let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.countLimit = 600
+        return cache
+    }()
+    /// Files without a picture, so they are not opened again.
+    private static var without = Set<String>()
+
+    private static func key(_ path: String, large: Bool) -> NSString { "\(large ? "L" : "S")|\(path)" as NSString }
+
+    static func cached(_ path: String, large: Bool) -> CGImage? { cache.object(forKey: key(path, large: large)) }
+
+    static func load(_ path: String, large: Bool) async -> CGImage? {
+        if let saved = cached(path, large: large) { return saved }
+        guard !without.contains(path) else { return nil }
+        // A row that scrolls past quickly never opens its file.
+        try? await Task.sleep(for: .milliseconds(60))
+        guard !Task.isCancelled else { return nil }
+        let image = await Task.detached(priority: .utility) { await read(path, pixels: large ? 480 : 128) }.value
+        if let image { cache.setObject(image, forKey: key(path, large: large)) } else { without.insert(path) }
+        return image
+    }
+
+    nonisolated static func read(_ path: String, pixels: Int) async -> CGImage? {
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        guard let items = try? await asset.load(.commonMetadata),
+              let item = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierArtwork).first,
+              let data = try? await item.load(.dataValue),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            // Wide pictures are cut to a square, so ask for a little more.
+            kCGImageSourceThumbnailMaxPixelSize: pixels * 16 / 9,
+        ] as CFDictionary)
+    }
+}
+
+/// A track's cover: the picture in the file, or a drawing made from its title when there is none.
+struct Cover: View {
+    let track: Track
+    var size: CGFloat = 40
+    @State private var image: CGImage?
+
+    private var large: Bool { size > 64 }
+
+    var body: some View {
+        ZStack {
+            if let image = image ?? Artwork.cached(track.path, large: large) {
+                Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Pattern(title: track.title, size: size)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(.rect(cornerRadius: large ? Space.md : size > 44 ? Space.sm : Space.sm * 0.75))
+        .accessibilityHidden(true)
+        .task(id: track.path) { image = await Artwork.load(track.path, large: large) }
+    }
+
+    private struct Pattern: View {
+        let title: String
+        let size: CGFloat
+        var body: some View {
+            let n = title.utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 }
+            let colors = [StudioStyle.rose, StudioStyle.sky, StudioStyle.gold, StudioStyle.aqua, StudioStyle.lilac]
+            Canvas { ctx, s in
+                let gradient = Gradient(colors: [colors[n % 5], colors[(n + 1) % 5]])
+                ctx.fill(Path(CGRect(origin: .zero, size: s)), with: .linearGradient(gradient, startPoint: .zero, endPoint: CGPoint(x: s.width, y: s.height)))
+                ctx.translateBy(x: size * CGFloat(n % 7) / 7, y: size * 0.65)
+                ctx.rotate(by: .degrees(Double(n % 180)))
+                for i in 1...10 {
+                    let d = size * CGFloat(i) * 0.15
+                    ctx.stroke(Path(ellipseIn: CGRect(x: -d / 2, y: -d / 3, width: d, height: d * 0.66)), with: .color(StudioStyle.ink.opacity(0.85)), lineWidth: size * 0.035)
+                }
+            }
+        }
+    }
+}

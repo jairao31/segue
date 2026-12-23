@@ -242,6 +242,8 @@ final class AppModel {
     /// More than one selected Track, for editing them together.
     var crateMulti: Set<UUID> = []
     var showsBatchEditor = false
+    /// The deck whose track is being changed on the Practice page.
+    var pickingDeck: DeckSide?
     var crateFilter = CrateFilter()
     /// The key last clicked on the wheel. While set, the list shows it and its safe neighbours.
     var wheelKey: CamelotKey?
@@ -252,6 +254,8 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    /// Too narrow for the Crate and the Mix Finder side by side.
+    var isNarrow = false
     /// The set open on the Sets page.
     var currentSetID: UUID?
     var asksToDeleteSet = false

@@ -27,10 +27,17 @@ struct ContentView: View {
                         case .learn: LearnView()
                         case .sets: SetsView()
                         }
-                    }.background(StudioStyle.floor.ignoresSafeArea())
+                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { MonitorBar(player: model.player) }
+                    .background(StudioStyle.floor.ignoresSafeArea())
+                    // Pages are narrower than the window, so the toolbar's own background would show as a band.
+                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                    .scrollEdgeEffectStyle(.soft, for: .top)
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { MonitorBar(player: model.player) }
                 .sheet(item: $model.editingTrack) { TrackEditor(track: $0) }
+                .sheet(isPresented: $model.showsBatchEditor) { BatchEditor() }
+                .sheet(item: $model.pickingDeck) { TrackPicker(side: $0) }
+                .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet() }
                 .alert("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
                     Button("OK") { model.problem = nil }
                 } message: {
@@ -38,6 +45,7 @@ struct ContentView: View {
                 }
             }
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 980 } action: { model.isNarrow = $0 }
         .task {
             StubTools.installIfRequested(into: model.tools.directory)
             await model.tools.prepare()

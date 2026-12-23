@@ -44,7 +44,10 @@ extension AppModel {
         return count
     }
 
-    var hasCleanedNames: Bool { tracks.contains { $0.namesCleaned } }
+    var hasCleanedNames: Bool {
+        // The menu asks this often, so count in the database instead of loading every track.
+        ((try? context.fetchCount(FetchDescriptor<Track>(predicate: #Predicate { $0.originalTitle != "" }))) ?? 0) > 0
+    }
 
     /// Puts back the names the files had when they were added. Returns how many tracks changed.
     @discardableResult

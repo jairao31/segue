@@ -30,6 +30,15 @@ enum Snapshot {
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? await Task.sleep(for: .seconds(1.5))
+            var before: NSRect?
+            // APP_SNAPSHOT_SIZE=760x560 shows the pages in a small window.
+            if let size = env["APP_SNAPSHOT_SIZE"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+                // The window's size is saved for the next launch, the real app's too, so put it back at the end.
+                let window = NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
+                if let window { before = window.frame }
+                window?.setContentSize(NSSize(width: size[0], height: size[1]))
+                try? await Task.sleep(for: .seconds(0.5))
+            }
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
@@ -41,7 +50,7 @@ enum Snapshot {
                         try? model.player.load(a, at: 86, autoPlay: false)
                     } else { model.player.close() }
                     model.sidebar = page
-                    try? await Task.sleep(for: .seconds(0.8))
+                    try? await Task.sleep(for: .seconds(page == .practice || page == .review ? 1.6 : 0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                     if page == .learn {
                         for section in [LearnSection.drills, .glossary] {
@@ -100,6 +109,39 @@ enum Snapshot {
                     }
                 }
             }
+            // Sheets that open from a flag on the model.
+            let sheets: [(String, SidebarItem, () -> Void, () -> Void)] = [
+                ("track-picker", .practice, {
+                    if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }), let b = model.tracks.first(where: { $0.title == "Glass Rooms" }) { model.coach(a, b) }
+                    model.pickingDeck = .b
+                }, { model.pickingDeck = nil }),
+                ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
+                 { model.showsBatchEditor = false; model.crateMulti = [] }),
+                ("set-finder", .home, {
+                    model.composer.text = "https://www.youtube.com/watch?v=stubset01"
+                    model.composer.lookUpNow()
+                }, { model.setFinder.isOpen = false }),
+            ]
+            for (name, page, open, close) in sheets where only?.contains(name) ?? true {
+                model.player.close()
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    model.sidebar = page
+                    try? await Task.sleep(for: .seconds(0.5))
+                    open()
+                    let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                    if name == "set-finder" {
+                        for _ in 0..<50 where model.setInField == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                        capture(to: "\(dir)/set-link-\(mode).png", window: main)
+                        model.findSetSongs()
+                        for _ in 0..<80 where model.setFinder.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                    capture(to: "\(dir)/\(name)-\(mode).png", window: main?.attachedSheet ?? main)
+                    close()
+                    try? await Task.sleep(for: .seconds(0.6))
+                }
+            }
             if only == nil || only?.contains("clear-crate-alert") == true {
                 model.sidebar = .crate
                 for mode in ["light", "dark"] {
@@ -126,6 +168,7 @@ enum Snapshot {
                     }
                 }
             }
+            if let before { NSApp.windows.first { $0.isVisible && $0.canBecomeMain }?.setFrame(before, display: false) }
             print("SNAPSHOT done \(dir)")
             // An open sheet refuses terminate, and the run would wait forever.
             for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }

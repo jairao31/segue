@@ -19,38 +19,45 @@ struct ReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                HStack {
-                    Text("Review audio").font(.largeTitle.bold())
-                    Spacer()
-                    Button("Import recording", systemImage: "plus") { model.chooseMusicToAdd() }
+                PageHeader(title: "Review", detail: "Listen back to a mix, mark the moments, and keep notes") {
+                    Button("Import Recording", systemImage: "plus") { model.chooseMusicToAdd() }.help("Add a recorded mix (⇧⌘O)")
                 }
                 if let track = model.player.track { detail(track, player: model.player) }
-                else {
-                    Text("Import a recorded mix or choose a track below. Mark transitions and save listening notes in your Crate.")
-                        .foregroundStyle(.secondary)
+                TextField("Find a recording or track", text: $query).textFieldStyle(.roundedBorder).controlSize(.large)
+                let shown = tracks.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+                    .sorted { $0.durationSeconds > $1.durationSeconds }.prefix(30)
+                if shown.isEmpty {
+                    ContentUnavailableView(query.isEmpty ? "No Recordings" : "No Matches", systemImage: "waveform",
+                                           description: Text(query.isEmpty ? "Import a recorded mix to listen back to it." : "Try another name."))
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(shown, id: \.uuid) { t in
+                            Button { model.openReview(t) } label: {
+                                HStack(spacing: Space.md) {
+                                    Cover(track: t, size: 36)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(t.title).fontWeight(.medium)
+                                        if !t.artist.isEmpty { Text(t.artist).font(.callout).foregroundStyle(.secondary) }
+                                    }.lineLimit(1)
+                                    Spacer()
+                                    if !t.markers.isEmpty { Label("\(t.markers.count)", systemImage: "flag").foregroundStyle(.secondary) }
+                                    Text(StatusText.duration(t.durationSeconds)).monospacedDigit().foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                }.padding(.horizontal, Space.md).padding(.vertical, Space.sm).hoverRow().contentShape(.rect)
+                            }.buttonStyle(.plain)
+                        }
+                    }.padding(Space.sm).surface()
                 }
-                TextField("Find a recording or track", text: $query).textFieldStyle(.roundedBorder)
-                ForEach(tracks.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
-                    .sorted { $0.durationSeconds > $1.durationSeconds }.prefix(30), id: \.uuid) { t in
-                    Button { model.openReview(t) } label: {
-                        HStack {
-                            Cover(title: t.title, size: 32)
-                            Text(t.title).font(.headline)
-                            Spacer()
-                            Text(StatusText.duration(t.durationSeconds)).monospacedDigit().foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                        }.contentShape(.rect)
-                    }.buttonStyle(.plain)
-                }
-            }.padding(Space.xxl).frame(maxWidth: 1040).gridArea("review", inset: 0)
+            }.padding(Space.section).frame(maxWidth: 1080).gridArea("review", inset: 0)
         }.frame(maxWidth: .infinity)
+        .toolbar(removing: .title)
         .onChange(of: model.player.id) { note = "" }
     }
 
     private func detail(_ track: Track, player: Monitor) -> some View {
         VStack(alignment: .leading, spacing: Space.lg) {
             HStack {
-                Cover(title: track.title, size: 48)
+                Cover(track: track, size: 56)
                 Text(track.title).font(.title2.bold())
                 Spacer()
                 Button("Edit notes") { model.editingTrack = track }

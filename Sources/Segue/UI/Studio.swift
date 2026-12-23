@@ -7,6 +7,10 @@ enum StudioStyle {
     static let panel = Color(light: 0xFFFFFF, dark: 0x1B1B24)
     static let rail = Color(light: 0xE9E9F1, dark: 0x15151D)
     static let line = Color.primary.opacity(0.08)
+    static let hover = Color.primary.opacity(0.06)
+    /// The empty part of a bar.
+    static let track = Color.primary.opacity(0.16)
+    static let night = [ink, Color(hex: 0x282051), Color(hex: 0x432D83)]
     static let ink = Color(hex: 0x141122)
     static let lilac = Color(hex: 0xB39BFF)
     static let aqua = Color(hex: 0x6BFFD1)
@@ -22,26 +26,6 @@ extension View {
     }
     func eyebrow() -> some View {
         font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.6).textCase(.uppercase)
-    }
-}
-
-struct Cover: View {
-    let title: String
-    var size: CGFloat = 40
-    var body: some View {
-        let n = title.utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 }
-        let colors = [StudioStyle.rose, StudioStyle.sky, StudioStyle.gold, StudioStyle.aqua, StudioStyle.lilac]
-        Canvas { ctx, s in
-            let color = colors[n % colors.count]
-            let r = CGRect(origin: .zero, size: s)
-            ctx.fill(Path(r), with: .linearGradient(Gradient(colors: [color, colors[(n + 1) % 5]]), startPoint: .zero, endPoint: CGPoint(x: s.width, y: s.height)))
-            ctx.translateBy(x: size * CGFloat(n % 7) / 7, y: size * 0.65)
-            ctx.rotate(by: .degrees(Double(n % 180)))
-            for i in 1...10 {
-                let d = size * CGFloat(i) * 0.15
-                ctx.stroke(Path(ellipseIn: CGRect(x: -d/2, y: -d/3, width: d, height: d*0.66)), with: .color(StudioStyle.ink.opacity(0.85)), lineWidth: size * 0.035)
-            }
-        }.frame(width: size, height: size).clipShape(.rect(cornerRadius: Space.sm)).accessibilityHidden(true)
     }
 }
 
@@ -68,14 +52,15 @@ struct SideRail: View {
     @Environment(AppModel.self) private var model
     let count: Int
     var body: some View {
+        let due = model.duePairs.count
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 HStack(spacing: Space.sm) {
                     Image(systemName: "waveform").font(.title.bold()).foregroundStyle(Palette.accentText)
                     Text("segue").font(.system(size: 28, weight: .black, design: .rounded)).tracking(-1.4)
                 }.padding(.leading, Space.md)
-                group("Workspace", [.studio,.home,.crate])
-                group("On the decks", [.practice,.sets,.review,.learn])
+                group("Workspace", [.studio, .home, .crate], due)
+                group("On the decks", [.practice, .sets, .review, .learn], due)
                 VStack(alignment: .leading, spacing: Space.md) {
                     Text("Quick access").eyebrow().foregroundStyle(.secondary)
                     quick(.favourites, "heart")
@@ -100,7 +85,7 @@ struct SideRail: View {
         .navigationSplitViewColumnWidth(min: 172, ideal: 200, max: 248)
     }
 
-    private func group(_ name: String, _ pages: [SidebarItem]) -> some View {
+    private func group(_ name: String, _ pages: [SidebarItem], _ due: Int) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(name).eyebrow().foregroundStyle(.secondary).padding(.leading, Space.md).padding(.bottom, Space.xs)
             ForEach(pages) { page in
@@ -112,7 +97,11 @@ struct SideRail: View {
                         Image(systemName: page.symbol).frame(width: 16)
                         Text(page.title).fontWeight(.semibold)
                         Spacer()
-                        if page == .home && count > 0 { Text("\(count)").monospacedDigit() }
+                        let badge = page == .home ? count : page == .practice ? due : 0
+                        if badge > 0 {
+                            Text("\(badge)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                                .help(page == .practice ? "Pairs to play again" : "Downloads running")
+                        }
                     }
                     .padding(.horizontal, Space.md).frame(height: 36)
                     .foregroundStyle(active ? Palette.accentText : Color.primary)
@@ -133,82 +122,165 @@ struct StudioView: View {
     @Query(sort: \Track.title) private var tracks: [Track]
     @Query(sort: \MixSet.createdAt) private var sets: [MixSet]
 
+    /// The pair to show first: one that is due again, or the one already on the decks.
+    private var next: (a: Track, b: Track, isDue: Bool)? {
+        if let due = model.duePairs.first, let a = model.track(due.a), let b = model.track(due.b) { return (a, b, true) }
+        if let pair = model.practicePair, let a = model.track(pair.0), let b = model.track(pair.1) { return (a, b, false) }
+        return nil
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
-                HStack {
-                    Text("Your studio").font(.system(size: 32, weight: .bold)).tracking(-1)
-                    Spacer()
-                    Button("Add music", systemImage: "plus") { model.chooseMusicToAdd() }
-                    Button("Paste link", systemImage: "link") { model.pasteLink() }.buttonStyle(.borderedProminent)
-                }.controlSize(.large)
-                hero.gridProbe("studio-hero", area: "studio", edge: nil)
-                HStack(spacing: Space.lg) {
-                    metric("Tracks", "\(tracks.count)", "music.note.list") { model.showCrate() }
-                    metric("Sets", "\(sets.count)", "square.stack") { model.sidebar = .sets }
-                    metric("Drills", "\(model.drillsDone.count) / \(Drills.all.count)", "graduationcap") {
-                        model.learnSection = .drills; model.sidebar = .learn
-                    }
-                    metric("Attempts", "\(model.journal.entries.count)", "headphones") { model.sidebar = .practice }
+                PageHeader(title: "Studio", detail: tracks.isEmpty ? "" : "\(tracks.count.formatted()) tracks · \(sets.count) \(sets.count == 1 ? "set" : "sets") · \(model.drillsDone.count) of \(Drills.all.count) drills done") {
+                    Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }.help("Add music files or a folder (⇧⌘O)")
+                    Button("Paste Link", systemImage: "link") { model.pasteLink() }.help("Download from the link on the clipboard (⇧⌘V)")
                 }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.lg) {
+                        hero.frame(minWidth: 520)
+                        ProgressCard(progress: model.journal.progress).frame(width: 316)
+                    }.frame(height: 292)
+                    VStack(spacing: Space.lg) {
+                        hero.frame(height: 292)
+                        ProgressCard(progress: model.journal.progress).frame(height: 292)
+                    }
+                }.gridProbe("studio-hero", area: "studio", edge: nil)
+                recent
+                if !tracks.isEmpty { shelves }
+            }.padding(Space.section).frame(maxWidth: 1240).gridArea("studio", inset: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .toolbar(removing: .title)
+        .dropDestination(for: URL.self) { urls, _ in Task { await model.addMusic(urls) }; return !urls.isEmpty }
+    }
+
+    @ViewBuilder private var recent: some View {
+        if tracks.isEmpty {
+            ContentUnavailableView {
+                Label("Add your first track", systemImage: "music.note")
+            } description: {
+                Text("Drop a music folder here or paste a YouTube Music link in Downloads.")
+            } actions: {
+                Button("Add Music…") { model.chooseMusicToAdd() }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: Space.md) {
                 HStack {
                     Text("Recently added").font(.title2.bold())
                     Spacer()
-                    Button("View Crate →") { model.showCrate() }.buttonStyle(.link)
+                    Button("Show All") { model.showCrate(.recent) }.buttonStyle(.plain).foregroundStyle(Palette.accentText)
                 }
-                if tracks.isEmpty {
-                    ContentUnavailableView("Add your first track", systemImage: "music.note", description: Text("Drop a music folder here or paste a YouTube Music link in Downloads."))
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(tracks.sorted { $0.addedAt > $1.addedAt }.prefix(6), id: \.uuid) { track in
-                            HStack(spacing: Space.md) {
-                                Cover(title: track.title)
-                                VStack(alignment: .leading, spacing: Space.xs) {
-                                    Text(track.title).font(.headline)
-                                    Text(track.artist).foregroundStyle(.secondary)
-                                }.lineLimit(1)
-                                Spacer()
-                                KeyBadge(key: track.key)
-                                Text(track.bpmValue.map { String(format: "%.1f BPM",$0) } ?? "—").monospacedDigit().frame(width: 84)
-                                Button("Preview", systemImage: "play.circle.fill") { model.preview(track) }
-                                    .labelStyle(.iconOnly).font(.title).foregroundStyle(Palette.accentText)
-                            }.padding(.horizontal, Space.lg).padding(.vertical, Space.sm).buttonStyle(.plain)
-                                .contentShape(.rect).onTapGesture { model.showCrate(); model.crateSelection = track.uuid }
-                        }
-                    }.surface()
-                }
-            }.padding(Space.section).frame(maxWidth: 1200).gridArea("studio", inset: 0)
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: Space.lg) {
+                        ForEach(tracks.sorted { $0.addedAt > $1.addedAt }.prefix(14), id: \.uuid) { TrackCard(track: $0) }
+                    }
+                }.scrollIndicators(.never).scrollClipDisabled()
+            }
         }
-        .frame(maxWidth: .infinity)
-        .dropDestination(for: URL.self) { urls, _ in Task { await model.addMusic(urls) }; return !urls.isEmpty }
     }
+
+    private var shelves: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Text("Find music for the moment").font(.title2.bold())
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: Space.lg)], spacing: Space.lg) {
+                shelf(.warm, "sunrise", "Energy 1 to 4")
+                shelf(.peak, "flame", "Energy 8 to 10")
+                shelf(.favourites, "heart", "Tracks you love")
+                shelf(.incomplete, "ear", "Listen first")
+            }
+        }
+    }
+
+    private func shelf(_ shelf: Shelf, _ symbol: String, _ detail: String) -> some View {
+        let count = tracks.count { shelf.includes($0, model: model) }
+        return Button { model.showCrate(shelf) } label: {
+            HStack(spacing: Space.md) {
+                Image(systemName: symbol).font(.title2).foregroundStyle(Palette.accentText).frame(width: Space.section)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(shelf.rawValue).font(.headline)
+                    Text(detail).font(.callout).foregroundStyle(.secondary)
+                }.lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Text(count.formatted()).font(.title3.bold()).monospacedDigit()
+            }
+            .padding(Space.lg).surface().hoverRow().contentShape(.rect)
+        }.buttonStyle(.plain)
+    }
+
     private var hero: some View {
-        let ready = tracks.count > 1
+        let ready = tracks.count > 1, next = next
+        let title = !ready ? "Build your Crate" : next?.isDue == true ? "Play this pair again" : "Mix two tracks"
         return ZStack(alignment: .leading) {
-            LinearGradient(colors: [StudioStyle.ink,Color(hex: 0x282051), Color(hex: 0x432D83)], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(colors: StudioStyle.night, startPoint: .leading, endPoint: .trailing)
             GeometryReader { bounds in
                 RecordArt().frame(width: bounds.size.width * 0.48).frame(maxWidth: .infinity, alignment: .trailing)
-            }
+            }.opacity(next == nil ? 1 : 0.5)
             VStack(alignment: .leading, spacing: Space.md) {
-                Text("DDJ-FLX4    /    \(ready ? "Practice" : "Get started")").eyebrow().foregroundStyle(StudioStyle.aqua)
-                Text(ready ? "Mix two tracks" : "Build your Crate").font(.system(size: 36, weight: .bold)).tracking(-1).lineLimit(1).minimumScaleFactor(0.72)
-                Text(ready ? "Match the beat. Swap the bass. Rate the blend." : "Start with audio files or a playlist link.").foregroundStyle(.white.opacity(0.8))
+                Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(StudioStyle.aqua)
+                Text(title).font(.system(size: 32, weight: .bold)).lineLimit(1).minimumScaleFactor(0.72)
+                if let next, ready {
+                    HStack(spacing: Space.lg) {
+                        deck(next.a)
+                        Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.6)).accessibilityLabel("into")
+                        deck(next.b)
+                    }.padding(.vertical, Space.xs)
+                } else {
+                    Text(ready ? "Match the beat. Swap the bass. Rate the blend." : "Start with audio files or a playlist link.").foregroundStyle(.white.opacity(0.8))
+                }
                 Button {
-                    if ready { model.startPractice() } else { model.chooseMusicToAdd() }
+                    if !ready { model.chooseMusicToAdd() }
+                    else if let next { model.coach(next.a, next.b) }
+                    else { model.startPractice() }
                 } label: {
-                    Label(ready ? "Start practice" : "Add music", systemImage: ready ? "play.fill" : "plus")
-                        .font(.headline).padding(.horizontal, Space.xl).frame(height: 36)
+                    Label(ready ? "Start Practice" : "Add Music", systemImage: ready ? "play.fill" : "plus")
+                        .font(.headline).padding(.horizontal, Space.xl).frame(height: 40)
                         .background(StudioStyle.aqua, in: .capsule).foregroundStyle(StudioStyle.ink)
-                }.buttonStyle(.plain).padding(.top, Space.sm)
-            }.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.white).padding(Space.section).containerRelativeFrame(.horizontal) { length, _ in max(300, length * 0.54) }
-        }.frame(height: 212).clipShape(.rect(cornerRadius: Space.xl))
+                        .contentShape(.capsule)
+                }.buttonStyle(.plain).padding(.top, Space.xs).help("Open the Practice page (⌘J)")
+            }.foregroundStyle(.white).padding(Space.section)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: Space.xl))
     }
-    private func metric(_ name: String, _ value: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Space.sm) {
-                Label(name, systemImage: icon).font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                Text(value).font(.title.bold()).monospacedDigit()
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(Space.lg).surface()
-        }.buttonStyle(.plain)
+
+    private func deck(_ track: Track) -> some View {
+        HStack(spacing: Space.md) {
+            Cover(track: track, size: 56)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(track.title).font(.headline)
+                Text([track.key?.code, track.bpmValue.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) BPM" }].compactMap { $0 }.joined(separator: " · "))
+                    .font(.callout).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
+            }.lineLimit(1)
+        }.frame(maxWidth: 220, alignment: .leading)
+    }
+}
+
+/// A track as a large cover. A click shows it in the Crate; the round button plays it.
+private struct TrackCard: View {
+    @Environment(AppModel.self) private var model
+    let track: Track
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            Cover(track: track, size: 152)
+                .overlay(alignment: .bottomTrailing) {
+                    Button("Play \(track.title)", systemImage: "play.fill") { model.preview(track) }
+                        .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(Palette.onAccent)
+                        .frame(width: 36, height: 36).background(Palette.accent, in: .circle).contentShape(.circle)
+                        .padding(Space.sm).opacity(hovering ? 1 : 0)
+                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(track.title).fontWeight(.semibold).help(track.title)
+                Text(track.artist.isEmpty ? "Unknown artist" : track.artist).font(.callout).foregroundStyle(.secondary)
+            }.lineLimit(1)
+            Text([track.key?.code, track.bpmValue.map { "\($0.formatted(.number.precision(.fractionLength(0)))) BPM" }].compactMap { $0 }.joined(separator: " · "))
+                .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .frame(width: 152, alignment: .leading)
+        .contentShape(.rect)
+        .onHover { hovering = $0 }
+        .onTapGesture { model.showCrate(); model.crateSelection = track.uuid }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
