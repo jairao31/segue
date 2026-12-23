@@ -5,7 +5,7 @@ import SegueKit
 
 /// One video or audio file Segue fetches from one link.
 @Model
-final class Download {
+nonisolated final class Download {
     /// A stable id for rows, links, and the agent CLI.
     var uuid: UUID = UUID()
     var urlString: String = ""
@@ -77,7 +77,7 @@ final class Download {
 
 /// One music file in the Crate, with the BPM and key Segue could read for it.
 @Model
-final class Track {
+nonisolated final class Track {
     var uuid: UUID = UUID()
     var path: String = ""
     var title: String = ""
@@ -95,9 +95,25 @@ final class Track {
     var originalTitle: String = ""
     var originalArtist: String = ""
     var namesCleaned: Bool = false
+    var locked: Bool = false
+    var keyConfidence: Double?
+    var energy: Int = 0
+    var stars: Int = 0
+    var favourite: Bool = false
+    var tags: String = ""
+    var notes: String = ""
+    var source: String = ""
+    var collection: String = ""
+    var lastPlayed: Date?
+    var markers: [Double] = []
+    var codec: String = ""
+    var bitrate: Int = 0
+    var analysisVersion: Int = 0
 
     init(_ info: TrackInfo) {
         self.path = info.path
+        self.codec = info.codec
+        self.bitrate = info.bitrate
         self.title = info.title
         self.artist = info.artist
         self.genre = info.genre
@@ -123,6 +139,7 @@ final class Track {
 
 /// The sidebar pages. Snapshot mode walks through every case.
 enum SidebarItem: String, CaseIterable, Identifiable {
+    case studio, practice, review
     case home
     case crate
     case learn
@@ -132,6 +149,9 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .studio: "Studio"
+        case .practice: "Practice"
+        case .review: "Review"
         case .home: "Downloads"
         case .crate: "Crate"
         case .learn: "Learn"
@@ -141,6 +161,9 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .studio: "square.grid.2x2.fill"
+        case .practice: "headphones"
+        case .review: "waveform"
         case .home: "arrow.down.circle"
         case .crate: "music.note.list"
         case .learn: "graduationcap"
@@ -151,12 +174,15 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
 /// An ordered plan of tracks to play, made from the Crate.
 @Model
-final class MixSet {
+nonisolated final class MixSet {
     var uuid: UUID = UUID()
     var name: String = ""
     var createdAt: Date = Date.now
     /// `Track.uuid` strings, in play order.
     var trackIDs: [String] = []
+    var bars: Int = 16
+    var pins: [String] = []
+    var previousOrder: [String] = []
 
     init(name: String) { self.name = name }
 }
@@ -168,7 +194,19 @@ final class AppModel {
     let tools: ToolsManager
     let engine = DownloadEngine()
     let composer = Composer()
-    var sidebar: SidebarItem? = .home
+    var sidebar: SidebarItem? = .studio
+    let player = Monitor()
+    let journal = Journal()
+    var editingTrack: Track?
+    var problem: String?
+    var shelf = Shelf.all
+    var collection = ""
+    var showsBatch = false
+    var batchText = ""
+    var showsGenerator = false
+    var mixMode = MixMode.easy
+    var duplicateIDs: Set<UUID> = []
+    var scanning = false
     /// The selected row, by `Download.uuid`.
     var selection: UUID?
     /// Snapshot mode shows the setup page on request.
@@ -340,9 +378,10 @@ final class AppModel {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
         let active = Set(((try? context.fetch(FetchDescriptor<Download>())) ?? [])
             .filter { $0.state.isActive }.map(\.urlString))
+        let known = Set(tracks.filter { !$0.source.isEmpty && $0.fileExists }.map(\.source))
         var found = Set<Int>()
         for (index, candidate) in candidates.enumerated() {
-            if active.contains(candidate.url.absoluteString)
+            if active.contains(candidate.url.absoluteString) || (options.kind == .audio && known.contains(candidate.url.absoluteString))
                 || DuplicateFinder.existing(title: candidate.title, fileExtension: options.outputExtension, in: files) != nil {
                 found.insert(index)
             }
@@ -404,6 +443,15 @@ final class AppModel {
         return made
     }
 
+    func queueLinks(_ links: [ParsedLink], name: String) {
+        let candidates = links.enumerated().map { index, link in
+            Candidate(url: link.url, title: link.videoID ?? "Track", thumbnail: nil, duration: nil, position: index)
+        }
+        var options = composer.options
+        options.kind = .audio
+        _ = begin(candidates, options: options, square: true, batchTitle: name.isEmpty ? "Quick import" : name)
+    }
+
     /// Saves what the composer shows as a new download and starts it.
     @discardableResult
     func startDownloadFromComposer() -> Download? {
@@ -450,7 +498,7 @@ final class AppModel {
         let parallel = engine.runningCount + all.filter { ids.contains($0.uuid) && !engine.isRunning($0) }.count
         let rate = SpeedLimit.argument(totalKilobytesPerSecond: Preferences.speedLimit, parallel: parallel)
         for download in all where ids.contains(download.uuid) {
-            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
+            engine.start(download, session: composer.youtubeSession, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
         }
     }
 
@@ -512,13 +560,16 @@ final class AppModel {
 
     /// Puts a link in the field and looks it up. Used by drop, the Dock icon, and the segue:// scheme.
     func addLink(_ text: String) {
+        sidebar = .home
         composer.text = text
         composer.lookUpNow()
     }
 
     /// Puts the clipboard's link in the field and looks it up.
     func pasteLink() {
+        sidebar = .home
         guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        if MusicLinks.batch(text).count > 1 { batchText = text; showsBatch = true; return }
         composer.text = text
         composer.lookUpNow()
     }
@@ -548,7 +599,13 @@ final class AppModel {
     func remove(_ download: Download, trashFile: Bool) {
         guard !download.state.isActive else { return }
         if trashFile, let url = download.fileURL, FileManager.default.fileExists(atPath: url.path) {
-            try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            if let match = tracks.first(where: { $0.path == url.path }),
+               sets.contains(where: { $0.trackIDs.contains(match.uuid.uuidString) }) {
+                problem = "This file is used in a set. Remove it from the set before moving it to Trash."
+                return
+            }
+            do { try FileManager.default.trashItem(at: url, resultingItemURL: nil) }
+            catch { problem = error.localizedDescription; return }
         }
         if selection == download.uuid { selection = nil }
         context.delete(download)

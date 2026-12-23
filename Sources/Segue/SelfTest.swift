@@ -159,6 +159,7 @@ enum SelfTest {
 
         // S-028 to S-035 the Crate
         await checkCrate(model)
+        await checkLearnPicker(model)
 
         // S-049 to S-051 Tidy Crate
         await checkTidy(model)
@@ -588,10 +589,45 @@ enum SelfTest {
         check("a genre is filled in", all().first { $0.title == "Strobe" }?.genre == "Progressive House")
         check("a genre already on a track is not replaced", all().first { $0.title == "Midnight Drive" }?.genre == "Tech House")
         check("only the artist and title are sent", !seen.urls.isEmpty && seen.urls.allSatisfy { $0.host == "musicbrainz.org" && !$0.absoluteString.contains("tmp") && !$0.absoluteString.contains("mp3") } && seen.urls.contains { $0.absoluteString.contains("deadmau5") })
+        model.genreSearch = { _ in nil }
+        add("Faxing Berlin", "deadmau5", 320)
+        try? model.context.save()
+        model.findGenres()
+        let gaveUp = await waitUntil(10) { model.tidyTask == nil }
+        check("a failed lookup says so instead of finding nothing", gaveUp && model.tidyStatus?.hasPrefix("Couldn’t reach MusicBrainz") == true)
         model.genreSearch = nil
         model.tidyStatus = nil
         for track in all() { model.context.delete(track) }
         try? model.context.save()
+    }
+
+    // MARK: Learn
+
+    private static func checkLearnPicker(_ model: AppModel) async {
+        let previousPage = model.sidebar
+        let previousSection = model.learnSection
+        defer {
+            model.sidebar = previousPage
+            model.learnSection = previousSection
+        }
+        func picker() -> NSView? {
+            let window = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+            return window?.toolbar?.items.first { $0.itemIdentifier.rawValue == LearnView.sectionPickerID }?.view
+        }
+
+        model.learnSection = .deck
+        model.sidebar = .learn
+        guard await waitUntil(3, { picker()?.window != nil }), let original = picker() else {
+            check("Learn shows the section picker", false)
+            return
+        }
+        for section in [LearnSection.drills, .glossary, .deck] {
+            model.learnSection = section
+            // Allow SwiftUI to commit the change to the window's toolbar.
+            try? await Task.sleep(for: .milliseconds(150))
+            check("Learn keeps the same picker when switching to \(section.title)",
+                  picker() === original && original.window != nil)
+        }
     }
 
     // MARK: Duplicates and speed limit

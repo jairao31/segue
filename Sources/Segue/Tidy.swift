@@ -91,12 +91,14 @@ extension AppModel {
         let custom = genreSearch
         tidyTask = Task { @MainActor [weak self] in
             var found = 0
+            var failed = 0
             for (index, item) in work.enumerated() {
                 guard let self, !Task.isCancelled else { break }
                 self.tidyStatus = "Looking up \(index + 1) of \(work.count)…"
                 if let url = GenreLookup.searchURL(artist: item.artist, title: NameCleaner.clean(item.title)) {
                     let data: Data?
                     if let custom { data = await custom(url) } else { data = await Self.fetchGenreSearch(url) }
+                    if data == nil { failed += 1 }
                     if let data, let genre = GenreLookup.genre(fromSearch: data, artist: item.artist, title: item.title),
                        let track = self.track(item.id), track.shownGenre.isEmpty {
                         track.genre = genre
@@ -107,7 +109,9 @@ extension AppModel {
             }
             guard let self else { return }
             try? self.context.save()
-            self.tidyStatus = found == 0 ? "No genres found." : "Found \(found) of \(work.count) genres."
+            let summary = found == 0 ? "No genres found." : "Found \(found) of \(work.count) genres."
+            let unreached = "Couldn’t reach MusicBrainz for \(failed) of \(work.count) tracks. Try again later."
+            self.tidyStatus = failed == 0 ? summary : found == 0 ? unreached : "\(summary) \(unreached)"
             self.tidyTask = nil
         }
     }

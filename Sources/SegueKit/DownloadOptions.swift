@@ -1,5 +1,17 @@
 import Foundation
 
+public enum YouTubeSession: String, CaseIterable, Sendable {
+    case off, chrome, brave
+
+    public func arguments(for link: String) -> [String] {
+        guard self != .off, let url = URL(string: link), url.scheme == "https",
+              let host = url.host()?.lowercased(),
+              ["youtube.com", "www.youtube.com", "music.youtube.com", "youtu.be"].contains(host),
+              url.user == nil, url.password == nil, url.port == nil else { return [] }
+        return ["--cookies-from-browser", rawValue]
+    }
+}
+
 public enum MediaKind: String, Codable, CaseIterable, Sendable {
     case video, audio
 

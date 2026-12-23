@@ -66,6 +66,11 @@ final class Composer {
         case failed(String)
     }
 
+    // Session only. Never persist the selection or export cookie data.
+    var youtubeSession: YouTubeSession = .off {
+        didSet { if oldValue != youtubeSession { lookUpNow() } }
+    }
+
     var text = "" {
         didSet { if text != oldValue { scheduleLookup() } }
     }
@@ -191,7 +196,7 @@ final class Composer {
         lookup = .loading
         let result = await ProcessRunner.run(
             tools.ytDlp,
-            arguments: DownloadOptions.lookupArguments() + [link.url.absoluteString],
+            arguments: DownloadOptions.lookupArguments() + youtubeSession.arguments(for: link.url.absoluteString) + [link.url.absoluteString],
             toolsPath: tools.directory.path,
             timeout: 40
         )
@@ -212,7 +217,7 @@ final class Composer {
         lookup = .loadingPlaylist
         let result = await ProcessRunner.run(
             tools.ytDlp,
-            arguments: DownloadOptions.playlistLookupArguments() + [link.url.absoluteString],
+            arguments: DownloadOptions.playlistLookupArguments() + youtubeSession.arguments(for: link.url.absoluteString) + [link.url.absoluteString],
             toolsPath: tools.directory.path,
             timeout: 120
         )

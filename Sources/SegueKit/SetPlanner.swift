@@ -19,7 +19,7 @@ public struct SetItem: Hashable, Sendable {
 
 /// How one track follows another in a set.
 public struct SetJoin: Equatable, Sendable {
-    public enum Level: Int, Sendable { case smooth, bold, risky }
+    public enum Level: Int, Sendable { case smooth, bold, risky, unknown }
 
     public let level: Level
     public let move: MixMove?
@@ -34,9 +34,13 @@ public enum SetPlanner {
     public static func join(from a: SetItem, to b: SetItem) -> SetJoin {
         let difference: Double? = (a.bpm != nil && b.bpm != nil) ? b.bpm! - a.bpm! : nil
         let percent = TempoMatch.percent(from: a.bpm, to: b.bpm)
-        let farTempo = (percent ?? 0) > TempoMatch.comfortablePercent
+        guard let percent else {
+            return SetJoin(level: .unknown, move: nil, bpmDifference: nil, tempoPercent: nil,
+                           note: "Check the missing tempo before mixing.")
+        }
+        let farTempo = percent > TempoMatch.comfortablePercent
         guard let ka = a.key, let kb = b.key else {
-            return SetJoin(level: .risky, move: nil, bpmDifference: difference, tempoPercent: percent,
+            return SetJoin(level: .unknown, move: nil, bpmDifference: difference, tempoPercent: percent,
                            note: "A key is missing, so the join cannot be checked.")
         }
         guard let move = MixMove.between(ka, kb) else {
@@ -45,7 +49,7 @@ public enum SetPlanner {
         }
         if farTempo {
             return SetJoin(level: .risky, move: move, bpmDifference: difference, tempoPercent: percent,
-                           note: "Tempos are \(Int((percent ?? 0).rounded()))% apart: hard to beatmatch.")
+                           note: "Tempos are \(Int(min(9999, percent).rounded()))% apart: hard to beatmatch.")
         }
         if !move.isCompatible {
             return SetJoin(level: .bold, move: move, bpmDifference: difference, tempoPercent: percent,
@@ -77,6 +81,7 @@ public enum SetPlanner {
             }
         case .bold: cost = 4
         case .risky: cost = 12
+        case .unknown: cost = 10
         }
         if let pa = a.bpm, let pb = b.bpm {
             cost += abs(pb - pa) * 0.3
@@ -100,6 +105,7 @@ public enum SetPlanner {
         }
         // Improve it: reverse any stretch that makes the whole set smoother.
         func total(_ list: [SetItem]) -> Double { zip(list, list.dropFirst()).reduce(0) { $0 + cost($1.0, $1.1) } }
+        guard order.count <= 80 else { return order }
         var improved = true
         var rounds = 0
         while improved && rounds < 20 {
@@ -123,7 +129,8 @@ public enum SetPlanner {
         var lines = ["#EXTM3U"]
         for item in items where !item.path.isEmpty {
             let name = item.artist.isEmpty ? item.title : "\(item.artist) - \(item.title)"
-            lines.append("#EXTINF:\(max(item.durationSeconds, 0)),\(name)")
+            let clean = name.components(separatedBy: .newlines).joined(separator: " ")
+            lines.append("#EXTINF:\(max(item.durationSeconds, 0)),\(clean)")
             lines.append(item.path)
         }
         return lines.joined(separator: "\n") + "\n"

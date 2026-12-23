@@ -1,4 +1,6 @@
 import Foundation
+import AVFoundation
+import Accelerate
 import SwiftData
 import SegueKit
 
@@ -14,10 +16,11 @@ enum SeedData {
             return
         }
         let context = model.container.mainContext
-        guard ((try? context.fetchCount(FetchDescriptor<Download>())) ?? 0) == 0 else { return }
+        guard ((try? context.fetchCount(FetchDescriptor<Download>())) ?? 0) == 0,
+              ((try? context.fetchCount(FetchDescriptor<Track>())) ?? 0) == 0 else { return }
 
         // Real files, so "Show in Finder" is enabled for the done rows.
-        let folder = URL(fileURLWithPath: "/tmp/Segue-seed-files", isDirectory: true)
+        let folder = Store.url.deletingLastPathComponent().appendingPathComponent("audio-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func file(_ name: String, bytes: Int) -> String {
             let url = folder.appending(path: name)
@@ -45,30 +48,33 @@ enum SeedData {
             return download
         }
 
-        make("Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", .video, .downloading, minutesAgo: 1,
-             progress: 0.42, status: "12.4 MB/s · 1 min left")
-        make("Sintel - Third Open Movie by Blender Foundation", .audio, .converting, minutesAgo: 2, progress: 1)
-        // Finished since launch, so it shows on Home.
-        make("Tears of Steel", .video, .done, minutesAgo: 4, progress: 1,
-             path: file("Tears of Steel.mp4", bytes: 48_000_000), size: 48_000_000).finishedAt = .now
-        make("A very long title for a talk about how local-first software changes the way people keep their own files and notes", .audio, .failed,
-             minutesAgo: 6, error: "This video is private.")
-        make("Elephants Dream", .video, .cancelled, minutesAgo: 8)
-        make("Cosmos Laundromat - First Cycle", .video, .interrupted, minutesAgo: 10)
-        // A playlist in progress: two done, one failed, one running, two waiting.
-        let batch = UUID().uuidString
-        let items: [(String, DownloadState, Double)] = [
-            ("Sintel", .done, 1), ("Spring", .done, 1), ("Cosmos Laundromat", .failed, 0.3),
-            ("Caminandes 1: Llama Drama", .downloading, 0.5), ("Caminandes 2: Gran Dillama", .queued, 0), ("Agent 327: Operation Barbershop", .queued, 0),
-        ]
-        for (index, item) in items.enumerated() {
-            let download = make(item.0, .video, item.1, minutesAgo: 12 - Double(index) * 0.1, progress: item.2,
-                                status: item.1 == .downloading ? "9.1 MB/s · 40 s left" : "",
-                                error: item.1 == .failed ? "This video is unavailable." : "")
-            download.batchID = batch
-            download.batchTitle = "Blender Open Movies"
-            download.batchPosition = index
-            if item.1 == .done { download.finishedAt = .now }
+        let showQueue = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil
+        if showQueue {
+            make("Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", .video, .downloading, minutesAgo: 1,
+                 progress: 0.42, status: "12.4 MB/s · 1 min left")
+            make("Sintel - Third Open Movie by Blender Foundation", .audio, .converting, minutesAgo: 2, progress: 1)
+            // Finished since launch, so it shows on Home.
+            make("Tears of Steel", .video, .done, minutesAgo: 4, progress: 1,
+                 path: file("Tears of Steel.mp4", bytes: 48_000_000), size: 48_000_000).finishedAt = .now
+            make("A very long title for a talk about how local-first software changes the way people keep their own files and notes", .audio, .failed,
+                 minutesAgo: 6, error: "This video is private.")
+            make("Elephants Dream", .video, .cancelled, minutesAgo: 8)
+            make("Cosmos Laundromat - First Cycle", .video, .interrupted, minutesAgo: 10)
+            // A playlist in progress: two done, one failed, one running, two waiting.
+            let batch = UUID().uuidString
+            let items: [(String, DownloadState, Double)] = [
+                ("Sintel", .done, 1), ("Spring", .done, 1), ("Cosmos Laundromat", .failed, 0.3),
+                ("Caminandes 1: Llama Drama", .downloading, 0.5), ("Caminandes 2: Gran Dillama", .queued, 0), ("Agent 327: Operation Barbershop", .queued, 0),
+            ]
+            for (index, item) in items.enumerated() {
+                let download = make(item.0, .video, item.1, minutesAgo: 12 - Double(index) * 0.1, progress: item.2,
+                                    status: item.1 == .downloading ? "9.1 MB/s · 40 s left" : "",
+                                    error: item.1 == .failed ? "This video is unavailable." : "")
+                download.batchID = batch
+                download.batchTitle = "Blender Open Movies"
+                download.batchPosition = index
+                if item.1 == .done { download.finishedAt = .now }
+            }
         }
         // Tracks for the Crate: names are made up, keys and tempos are the kind a house set has.
         let sampleTracks: [(String, String, String, String, Double, Int)] = [
@@ -84,9 +90,16 @@ enum SeedData {
             ("Pier 9 - Static (Promo)", "", "Techno", "Fm", 132, 412),
             ("Marble Steps", "Mara Quill", "", "Dm", 124, 365),
         ]
-        for item in sampleTracks {
-            context.insert(Track(TrackInfo(path: "/tmp/Segue-seed-files/\(item.0).mp3", title: item.0, artist: item.1, genre: item.2,
-                                           bpm: item.4 > 0 ? item.4 : nil, key: CamelotKey(item.3), durationSeconds: item.5)))
+        let roots = [110.0, 82.41, 73.42, 110, 87.31, 116.54, 123.47, 130.81, 82.41, 103.83, 98, 92.50, 110]
+        for (index, item) in sampleTracks.enumerated() {
+            let path = folder.appendingPathComponent(item.0 + ".wav")
+            try? loop(at: path, bpm: item.4 > 0 ? item.4 : 120, root: roots[index % roots.count], variant: index, seconds: item.5)
+            let track = Track(TrackInfo(path: path.path, title: item.0, artist: item.1, genre: item.2,
+                                        bpm: item.4 > 0 ? item.4 : nil, key: CamelotKey(item.3), durationSeconds: item.5))
+            track.energy = max(1, min(10, Int(item.4) - 119))
+            track.favourite = index == 0 || index == 3
+            track.addedAt = Date.now.addingTimeInterval(Double(-index))
+            context.insert(track)
         }
         try? context.save()
         // A set with one join of each kind.
@@ -100,6 +113,7 @@ enum SeedData {
         if let first = (try? context.fetch(FetchDescriptor<Track>()))?.first(where: { $0.title == "Midnight Drive" }) {
             model.crateSelection = first.uuid
         }
+        guard showQueue else { return }
         // Older downloads do not show on Home.
         make("Spring", .video, .done, minutesAgo: 60 * 26, progress: 1,
              path: file("Spring.mp4", bytes: 31_000_000), size: 31_000_000, finished: true)
@@ -131,6 +145,45 @@ enum SeedData {
         )
         for download in (try? context.fetch(FetchDescriptor<Download>())) ?? [] where download.state == .downloading {
             download.statusLine = "12.4 MB/s · 1 min left"
+        }
+    }
+}
+
+extension SeedData {
+    /// A quiet original drum and synth pattern, so the preview works offline.
+    private static func loop(at url: URL, bpm: Double, root: Double, variant: Int, seconds: Int) throws {
+        let rate = 12000.0
+        let count = Int((rate * 60 * 8 / bpm).rounded())
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
+        let output = try AVAudioFile(forWriting: url, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false
+        ])
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
+        let notes = [1.0,1.5,2,1,1.5,1,2,3]
+        let beat = 60 / bpm
+        for i in 0..<count {
+            let phase = Double(i) * 8 / Double(count)
+            let t = phase.truncatingRemainder(dividingBy: 1) * beat
+            let kick = sin(2 * .pi * (54 * t + 1.8 * (1 - exp(-45*t)))) * exp(-18*t)
+            let note = notes[(Int(phase) + variant) % notes.count] * root
+            let bass = sin(2 * .pi * note * t) * exp(-7*t) * min(1,t * 60)
+            let off = max(0, t - beat/2)
+            let hat = sin(23717 * off) * sin(5123 * off) * exp(-95*off)
+            buffer.floatChannelData![0][i] = Float(0.32 * kick + 0.18 * bass + 0.1 * hat)
+        }
+        let original = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: count))
+        var left = seconds * Int(rate)
+        var phrase = 0
+        while left > 0 {
+            // Vary the dynamics every eight beats, with a quiet break every 16 bars.
+            let levels: [Float] = [0.5, 0.67, 0.85, 1, 0.94, 0.42, 0.35, 0.65]
+            var gain = levels[(phrase + variant) % levels.count]
+            vDSP_vsmul(original, 1, &gain, buffer.floatChannelData![0], 1, vDSP_Length(count))
+            phrase += 1
+            buffer.frameLength = AVAudioFrameCount(min(left, count))
+            try output.write(from: buffer)
+            left -= count
         }
     }
 }

@@ -17,6 +17,8 @@ final class DownloadEngine {
         let errors: TextCollector
         var file: String?
         var cancelled = false
+        var drains = 0
+        var exitStatus: Int32?
     }
 
     private var running: [UUID: Running] = [:]
@@ -35,7 +37,7 @@ final class DownloadEngine {
     var runningCount: Int { running.count }
 
     /// `rateLimit` is the `--limit-rate` value for this download, or nil for no cap.
-    func start(_ download: Download, tools: ToolsManager, saveFolder: URL, rateLimit: String? = nil, context: ModelContext) {
+    func start(_ download: Download, session: YouTubeSession, tools: ToolsManager, saveFolder: URL, rateLimit: String? = nil, context: ModelContext) {
         let id = download.uuid
         guard running[id] == nil else { return }
 
@@ -64,7 +66,7 @@ final class DownloadEngine {
         process.arguments = download.options.arguments(
             saveFolder: stage.path, tempFolder: partial.path, ffmpegDirectory: tools.directory.path,
             squareCover: download.squareArt, rateLimit: rateLimit
-        ) + [download.urlString]
+        ) + session.arguments(for: download.urlString) + [download.urlString]
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = tools.directory.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
         environment["PYTHONUNBUFFERED"] = "1"
@@ -79,23 +81,31 @@ final class DownloadEngine {
         let errors = TextCollector()
         out.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; return }
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                let last = lines.flush()
+                DispatchQueue.main.async { [weak self] in
+                    if let last { self?.handle([last], for: id) }
+                    self?.ended(id)
+                }
+                return
+            }
             let complete = lines.append(data)
             if complete.isEmpty { return }
-            Task { @MainActor in self?.handle(complete, for: id) }
+            DispatchQueue.main.async { [weak self] in self?.handle(complete, for: id) }
         }
-        err.fileHandleForReading.readabilityHandler = { handle in
+        err.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; return }
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                DispatchQueue.main.async { [weak self] in self?.ended(id) }
+                return
+            }
             errors.append(data)
         }
         process.terminationHandler = { [weak self] finished in
             let status = finished.terminationStatus
-            Task { @MainActor in
-                // Let the last output lines arrive before reading the result.
-                try? await Task.sleep(for: .milliseconds(300))
-                self?.finish(id, status: status)
-            }
+            DispatchQueue.main.async { [weak self] in self?.ended(id, status: status) }
         }
 
         running[id] = Running(
@@ -139,6 +149,14 @@ final class DownloadEngine {
 
     // MARK: End
 
+    /// Only finalise once the process and both output pipes have finished.
+    private func ended(_ id: UUID, status: Int32? = nil) {
+        guard var run = running[id] else { return }
+        if let status { run.exitStatus = status } else { run.drains += 1 }
+        running[id] = run
+        if let code = run.exitStatus, run.drains == 2 { finish(id, status: code) }
+    }
+
     private func finish(_ id: UUID, status: Int32) {
         guard let run = running.removeValue(forKey: id) else { return }
         let download = run.download
@@ -163,11 +181,7 @@ final class DownloadEngine {
                 onChange?()
                 return
             } else {
-                download.filePath = ""
-                download.fileSize = 0
-                download.progress = 1
-                download.finishedAt = .now
-                download.state = .done
+                fail(download, "No output file was produced. Retry the download.", run.context)
             }
         } else {
             download.errorMessage = FailureMessage.from(run.errors.value)
@@ -197,7 +211,7 @@ final class DownloadEngine {
         var destination = folder.appending(path: name)
         if fm.fileExists(atPath: destination.path) {
             if replace {
-                if (try? fm.trashItem(at: destination, resultingItemURL: nil)) == nil { try? fm.removeItem(at: destination) }
+                do { try fm.trashItem(at: destination, resultingItemURL: nil) } catch { return nil }
             } else {
                 let free = DuplicateFinder.uniqueName(name) { fm.fileExists(atPath: folder.appending(path: $0).path) }
                 destination = folder.appending(path: free)

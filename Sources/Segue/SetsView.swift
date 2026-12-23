@@ -26,7 +26,12 @@ struct SetsView: View {
                 }
             }
         }
+        .sheet(isPresented: $model.showsGenerator) { Generator() }
         .toolbar {
+            ToolbarItem {
+                Button("Generate", systemImage: "sparkles") { model.showsGenerator = true }
+                    .help("Create a timed set")
+            }
             ToolbarItem {
                 Menu {
                     ForEach(sets) { set in
@@ -55,6 +60,7 @@ struct SetsView: View {
             ToolbarSpacer()
             ToolbarItem {
                 Menu("Export", systemImage: "square.and.arrow.up") {
+                    Button("Transition Notes…", systemImage: "doc.text") { model.exportNotes() }
                     Button("Playlist File…", systemImage: "music.note.list") { model.exportCurrentSet() }
                     Button("Folder with Music…", systemImage: "folder") { model.exportCurrentSetAsFolder() }
                 }
@@ -113,17 +119,39 @@ private struct SetDetail: View {
             }
         } else {
             VStack(spacing: 0) {
+                HStack {
+                    Text(set.name).font(.title.bold()).lineLimit(1)
+                    Spacer()
+                    Button("Undo order", systemImage: "arrow.uturn.backward") {
+                        set.trackIDs = set.previousOrder; set.previousOrder = []; model.saveChanges()
+                    }.disabled(set.previousOrder.isEmpty)
+                    Button("Duplicate") {
+                        let copy = model.createSet(named: set.name + " copy")
+                        copy.trackIDs = set.trackIDs; copy.bars = set.bars; copy.pins = set.pins
+                        model.saveChanges()
+                    }
+                    Picker("Overlap", selection: Binding(get: { set.bars }, set: { set.bars = $0; model.saveChanges() })) {
+                        ForEach([8,16,32], id: \.self) { Text("\($0) bars") }
+                    }.fixedSize()
+                }.padding(Space.margin)
                 summary
                     .padding(.horizontal, Space.margin)
                     .padding(.vertical, Space.md)
+                    .surface().padding(.horizontal, Space.margin).padding(.bottom, Space.md)
                     .gridProbe("set-summary", area: "sets", edge: nil)
                 Divider()
                 List(selection: $selected) {
                     ForEach(Array(tracks.enumerated()), id: \.element.uuid) { index, track in
-                        SetRow(index: index, track: track, previous: index > 0 ? tracks[index - 1] : nil)
+                        SetRow(pinned: set.pins.contains(track.uuid.uuidString), index: index, track: track, previous: index > 0 ? tracks[index - 1] : nil)
                             .tag(track.uuid)
                             .contextMenu {
-                                Button("Show in Crate") { model.crateSelection = track.uuid; model.sidebar = .crate }
+                                Button("Preview") { model.preview(track) }
+                                Button(set.pins.contains(track.uuid.uuidString) ? "Unpin" : "Pin position") {
+                                    let id = track.uuid.uuidString
+                                    if set.pins.contains(id) { set.pins.removeAll { $0 == id } } else { set.pins.append(id) }
+                                    model.saveChanges()
+                                }
+                                Button("Show in Crate") { model.showCrate(); model.crateSelection = track.uuid }
                                 if index > 0 {
                                     Button("Practise This Join") { model.practiseJoin(from: tracks[index - 1], to: track) }
                                 }
@@ -133,7 +161,7 @@ private struct SetDetail: View {
                     }
                     .onMove { model.moveTracks(in: set, from: $0, to: $1) }
                 }
-                .listStyle(.inset)
+                .listStyle(.inset).scrollContentBackground(.hidden)
                 .onDeleteCommand {
                     if let track = tracks.first(where: { $0.uuid == selected }) { model.remove(track, from: set) }
                 }
@@ -145,20 +173,21 @@ private struct SetDetail: View {
         let joins = SetPlanner.joins(of: items)
         let risky = joins.filter { $0.level == .risky }.count
         let bold = joins.filter { $0.level == .bold }.count
-        let seconds = SetPlanner.totalSeconds(items)
+        let unknown = joins.filter { $0.level == .unknown }.count
+        let seconds = SetPlanner.playingTime(items, bars: set.bars)
         let bpms = items.compactMap(\.bpm)
         return HStack(alignment: .center, spacing: Space.xl) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("\(tracks.count) \(tracks.count == 1 ? "track" : "tracks") · \(Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))")
+                Text("\(tracks.count) \(tracks.count == 1 ? "track" : "tracks") · ≈ \(Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))")
                     .font(.headline)
                 if let low = bpms.min(), let high = bpms.max() {
                     Text("\(low.formatted(.number.precision(.fractionLength(0)))) to \(high.formatted(.number.precision(.fractionLength(0)))) BPM")
                         .foregroundStyle(.secondary)
                 }
-                if risky + bold == 0 {
+                if risky + bold + unknown == 0 {
                     Label("Every join looks smooth", systemImage: "checkmark.circle").foregroundStyle(.secondary)
                 } else {
-                    Label("\(risky) risky, \(bold) bold \(risky + bold == 1 ? "join" : "joins")", systemImage: "exclamationmark.triangle")
+                    Label("\(risky) risky, \(bold) bold, \(unknown) unknown", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -182,7 +211,7 @@ private struct EnergyLine: View {
                     .foregroundStyle(.tint)
             }
             .chartYScale(domain: .automatic(includesZero: false))
-            .chartXScale(domain: 1...max(points.count, 2))
+            .chartXScale(domain: 1...max(items.count, 2))
             .chartXAxis { AxisMarks(values: .stride(by: points.count > 12 ? 4 : 1)) }
             .accessibilityLabel("Tempo of each track in the set")
         }
@@ -191,6 +220,7 @@ private struct EnergyLine: View {
 
 private struct SetRow: View {
     @Environment(AppModel.self) private var model
+    let pinned: Bool
     let index: Int
     let track: Track
     let previous: Track?
@@ -198,6 +228,8 @@ private struct SetRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                if pinned { Image(systemName: "pin.fill").foregroundStyle(Palette.accentText) }
+                if !track.fileExists { Button("Relink") { model.relink(track) } }
                 Text("\(index + 1)").foregroundStyle(.secondary).monospacedDigit().frame(width: Space.xxl, alignment: .trailing)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(track.title).font(.body.weight(.medium)).lineLimit(1)
@@ -240,6 +272,7 @@ private struct SetRow: View {
         case .smooth: "checkmark.circle"
         case .bold: "exclamationmark.circle"
         case .risky: "exclamationmark.triangle"
+        case .unknown: "questionmark.circle"
         }
     }
 }
@@ -293,5 +326,78 @@ struct AddToSetSheet: View {
         }
         .frame(width: 520, height: 520)
         .noInitialFocus()
+    }
+}
+
+struct Generator: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var minutes = 30
+    @State private var bars = 16
+    @State private var flow = SetFlow.rise
+    @State private var genre = ""
+    @State private var name = ""
+    @State private var busy = false
+    @State private var message = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.lg) {
+            Text("Generate a set").font(.title.bold())
+            Text("Use available tracks with tempo, key and duration. Allow for overlapping phrases in 4/4.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Grid(alignment: .leading, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
+                GridRow { Text("Name"); TextField("New set", text: $name) }
+                GridRow {
+                    Text("Length")
+                    Picker("Length", selection: $minutes) {
+                        ForEach([15,30,45,60], id: \.self) { Text("\($0) min") }
+                    }.labelsHidden().pickerStyle(.segmented)
+                }
+                GridRow {
+                    Text("Tempo")
+                    Picker("Tempo", selection: $flow) {
+                        ForEach(SetFlow.allCases, id: \.self) { Text($0.rawValue) }
+                    }.labelsHidden().pickerStyle(.segmented)
+                }
+                GridRow {
+                    Text("Overlap")
+                    Picker("Overlap", selection: $bars) {
+                        ForEach([8,16,32], id: \.self) { Text("\($0) bars") }
+                    }.labelsHidden().pickerStyle(.segmented)
+                }
+                GridRow {
+                    Text("Genre")
+                    Picker("Genre", selection: $genre) {
+                        Text("Any genre").tag("")
+                        ForEach(Set(model.tracks.map(\.shownGenre)).sorted().filter { !$0.isEmpty }, id: \.self) { Text($0) }
+                    }.labelsHidden()
+                }
+            }.disabled(busy)
+            if !message.isEmpty { Text(message).foregroundStyle(.orange) }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+                Button(busy ? "Building…" : "Create set") { generate() }.disabled(busy).keyboardShortcut(.defaultAction)
+            }
+        }.padding(Space.xxl).frame(width: 464).interactiveDismissDisabled(busy)
+    }
+
+    private func generate() {
+        let pool = model.tracks.filter { genre.isEmpty || genre == $0.shownGenre }.map(\.setItem)
+        busy = true
+        Task {
+            let plan = await Task.detached(priority: .userInitiated) { [minutes, bars, flow] in
+                SetPlanner.generate(pool.filter { FileManager.default.isReadableFile(atPath: $0.path) },
+                                    minutes: minutes, bars: bars, flow: flow)
+            }.value
+            busy = false
+            guard plan.count > 1 else { message = "Add at least two playable tracks with key, tempo and duration that fit the session."; return }
+            let set = model.createSet(named: name.isEmpty ? "\(minutes) min · \(flow.rawValue)" : name)
+            set.bars = bars
+            set.trackIDs = plan.map(\.id)
+            model.saveChanges()
+            model.setStatus = "Approx. \(StatusText.duration(SetPlanner.playingTime(plan, bars: bars))) · target \(minutes) min"
+            dismiss()
+        }
     }
 }

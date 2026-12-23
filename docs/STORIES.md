@@ -544,6 +544,7 @@ Acceptance:
 - [unit] The genre is the most-used specific tag of a strong match; the artist must match; broad tags only when nothing else exists.
 - [self] Only tracks with an artist and no genre are looked up; a genre already there is never replaced; only artist and title are sent.
 - [snap] The Genres tab says what is sent and where, before anything is sent.
+- [self] A lookup that fails says MusicBrainz could not be reached, not that no genre was found.
 UX:
 - Flow: Tidy Crate -> Genres tab -> Find Genres (one song a second, Stop at any time)
 - Surface: same sheet, third tab

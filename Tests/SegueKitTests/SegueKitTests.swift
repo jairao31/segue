@@ -3,6 +3,18 @@ import Testing
 @testable import SegueKit
 
 @Suite("Links") struct LinkTests {
+    @Test func browserOptIn() {
+        let url = "https://music.youtube.com/watch?v=JseJETvMtHY"
+        #expect(YouTubeSession.off.arguments(for: url).isEmpty)
+        for browser in [YouTubeSession.chrome, .brave] {
+            #expect(browser.arguments(for: url) == ["--cookies-from-browser", browser.rawValue])
+            for other in ["https://youtube.com.example.org", "https://example.org", "http://youtube.com", "https://youtube.com@evil.example"] {
+                #expect(browser.arguments(for: other).isEmpty)
+            }
+        }
+        #expect(FailureMessage.from("Sign in to confirm you’re not a bot").contains("verification"))
+    }
+
     @Test("One video id from many forms", arguments: [
         "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
         "https://youtu.be/aqz-KE-bpKQ",
@@ -715,7 +727,7 @@ private enum Synth {
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "10A", 126)).level == .bold)
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "2B", 126)).level == .risky)
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "8A", 140)).level == .risky)
-        #expect(SetPlanner.join(from: item("a", nil, 124), to: item("b", "8A", 124)).level == .risky)
+        #expect(SetPlanner.join(from: item("a", nil, 124), to: item("b", "8A", 124)).level == .unknown)
         #expect(SetPlanner.join(from: item("a", "8A", 124), to: item("b", "9A", 126)).bpmDifference == 2)
     }
 

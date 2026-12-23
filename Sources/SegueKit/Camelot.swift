@@ -160,7 +160,7 @@ public enum TempoMatch {
 
     /// How far `other` is from `base`, in percent of `base`. Nil when either tempo is missing.
     public static func percent(from base: Double?, to other: Double?) -> Double? {
-        guard let base, let other, base > 0, other > 0 else { return nil }
+        guard let base, let other, base.isFinite, other.isFinite, base > 0, other > 0 else { return nil }
         return abs(other - base) / base * 100
     }
 }
@@ -185,12 +185,19 @@ public struct MixSuggestion: Equatable, Sendable {
     public let bpmDifference: Double?
     public let tempoPercent: Double?
 
+    /// A relative ranking for practice, not a probability.
+    public var score: Int? {
+        guard let gap = tempoPercent else { return nil }
+        let penalty = move == .sameKey ? 0 : (move.isCompatible ? 6 : 22)
+        return max(0, 100 - penalty - Int(min(100, gap * 6).rounded()))
+    }
+
     /// True when the tempo gap is more than `TempoMatch.comfortablePercent`.
     public var tempoIsFar: Bool { (tempoPercent ?? 0) > TempoMatch.comfortablePercent }
 }
 
 public enum MixFinder {
-    /// Tracks that fit `track`. Safe moves come first, then the advanced ones when asked.
+    /// Keep basic and advanced moves separate, then prefer playable tempo gaps.
     /// Inside each group the nearest tempo comes first; unknown tempos go last.
     public static func suggestions(for track: MixCandidate, in all: [MixCandidate], includeAdvanced: Bool = true) -> [MixSuggestion] {
         guard let key = track.key else { return [] }
@@ -204,7 +211,9 @@ public enum MixFinder {
         }
         return found.sorted {
             if $0.move.isCompatible != $1.move.isCompatible { return $0.move.isCompatible }
-            if $0.move.rank != $1.move.rank { return $0.move.rank < $1.move.rank }
+            if $0.tempoPercent == nil || $1.tempoPercent == nil { return $0.tempoPercent != nil }
+            if $0.tempoIsFar != $1.tempoIsFar { return !$0.tempoIsFar }
+            if $0.score != $1.score { return ($0.score ?? 0) > ($1.score ?? 0) }
             return ($0.tempoPercent ?? .infinity) < ($1.tempoPercent ?? .infinity)
         }
     }
@@ -221,16 +230,23 @@ public enum PracticePair {
     public static func pick<G: RandomNumberGenerator>(
         from all: [MixCandidate], maxPercent: Double = 3, using generator: inout G
     ) -> (MixCandidate, MixCandidate)? {
-        let usable = all.filter { $0.key != nil && $0.bpm != nil }
-        var pairs: [(MixCandidate, MixCandidate)] = []
-        for i in usable.indices {
-            for j in usable.indices where j > i {
-                let a = usable[i], b = usable[j]
-                guard let move = MixMove.between(a.key!, b.key!), move.isCompatible,
-                      let percent = TempoMatch.percent(from: a.bpm, to: b.bpm), percent <= maxPercent else { continue }
-                pairs.append((a, b))
+        // Shuffle once. A sorted tempo window rules out most of the library
+        // without ever allocating an array of all possible pairs.
+        let usable = all.filter { $0.key != nil && ($0.bpm ?? 0) > 0 }.sorted { $0.bpm! < $1.bpm! }
+        guard usable.count > 1 else { return nil }
+        for i in usable.indices.shuffled(using: &generator) {
+            let a = usable[i]
+            var match: MixCandidate?
+            var seen = 0
+            for j in (i + 1)..<usable.count {
+                let b = usable[j]
+                guard let gap = TempoMatch.percent(from: a.bpm, to: b.bpm), gap <= maxPercent else { break }
+                guard MixMove.between(a.key!, b.key!)?.isCompatible == true else { continue }
+                seen += 1
+                if Int.random(in: 0..<seen, using: &generator) == 0 { match = b }
             }
+            if let match { return (a, match) }
         }
-        return pairs.randomElement(using: &generator)
+        return nil
     }
 }

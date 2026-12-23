@@ -9,19 +9,32 @@ struct ContentView: View {
     var activeCount: Int { all.filter { $0.state.isActive }.count }
 
     var body: some View {
+        @Bindable var model = model
         Group {
             if model.tools.state != .ready || model.showSetupPreview {
                 SetupView()
             } else {
                 NavigationSplitView {
-                    sidebar
+                    SideRail(count: activeCount)
                 } detail: {
-                    switch model.sidebar ?? .home {
-                    case .home: HomeView()
-                    case .crate: CrateView()
-                    case .learn: LearnView()
-                    case .sets: SetsView()
-                    }
+                    Group {
+                        switch model.sidebar ?? .studio {
+                        case .studio: StudioView()
+                        case .practice: PracticeView()
+                        case .review: ReviewView()
+                        case .home: HomeView()
+                        case .crate: CrateView()
+                        case .learn: LearnView()
+                        case .sets: SetsView()
+                        }
+                    }.background(StudioStyle.floor.ignoresSafeArea())
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) { MonitorBar(player: model.player) }
+                .sheet(item: $model.editingTrack) { TrackEditor(track: $0) }
+                .alert("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
+                    Button("OK") { model.problem = nil }
+                } message: {
+                    Text(model.problem ?? "")
                 }
             }
         }
@@ -32,21 +45,10 @@ struct ContentView: View {
             if !Store.isOverridden { model.analysePending() }
             SeedData.insertIfRequested(into: model)
             SelfTest.runIfRequested(model: model)
+            StudioCheck.runIfRequested(model)
             RealCheck.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
-    }
-}
-
-extension ContentView {
-    var sidebar: some View {
-        @Bindable var model = model
-        return List(SidebarItem.allCases, selection: $model.sidebar) { page in
-            Label(page.title, systemImage: page.symbol)
-                .badge(page == .home ? activeCount : 0)
-                .tag(page)
-        }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 212)
     }
 }
 

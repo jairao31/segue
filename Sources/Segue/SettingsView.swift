@@ -103,6 +103,8 @@ struct GeneralSettings: View {
             Picker("Audio format", selection: $composer.options.audioFormat) {
                 ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
             }
+            Text("M4A preserves AAC when available. MP3 bitrate is the output setting and cannot restore detail missing from the source.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
