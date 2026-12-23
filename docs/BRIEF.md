@@ -9,7 +9,7 @@ Build order, chosen by Jai (updated 2026-12-03):
 2. **Analyse our own tracks.** Segue detects key and BPM for every track it adds, on this Mac. No rekordbox import: rekordbox only exports a whole collection, so Jai chose analysis inside Segue instead.
 3. **Learning.** A small glossary and short practice exercises for each pair.
 4. **Sets.** Order a playlist by key and tempo flow and export it to rekordbox.
-Out of scope for now: waveforms, energy ratings, automatic cue points, playing audio inside Segue, and any change to the rekordbox library (Segue only reads from it).
+Segue plays audio, draws waveforms with 8-bar phrases, scores energy, and remembers practice. Out of scope for now: automatic cue points, daily backups, and any change to the rekordbox library (Segue only reads from it).
 
 ## Replaces
 Save4K (and pasting links into websites or yt-dlp in Terminal).

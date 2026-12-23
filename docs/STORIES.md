@@ -552,6 +552,57 @@ UX:
 - Words: "Find Genres", "Stop"
 Status: done
 
+### S-052 Resume a playlist after quitting
+As the user, I quit in the middle of a playlist and carry on the next time.
+Acceptance:
+- [self] Unfinished downloads are marked, half-made files are removed, and Resume finishes them.
+- [manual] Quitting with running downloads asks first. Closing the window keeps them going.
+Status: done
+
+### S-053 See energy and trustworthy keys
+As the user, I see each track's energy and which keys need a check by ear.
+Screens: crate-light.png, crate-dark.png
+Acceptance:
+- [unit] A loud, busy track scores higher than a calm one. Two ways of listening that agree count as sure.
+- [self] Older automatic keys are replaced once; keys and energy someone chose stay.
+Status: done
+
+### S-054 See phrases on the waveform
+As the user, I see every 8 bars and where the music changes, and jump between them.
+Screens: practice-light.png, review-dark.png
+Acceptance:
+- [unit] Phrases start where the music changes.
+- [snap] Both decks show their waveform with the mix zone shaded.
+Status: done
+
+### S-055 Practise what was hard
+As the user, I get badly rated pairs back and see my progress by week.
+Screens: practice-dark.png, studio-light.png
+Acceptance:
+- [unit] A hard pair is due the next day. Every good attempt waits longer, up to 90 days.
+- [self] Next Pair opens a due pair first.
+Status: done
+
+### S-056 Change a deck's track by searching
+Screens: track-picker-light.png, track-picker-dark.png
+Acceptance:
+- [snap] Tracks that fit the other deck come first with the reason. Search covers title and artist.
+Status: done
+
+### S-057 Edit several tracks at once
+Screens: batch-editor-light.png, batch-editor-dark.png
+Acceptance:
+- [self] Empty fields stay as they are, and tags are added without repeats.
+Status: done
+
+### S-058 Get the songs of a DJ set
+As the user, I paste a link to a DJ set and download the songs I pick.
+Screens: set-link-light.png, set-finder-light.png, set-finder-dark.png
+Acceptance:
+- [unit] Songs are read from chapters or the description, timed or numbered.
+- [self] Unknown songs are marked, covers are not chosen, and the chosen songs land in a collection named after the set.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

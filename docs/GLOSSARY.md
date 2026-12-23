@@ -37,6 +37,10 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Mix Finder | The list of Tracks that mix well with the selected one | Suggestions, Matches |
 | Compatible | Safe to mix by key: same key, one step either way, or the A/B switch | matching |
 | Energy Boost | Advanced move: up two steps (8A to 10A) | key boost |
+| Energy | How hard a Track pushes, 1 (calm) to 10 (peak time), worked out from its sound | intensity, power |
+| Phrase | 8 bars (32 beats); most dance music changes on these lines | section, block |
+| Mix zone | The shaded part of a waveform where two Tracks overlap | blend area |
+| Songs in a set | The list a DJ set's page gives, each matched with a recording | tracklist, setlist |
 | Practice Pair | Two Tracks with close tempos and compatible keys, for beatmatching practice | exercise, match |
 | Tidy Crate | The window that cleans names, finds songs added twice and fills in genres. It changes what the Crate shows, never the files | organise, fix, repair |
 | Clean Names | Remove junk like [FREE DL] from track names and split "Artist - Title". The old names are kept | rename, fix names |

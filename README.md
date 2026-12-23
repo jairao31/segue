@@ -24,13 +24,19 @@ The Studio dashboard links the Crate, Practice, Sets and Review. Preview audio w
 
 **Downloads**
 - Paste a video or playlist link and save it as audio (MP3 or M4A) or video (MP4).
-- Download a whole playlist or only the tracks you pick, with pause, cancel and retry.
+- Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Quit halfway and resume it later.
+- Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
 
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
-- Analyses key and BPM on your Mac.
+- Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
+- Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
+
+**Practice**
+- Waveforms show every 8 bars, where the music changes, and a good place to start the next track.
+- Rate each mix. Hard pairs come back the next day, and good ones wait longer. A chart shows your weeks.
 
 **Learn**
 - A clickable guide to the Pioneer DJ DDJ-FLX4.
@@ -97,7 +103,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 
 | Task | Command |
 | --- | --- |
-| Unit tests | `swift test --scratch-path ~/Library/Developer/Segue/test-build` |
+| Unit tests | `swift test -c release -Xswiftc -enable-testing --scratch-path ~/Library/Developer/Segue/test-release` |
 | Self-test of the installed app, on a temporary database | `tools/selftest.sh` |
 | Screenshots of every page, light and dark | `tools/snap.sh` |
 | Layout checks | `tools/grid-lint.sh` |
@@ -108,7 +114,10 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 
 ## Known limits
 
-- Key detection is an estimate. On the 27 tracks it was tuned with, it matched rekordbox on 17, so check keys by ear.
+- Key detection is an estimate. On the 25 tracks it was tuned with, it matched rekordbox on 22, and other music may do worse. Keys marked with "?" need a check by ear.
+- Energy has no agreed scale. Use it to sort your own tracks.
+- Phrase lines assume 4/4 music with a steady tempo.
+- A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in or refuse a download, more often on some networks.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
