@@ -74,9 +74,9 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 | --- | --- |
 | ![Set order with a tempo curve and notes on each join](docs/images/sets.png) | ![Waveform of a recording with phrase marks and a field for notes](docs/images/review.png) |
 
-| Learn | |
+| Learn | Watched Folders |
 | --- | --- |
-| ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) | |
+| ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) | ![List of music subfolders with checkboxes, song counts and how many are new](docs/images/watched-folders.png) |
 
 Shown in dark mode with sample tracks and simulated downloads. Segue also has a light mode and a choice of accent colors, and fits half a screen beside rekordbox.
 

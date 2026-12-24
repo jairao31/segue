@@ -22,6 +22,9 @@ enum SeedData {
         // Real files, so "Show in Finder" is enabled for the done rows.
         let folder = Store.url.deletingLastPathComponent().appendingPathComponent("audio-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A short path, because the Watched Folders sheet shows it.
+        let music = Store.url.deletingLastPathComponent().appending(path: "Segue-sample/DJ Music")
+        try? FileManager.default.removeItem(at: music)
         func file(_ name: String, bytes: Int) -> String {
             let url = folder.appending(path: name)
             try? Data(count: bytes).write(to: url)
@@ -95,7 +98,7 @@ enum SeedData {
         let real = ProcessInfo.processInfo.environment["SEGUE_SEED_MUSIC"].map { AppModel.audioFiles(in: URL(fileURLWithPath: $0)) } ?? []
         for (index, item) in sampleTracks.enumerated() {
             // One subfolder for each genre, like a music folder, for the Watched Folders sheet.
-            let genreFolder = folder.appending(path: "DJ Music/\(item.2.isEmpty ? "Unsorted" : item.2)")
+            let genreFolder = music.appending(path: item.2.isEmpty ? "Unsorted" : item.2)
             try? FileManager.default.createDirectory(at: genreFolder, withIntermediateDirectories: true)
             let path = index < real.count ? URL(fileURLWithPath: real[index]) : genreFolder.appending(path: item.0 + ".wav")
             if index >= real.count { try? loop(at: path, bpm: item.4 > 0 ? item.4 : 120, root: roots[index % roots.count], variant: index, seconds: item.5) }
@@ -108,7 +111,7 @@ enum SeedData {
         }
         // Songs that are in the folder and not in the Crate yet.
         for (name, count) in [("Deep House", 2), ("Practice Loops", 6)] {
-            let place = folder.appending(path: "DJ Music/\(name)")
+            let place = music.appending(path: name)
             try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
             for number in 1...count { try? Data(count: 1000).write(to: place.appending(path: "Sample \(number).mp3")) }
         }
