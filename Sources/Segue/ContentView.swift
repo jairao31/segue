@@ -47,7 +47,7 @@ struct ContentView: View {
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width < 980 } action: { model.isNarrow = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width < 1080 } action: { model.lacksMixFinderRoom = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { model.lacksMixFinderRoom = $0 }
         .task {
             StubTools.installIfRequested(into: model.tools.directory)
             await model.tools.prepare()

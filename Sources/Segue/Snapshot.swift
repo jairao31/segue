@@ -123,6 +123,8 @@ enum Snapshot {
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
                 ("crate-busy", .crate, { model.crateStatus = "Analysing 197 of 549…" }, { model.crateStatus = nil }),
+                // The selected track stays in place while the matches under it scroll.
+                ("crate-scrolled", .crate, { scrollMixFinder(to: 400) }, { scrollMixFinder(to: 0) }),
                 ("watched-folders", .crate, { model.showsWatchedFolders = true }, { model.showsWatchedFolders = false }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"
@@ -214,6 +216,17 @@ enum Snapshot {
             print("\(min(heights.last ?? 0, during.last ?? 0) >= 67 ? "PASS" : "FAIL") first-download \(run): row heights \(heights), \(stateThen) \(during)")
             model.remove(item, trashFile: true)
         }
+    }
+
+    /// Scrolls the list in the Mix Finder, which is the scroll view furthest to the right.
+    private static func scrollMixFinder(to y: CGFloat) {
+        func scrollViews(in view: NSView) -> [NSScrollView] {
+            ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
+        }
+        guard let content = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet })?.contentView,
+              let list = scrollViews(in: content).max(by: { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }) else { return }
+        list.contentView.scroll(to: NSPoint(x: 0, y: y))
+        list.reflectScrolledClipView(list.contentView)
     }
 
     /// Captures the real window with screencapture, so glass, sidebars, and

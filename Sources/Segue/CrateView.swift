@@ -27,6 +27,8 @@ struct CrateView: View {
         })
     }
 
+    private static let mixFinderWidth = Space.margin * 20
+
     var body: some View {
         @Bindable var model = model
         let shown = rows
@@ -69,11 +71,12 @@ struct CrateView: View {
             }
         }
         .searchable(text: $model.crateFilter.search, prompt: "Title, artist, genre or tag")
+        // The field sits above the Mix Finder with a small margin on each side, so their edges line up.
+        .toolbarSearchWidth(model.showsMixFinder && !model.lacksMixFinderRoom ? Self.mixFinderWidth - Space.lg : nil)
         .inspector(isPresented: Binding(get: { model.showsMixFinder && !model.lacksMixFinderRoom },
                                          set: { if !model.lacksMixFinderRoom { model.showsMixFinder = $0 } })) {
             MixFinderPanel()
-                // As wide as the search field above it, so their edges line up.
-                .inspectorColumnWidth(Space.margin * 17)
+                .inspectorColumnWidth(Self.mixFinderWidth)
         }
         .toolbar {
             ToolbarItem {
@@ -305,29 +308,46 @@ struct MixFinderPanel: View {
 
     var body: some View {
         let selected = tracks.first { $0.uuid == model.crateSelection }
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.lg) {
-                if let selected {
+        let found = selected.map { $0.key == nil ? [] : model.suggestions(for: $0, includeAdvanced: true) } ?? []
+        let safe = found.filter { $0.move.isCompatible }
+        let bold = found.filter { !$0.move.isCompatible }
+        VStack(spacing: 0) {
+            // The selected track and the list's controls stay put. Only what is below them scrolls.
+            if let selected {
+                VStack(alignment: .leading, spacing: Space.md) {
                     header(selected)
                     headerActions(selected)
-                    suggestions(for: selected)
-                } else {
-                    ContentUnavailableView("Pick a Track", systemImage: "arrow.left.arrow.right",
-                                           description: Text("Select a track to see what mixes with it."))
-                        .frame(maxWidth: .infinity)
+                    if selected.key != nil { tabs(safe: safe.count, bold: bold.count) }
                 }
+                .padding(Space.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Divider()
-                DisclosureGroup("Key Wheel", isExpanded: $wheelOpen) {
-                    CamelotWheel(base: model.wheelKey ?? selected?.key, chosen: model.wheelKey) { model.chooseWheelKey($0) }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Space.sm)
-                        .gridProbe("wheel", area: "crate", edge: nil)
-                }
-                .font(.headline)
-                Divider()
-                practice
             }
-            .padding(Space.lg)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    if let selected {
+                        notices(selected)
+                        suggestions(for: selected, shown: tab == .safe ? safe : bold)
+                    } else {
+                        ContentUnavailableView("Pick a Track", systemImage: "arrow.left.arrow.right",
+                                               description: Text("Select a track to see what mixes with it."))
+                            .frame(maxWidth: .infinity)
+                    }
+                    Divider()
+                    DisclosureGroup("Key Wheel", isExpanded: $wheelOpen) {
+                        CamelotWheel(base: model.wheelKey ?? selected?.key, chosen: model.wheelKey) { model.chooseWheelKey($0) }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Space.sm)
+                            .gridProbe("wheel", area: "crate", edge: nil)
+                    }
+                    .font(.headline)
+                    Divider()
+                    practice
+                }
+                .padding(Space.lg)
+            }
+            // A new track, tab or ranking starts at the best match again.
+            .id("\(selected?.uuid.uuidString ?? "")-\(tab.rawValue)-\(model.mixMode.rawValue)")
         }
     }
 
@@ -351,27 +371,39 @@ struct MixFinderPanel: View {
 
     private func headerActions(_ track: Track) -> some View {
         @Bindable var model = model
-        return VStack(alignment: .leading, spacing: Space.md) {
-            HStack {
-                Button("Listen", systemImage: "play.fill") { model.preview(track) }.buttonStyle(.borderedProminent)
-                Button("Edit") { model.editingTrack = track }
-                Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
-                    track.favourite.toggle(); model.saveChanges()
-                }.labelStyle(.iconOnly)
-            }
-            if !track.fileExists { Button("File missing · Relink…") { model.relink(track) } }
-            if track.keyIsUnsure {
-                Label("Segue is not sure of this key. Check it by ear.", systemImage: "ear").font(.callout).foregroundStyle(.secondary)
-            }
-            if !track.notes.isEmpty { Text(track.notes).font(.callout).lineLimit(3) }
+        return HStack {
+            Button("Listen", systemImage: "play.fill") { model.preview(track) }.buttonStyle(.borderedProminent)
+            Button("Edit") { model.editingTrack = track }
+            Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
+                track.favourite.toggle(); model.saveChanges()
+            }.labelStyle(.iconOnly)
+            Spacer(minLength: Space.sm)
             Picker("Rank by", selection: $model.mixMode) {
                 ForEach(MixMode.allCases, id: \.self) { Text($0.rawValue) }
-            }
+            }.fixedSize()
         }
     }
 
+    private func tabs(safe: Int, bold: Int) -> some View {
+        Picker("Show", selection: $tab) {
+            Text("Mixes Well (\(safe))").tag(Tab.safe)
+            Text("Bold Moves (\(bold))").tag(Tab.bold)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+
     @ViewBuilder
-    private func suggestions(for track: Track) -> some View {
+    private func notices(_ track: Track) -> some View {
+        if !track.fileExists { Button("File missing · Relink…") { model.relink(track) } }
+        if track.keyIsUnsure {
+            Label("Segue is not sure of this key. Check it by ear.", systemImage: "ear").font(.callout).foregroundStyle(.secondary)
+        }
+        if !track.notes.isEmpty { Text(track.notes).font(.callout).lineLimit(3) }
+    }
+
+    @ViewBuilder
+    private func suggestions(for track: Track, shown: [MixSuggestion]) -> some View {
         if track.key == nil, model.analysingIDs.contains(track.uuid) {
             HStack(spacing: Space.sm) {
                 ProgressView().controlSize(.small)
@@ -381,17 +413,7 @@ struct MixFinderPanel: View {
             Label("This track has no key, so Segue cannot find mixes for it.", systemImage: "questionmark.circle")
                 .foregroundStyle(.secondary)
         } else {
-            let found = model.suggestions(for: track, includeAdvanced: true)
             let byID = Dictionary(uniqueKeysWithValues: tracks.map { ($0.uuid.uuidString, $0) })
-            let safe = found.filter { $0.move.isCompatible }
-            let bold = found.filter { !$0.move.isCompatible }
-            let shown = tab == .safe ? safe : bold
-            Picker("Show", selection: $tab) {
-                Text("Mixes Well (\(safe.count))").tag(Tab.safe)
-                Text("Bold Moves (\(bold.count))").tag(Tab.bold)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             Text(tab == .safe ? "Same key, or one step on the wheel. Easy to blend."
                               : "Changes the mood. Try these by ear.")
                 .font(.callout).foregroundStyle(.secondary)

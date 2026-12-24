@@ -75,3 +75,55 @@ private struct WindowHook: NSViewRepresentable {
         }
     }
 }
+
+extension View {
+    /// Sets the width of the search field in the window's toolbar, or leaves it to macOS with nil. SwiftUI has no setting for it.
+    func toolbarSearchWidth(_ width: CGFloat?) -> some View {
+        background(ToolbarSearchWidth(width: width).accessibilityHidden(true))
+    }
+}
+
+private struct ToolbarSearchWidth: NSViewRepresentable {
+    let width: CGFloat?
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) {
+        view.width = width
+        view.apply()
+    }
+
+    final class Probe: NSView {
+        var width: CGFloat?
+        private var constraint: NSLayoutConstraint?
+        private var observer: (any NSObjectProtocol)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard window != nil else { return }
+            // SwiftUI adds the field to the toolbar after this view is in the window.
+            observer = NotificationCenter.default.addObserver(forName: NSToolbar.willAddItemNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.apply() }
+            }
+            Task { @MainActor [weak self] in self?.apply() }
+        }
+
+        func apply() {
+            let field = window?.toolbar?.items.lazy.compactMap { $0 as? NSSearchToolbarItem }.first?.searchField
+            // SwiftUI resets the item's preferredWidthForSearchField, so this sets the width of the view that holds the field.
+            guard let holder = field?.superview, let width else {
+                constraint?.isActive = false
+                constraint = nil
+                return
+            }
+            if constraint?.firstItem === holder, constraint?.isActive == true {
+                constraint?.constant = width
+            } else {
+                constraint?.isActive = false
+                constraint = holder.widthAnchor.constraint(equalToConstant: width)
+                constraint?.isActive = true
+            }
+        }
+    }
+}
