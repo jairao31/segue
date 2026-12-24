@@ -259,6 +259,8 @@ final class AppModel {
     var practiceMessage: String?
     var showsMixFinder = true
     /// Too narrow for the Crate and the Mix Finder side by side.
+    var lacksMixFinderRoom = false
+    /// Too narrow for two decks side by side.
     var isNarrow = false
     /// The set open on the Sets page.
     var currentSetID: UUID?

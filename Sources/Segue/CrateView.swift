@@ -68,10 +68,11 @@ struct CrateView: View {
             }
         }
         .searchable(text: $model.crateFilter.search, prompt: "Title, artist, genre or tag")
-        .inspector(isPresented: Binding(get: { model.showsMixFinder && !model.isNarrow },
-                                         set: { if !model.isNarrow { model.showsMixFinder = $0 } })) {
+        .inspector(isPresented: Binding(get: { model.showsMixFinder && !model.lacksMixFinderRoom },
+                                         set: { if !model.lacksMixFinderRoom { model.showsMixFinder = $0 } })) {
             MixFinderPanel()
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
+                // As wide as the search field above it, so their edges line up.
+                .inspectorColumnWidth(Space.margin * 17)
         }
         .toolbar {
             ToolbarItem {
@@ -111,8 +112,8 @@ struct CrateView: View {
             ToolbarSpacer()
             ToolbarItem {
                 Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
-                    .disabled(model.isNarrow)
-                    .help(model.isNarrow ? "Make the window wider to see the Mix Finder" : "Show or hide the Mix Finder")
+                    .disabled(model.lacksMixFinderRoom)
+                    .help(model.lacksMixFinderRoom ? "Make the window wider to see the Mix Finder" : "Show or hide the Mix Finder")
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
