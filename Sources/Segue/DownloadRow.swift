@@ -5,6 +5,8 @@ import SegueKit
 
 /// One download in the Queue.
 struct DownloadRow: View {
+    /// Room for the tallest row: a title, a status, and a progress bar, with the space around them.
+    static let minHeight = Space.section * 2 + Space.xs
     @Environment(AppModel.self) private var model
     let download: Download
     var body: some View {

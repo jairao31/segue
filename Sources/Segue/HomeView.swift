@@ -106,7 +106,12 @@ struct HomeView: View {
                             }
                         }
                     }
-                }.scrollContentBackground(.hidden)
+                }
+                .scrollContentBackground(.hidden)
+                // Without this, a row that moves to Finished in a new list keeps the default 24 points and is cut off.
+                // The list can keep this number as it is, so it has to fit the tallest row.
+                .environment(\.defaultMinListRowHeight, DownloadRow.minHeight)
+                .environment(\.defaultMinListHeaderHeight, Space.xl + Space.sm)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

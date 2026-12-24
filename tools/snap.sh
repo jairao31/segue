@@ -14,4 +14,4 @@ rm -f $store $store-shm $store-wal $store.practice.json
 rm -rf $shots
 rm -rf /tmp/Segue-stub-tools
 SEGUE_STUB_TOOLS=1 SEGUE_TOOLS_DIR=/tmp/Segue-stub-tools SEGUE_SAVE_DIR=/tmp/Segue-seed-files \
-  APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots $app "$@"
+  APP_STORE=$store APP_SEED=${APP_SEED:-1} APP_SNAPSHOT=$shots $app "$@"

@@ -8,6 +8,7 @@ import SwiftUI
 /// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
 /// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
 /// APP_SNAPSHOT_PAGES=home,tools-setup limits the pages. Add "settings" to include Settings.
+/// APP_SEED=0 APP_SNAPSHOT_PAGES=first-download tools/snap.sh checks the first download of a fresh app.
 /// Add APP_ACCENT=<id> to see the pages in another accent.
 enum Snapshot {
     static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
@@ -38,6 +39,10 @@ enum Snapshot {
                 if let window { before = window.frame }
                 window?.setContentSize(NSSize(width: size[0], height: size[1]))
                 try? await Task.sleep(for: .seconds(0.5))
+            }
+            // Needs an empty store (no APP_SEED): the first download of a fresh app, three times over.
+            if only?.contains("first-download") == true {
+                await firstDownload(model, dir: dir)
             }
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
@@ -173,6 +178,39 @@ enum Snapshot {
             // An open sheet refuses terminate, and the run would wait forever.
             for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
             NSApp.terminate(nil)
+        }
+    }
+
+    /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
+    private static func firstDownload(_ model: AppModel, dir: String) async {
+        func table(in view: NSView?) -> NSTableView? {
+            guard let view else { return nil }
+            if let table = view as? NSTableView, table.enclosingScrollView?.frame.width ?? 0 > 400 { return table }
+            return view.subviews.lazy.compactMap { table(in: $0) }.first
+        }
+        model.sidebar = .home
+        model.composer.options.kind = .audio
+        for run in 1...3 {
+            try? await Task.sleep(for: .seconds(0.6))
+            model.composer.text = "https://\(run == 2 ? "www" : "music").youtube.com/watch?v=stubfirst\(run)"
+            model.composer.lookUpNow()
+            for _ in 0..<50 where !model.composer.canDownload { try? await Task.sleep(for: .milliseconds(100)) }
+            guard let item = model.startDownloadFromComposer() else { print("SNAPSHOT first-download did not start"); return }
+            func rows() -> [Int] {
+                let list = table(in: NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.contentView)
+                return (0..<(list?.numberOfRows ?? 0)).map { Int(list?.rect(ofRow: $0).height ?? 0) }
+            }
+            for _ in 0..<50 where item.state != .downloading { try? await Task.sleep(for: .milliseconds(20)) }
+            try? await Task.sleep(for: .seconds(0.7))
+            let during = rows(), stateThen = item.state
+            capture(to: "\(dir)/first-downloading-\(run).png")
+            for _ in 0..<100 where item.state != .done { try? await Task.sleep(for: .milliseconds(100)) }
+            try? await Task.sleep(for: .seconds(1))
+            let heights = rows()
+            capture(to: "\(dir)/first-download-\(run).png")
+            // The last row is the download. With a progress bar it needs 67 points.
+            print("\(min(heights.last ?? 0, during.last ?? 0) >= 67 ? "PASS" : "FAIL") first-download \(run): row heights \(heights), \(stateThen) \(during)")
+            model.remove(item, trashFile: true)
         }
     }
 
