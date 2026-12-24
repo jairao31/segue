@@ -104,21 +104,18 @@ struct CrateView: View {
                 Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
                     .help("Pick two tracks that are easy to practise on (⇧⌘P)")
             }
-            ToolbarItem {
-                if let status = model.crateStatus {
-                    HStack(spacing: Space.sm) {
-                        ProgressView().controlSize(.small)
-                        Text(status).foregroundStyle(.secondary)
-                    }
-                } else if let notice = model.crateNotice {
-                    Label(notice, systemImage: "checkmark.circle").labelStyle(.titleAndIcon).foregroundStyle(.secondary)
-                }
-            }
-            ToolbarSpacer()
+            ToolbarSpacer(.fixed)
             ToolbarItem {
                 Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
                     .disabled(model.lacksMixFinderRoom)
                     .help(model.lacksMixFinderRoom ? "Make the window wider to see the Mix Finder" : "Show or hide the Mix Finder")
+            }
+            // Keeps the button clear of the Mix Finder's edge. macOS drops a ToolbarSpacer in this place.
+            if model.showsMixFinder && !model.lacksMixFinderRoom {
+                ToolbarItem {
+                    Color.clear.frame(width: Space.xs, height: Space.xs).accessibilityHidden(true)
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -133,10 +130,16 @@ struct CrateView: View {
             Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets and all music files stay.\(model.watched == nil ? "" : " Segue stops watching your folders.")")
         }
         .navigationTitle("Crate")
-        .navigationSubtitle(tracks.isEmpty ? "" : model.crateMulti.count > 1 ? "\(model.crateMulti.count) selected"
-                            : shown.count == tracks.count ? "\(tracks.count.formatted()) tracks" : "\(shown.count.formatted()) of \(tracks.count.formatted()) tracks")
+        .navigationSubtitle(subtitle(shown: shown.count))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("crate", inset: 0)
+    }
+
+    /// The track count, then what Segue is doing. Here it never pushes the toolbar buttons around.
+    private func subtitle(shown: Int) -> String {
+        let count = tracks.isEmpty ? nil : model.crateMulti.count > 1 ? "\(model.crateMulti.count) selected"
+            : shown == tracks.count ? "\(tracks.count.formatted()) tracks" : "\(shown.formatted()) of \(tracks.count.formatted()) tracks"
+        return [count, model.crateStatus ?? model.crateNotice].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var filterBar: some View {
