@@ -32,6 +32,8 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Check for Update | Ask whether a newer Downloader exists | Refresh, Upgrade |
 | Save folder | Where finished files go; chosen in Settings > General | Output, Destination |
 | Crate | Your DJ library of tracks with BPM and key | Library, collection |
+| Watched Folders | The main music folder and the subfolders ticked in it; new songs there join the Crate | tracked, monitored, synced folders |
+| Check for New Songs | Look through the Watched Folders now | Rescan, Sync |
 | Track | One music file in the Crate | song, item |
 | Key | A track's musical key, shown as a name and a code ("Em · 9A") | tonality, scale |
 | Camelot code | The number and letter for a key (9A); A is minor, B is major | wheel code |

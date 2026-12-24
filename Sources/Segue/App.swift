@@ -130,6 +130,10 @@ struct SegueApp: App {
                 Divider()
                 Button("Add Music to Crate…") { model.chooseMusicToAdd() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("Watched Folders…") { model.sidebar = .crate; model.showsWatchedFolders = true }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button("Check for New Songs") { Task { await model.checkFoldersNow() } }
+                    .keyboardShortcut("u", modifiers: [.command, .shift])
                 Button("Pick a Practice Pair") { model.pickPracticePair() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
                 Button("Add Track to Set") { if let t = model.selectedTrack { model.addToCurrentSet([t]) } }

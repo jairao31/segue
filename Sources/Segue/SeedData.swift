@@ -94,7 +94,10 @@ enum SeedData {
         // SEGUE_SEED_MUSIC=<folder> uses real files, to look at covers and waveforms.
         let real = ProcessInfo.processInfo.environment["SEGUE_SEED_MUSIC"].map { AppModel.audioFiles(in: URL(fileURLWithPath: $0)) } ?? []
         for (index, item) in sampleTracks.enumerated() {
-            let path = index < real.count ? URL(fileURLWithPath: real[index]) : folder.appendingPathComponent(item.0 + ".wav")
+            // One subfolder for each genre, like a music folder, for the Watched Folders sheet.
+            let genreFolder = folder.appending(path: "DJ Music/\(item.2.isEmpty ? "Unsorted" : item.2)")
+            try? FileManager.default.createDirectory(at: genreFolder, withIntermediateDirectories: true)
+            let path = index < real.count ? URL(fileURLWithPath: real[index]) : genreFolder.appending(path: item.0 + ".wav")
             if index >= real.count { try? loop(at: path, bpm: item.4 > 0 ? item.4 : 120, root: roots[index % roots.count], variant: index, seconds: item.5) }
             let track = Track(TrackInfo(path: path.path, title: item.0, artist: item.1, genre: item.2,
                                         bpm: item.4 > 0 ? item.4 : nil, key: CamelotKey(item.3), durationSeconds: item.5))
@@ -102,6 +105,12 @@ enum SeedData {
             track.favourite = index == 0 || index == 3
             track.addedAt = Date.now.addingTimeInterval(Double(-index))
             context.insert(track)
+        }
+        // Songs that are in the folder and not in the Crate yet.
+        for (name, count) in [("Deep House", 2), ("Practice Loops", 6)] {
+            let place = folder.appending(path: "DJ Music/\(name)")
+            try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            for number in 1...count { try? Data(count: 1000).write(to: place.appending(path: "Sample \(number).mp3")) }
         }
         // A finished song that has its track in the Crate.
         if showQueue, let song = (try? context.fetch(FetchDescriptor<Track>()))?.first(where: { $0.title == "Low Tide" }) {

@@ -608,6 +608,8 @@ enum SelfTest {
             check("deleting a set keeps the tracks", model.sets.isEmpty && tracks().count > 4)
         }
 
+        await checkWatchedFolders(model)
+
         // Clear Crate
         model.asksToClearCrate = true
         check("Clear Crate asks first and removes nothing yet", model.asksToClearCrate && !tracks().isEmpty)
@@ -617,6 +619,80 @@ enum SelfTest {
         check("Clear Crate empties the Crate and its filters", tracks().isEmpty && model.wheelKey == nil && !model.crateFilter.isActive)
         check("Clear Crate keeps the music files", fm.fileExists(atPath: folder.appending(path: "Ana - One [8A 126].mp3").path))
         model.analyseFile = nil
+    }
+
+    // MARK: Watched Folders (S-060)
+
+    private static func checkWatchedFolders(_ model: AppModel) async {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: "/tmp/Segue-selftest-watched", isDirectory: true)
+        try? fm.removeItem(at: root)
+        func put(_ path: String) {
+            let url = root.appending(path: path)
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(count: 500).write(to: url)
+        }
+        func inside() -> [Track] { model.tracks.filter { $0.path.contains("Segue-selftest-watched") } }
+        func titles() -> [String] { inside().map(\.title).sorted() }
+        put("House/Zed - Alpha [Am 124].mp3")
+        put("House/Deeper/Zed - Beta [Em 125].mp3")
+        put("Stems/Zed - Kick [Am 124].wav")
+        let place = AppModel.resolved(root.path)
+        let choices = await model.subfolders(of: place)
+        check("Watched Folders lists each subfolder with its new songs", choices.map(\.name) == ["House", "Stems"] && choices.map(\.newSongs) == [2, 1], "\(choices)")
+
+        model.setWatched(WatchedFolder(root: place, skipped: ["Stems"]))
+        _ = await waitUntil(15) { inside().count == 2 }
+        check("songs in ticked folders join the Crate, subfolders inside them too", titles() == ["Alpha", "Beta"], titles().joined(separator: ", "))
+
+        try? await Task.sleep(for: .seconds(1))
+        put("Added Later/Zed - Gamma [Dm 126].mp3")
+        let noticed = await waitUntil(20) { titles().contains("Gamma") }
+        check("a new song in a new folder is noticed by itself", noticed && !titles().contains("Kick"), titles().joined(separator: ", "))
+
+        if let beta = inside().first(where: { $0.title == "Beta" }) {
+            beta.notes = "keep me"
+            try? fm.moveItem(at: root.appending(path: "House/Deeper/Zed - Beta [Em 125].mp3"), to: root.appending(path: "Added Later/Zed - Beta [Em 125].mp3"))
+            let followed = await waitUntil(20) { beta.fileExists }
+            check("a song that moves to another folder keeps its notes", followed && beta.notes == "keep me" && titles() == ["Alpha", "Beta", "Gamma"], titles().joined(separator: ", "))
+        } else { check("the moved song is in the Crate", false) }
+
+        if let alpha = inside().first(where: { $0.title == "Alpha" }) {
+            let path = alpha.path
+            model.removeFromCrate(alpha)
+            await model.addNewSongs()
+            check("a song removed from the Crate stays out", !titles().contains("Alpha"))
+            await model.addMusic([URL(fileURLWithPath: path)])
+            check("adding it by hand brings it back", titles().contains("Alpha"))
+        }
+
+        // Analyse All Tracks Again
+        await model.folderCheck?.value
+        await model.analysisTask?.value
+        await model.addMusic([root.appending(path: "Stems")])
+        await model.analysisTask?.value
+        model.watcher?.stop()
+        put("House/Zed - Delta [Am 128].mp3")
+        var looked: [String] = []
+        let analyseBefore = model.analyseFile
+        let seen = PathLog()
+        model.analyseFile = { path, _ in await seen.add(path); return nil }
+        model.analyseAllAgain()
+        await model.analysisTask?.value
+        looked = await seen.paths.filter { $0.contains("Segue-selftest-watched") }.map { URL(fileURLWithPath: $0).lastPathComponent }.sorted()
+        model.analyseFile = analyseBefore
+        check("Analyse All adds new songs first and leaves unticked folders alone",
+              looked.contains { $0.contains("Delta") } && looked.contains { $0.contains("Alpha") } && !looked.contains { $0.contains("Kick") }, looked.joined(separator: ", "))
+        model.setWatched(nil)
+        put("House/Zed - Epsilon [Am 128].mp3")
+        check("Stop Watching adds nothing more", await model.addNewSongs() == 0 && !titles().contains("Epsilon"))
+        for track in inside() { model.removeFromCrate(track) }
+        try? fm.removeItem(at: root)
+    }
+
+    private actor PathLog {
+        var paths: [String] = []
+        func add(_ path: String) { paths.append(path) }
     }
 
     // MARK: Tidy Crate
@@ -926,7 +1002,7 @@ enum SelfTest {
             return found
         }
         let all = titles(NSApp.mainMenu)
-        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Download Again", "Update Downloader"]
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Watched Folders…", "Check for New Songs", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 

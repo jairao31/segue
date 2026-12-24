@@ -35,6 +35,7 @@ struct ContentView: View {
                     .scrollEdgeEffectStyle(.soft, for: .top)
                 }
                 .sheet(item: $model.editingTrack) { TrackEditor(track: $0) }
+                .sheet(isPresented: $model.showsWatchedFolders) { WatchedFoldersSheet() }
                 .sheet(isPresented: $model.showsBatchEditor) { BatchEditor() }
                 .sheet(item: $model.pickingDeck) { TrackPicker(side: $0) }
                 .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet() }
@@ -51,7 +52,7 @@ struct ContentView: View {
             StubTools.installIfRequested(into: model.tools.directory)
             await model.tools.prepare()
             if !Store.isOverridden { await model.tools.dailyUpdateIfDue(enabled: Preferences.autoUpdate) }
-            if !Store.isOverridden { model.analysePending() }
+            if !Store.isOverridden { model.analysePending(); model.startWatching() }
             SeedData.insertIfRequested(into: model)
             SelfTest.runIfRequested(model: model)
             StudioCheck.runIfRequested(model)

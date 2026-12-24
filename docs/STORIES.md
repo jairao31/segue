@@ -615,6 +615,19 @@ UX:
 - States: while the key is being found, the Mix Finder says matches show in a moment
 Status: done
 
+### S-060 Watch my music folders
+As the user, I pick my main music folder and tick the subfolders to watch. New songs there join the Crate and are analysed.
+Screens: watched-folders-light.png, watched-folders-dark.png
+Acceptance:
+- [unit] Only new songs in ticked folders join. Folders made later count. Accents in names match.
+- [self] A new song is noticed by itself. A moved song keeps its notes. A removed song stays out until added by hand.
+- [self] Analyse All Tracks Again adds new songs first and leaves unticked folders alone.
+UX:
+- Flow: Crate > More, File menu, Settings, or Shift-Command-M -> main folder suggested from the Crate -> tick folders -> Watch and Add 30
+- Surface: sheet (one task to finish or cancel)
+- States: looking through folders; no folders; "No new songs" after a check that finds nothing
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

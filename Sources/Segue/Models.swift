@@ -251,6 +251,14 @@ final class AppModel {
     var crateFilter = CrateFilter()
     /// The key last clicked on the wheel. While set, the list shows it and its safe neighbours.
     var wheelKey: CamelotKey?
+    /// The main music folder and its chosen subfolders, or nil when Segue watches nothing (MusicFolder.swift).
+    var watched = Preferences.watchedFolder
+    var showsWatchedFolders = false
+    /// Words that show for a moment after Check for New Songs.
+    var crateNotice: String?
+    @ObservationIgnored var watcher: FolderWatcher?
+    @ObservationIgnored var folderCheck: Task<Void, Never>?
+    @ObservationIgnored var folderChanged = false
     /// Words about a running import ("Reading 12 of 80…"), or nil.
     var crateStatus: String?
     /// The last Practice Pair, by `Track.uuid`.
@@ -731,6 +739,12 @@ enum Preferences {
             return min(max(value, concurrentRange.lowerBound), concurrentRange.upperBound)
         }
         set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "downloads.concurrent") } }
+    }
+
+    /// Watched Folders. Tests keep it in memory only.
+    static var watchedFolder: WatchedFolder? = Store.isOverridden ? nil
+        : UserDefaults.standard.data(forKey: "crate.watchedFolder").flatMap({ try? JSONDecoder().decode(WatchedFolder.self, from: $0) }) {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(watchedFolder.flatMap { try? JSONEncoder().encode($0) }, forKey: "crate.watchedFolder") } }
     }
 
     /// The most Segue downloads together, in KB/s. 0 is no cap.

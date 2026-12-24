@@ -122,6 +122,7 @@ enum Snapshot {
                 }, { model.pickingDeck = nil }),
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
+                ("watched-folders", .crate, { model.showsWatchedFolders = true }, { model.showsWatchedFolders = false }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"
                     model.composer.lookUpNow()

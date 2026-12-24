@@ -38,6 +38,7 @@ struct CrateView: View {
                     Text("Add music files or a folder. Segue works out each track's key and BPM.")
                 } actions: {
                     Button("Add Music…") { model.chooseMusicToAdd() }
+                    Button("Watch a Folder…") { model.showsWatchedFolders = true }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -88,14 +89,16 @@ struct CrateView: View {
             }
             ToolbarItem {
                 Menu("More", systemImage: "ellipsis") {
-                    Button("Tidy Crate…", systemImage: "wand.and.stars") { model.showsTidy = true }
-                    Button(model.scanning ? "Looking for Copies…" : "Find Exact Copies", systemImage: "doc.on.doc") { model.scanDuplicates() }.disabled(model.scanning)
-                    Button("Analyse All Tracks Again", systemImage: "waveform.badge.magnifyingglass") { model.analyseAllAgain() }
+                    Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
+                    Button("Check for New Songs", systemImage: "arrow.clockwise") { Task { await model.checkFoldersNow() } }
                     Divider()
-                    Button("Clear Crate…", systemImage: "trash") { model.asksToClearCrate = true }
+                    Button("Tidy Crate…", systemImage: "wand.and.stars") { model.showsTidy = true }.disabled(tracks.isEmpty)
+                    Button(model.scanning ? "Looking for Copies…" : "Find Exact Copies", systemImage: "doc.on.doc") { model.scanDuplicates() }.disabled(model.scanning || tracks.isEmpty)
+                    Button("Analyse All Tracks Again", systemImage: "waveform.badge.magnifyingglass") { model.analyseAllAgain() }.disabled(tracks.isEmpty)
+                    Divider()
+                    Button("Clear Crate…", systemImage: "trash") { model.asksToClearCrate = true }.disabled(tracks.isEmpty)
                 }
-                .help("Tidy, find copies, analyse again, or clear the Crate")
-                .disabled(tracks.isEmpty)
+                .help("Watch folders, tidy, find copies, analyse again, or clear the Crate")
             }
             ToolbarItem {
                 Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
@@ -107,6 +110,8 @@ struct CrateView: View {
                         ProgressView().controlSize(.small)
                         Text(status).foregroundStyle(.secondary)
                     }
+                } else if let notice = model.crateNotice {
+                    Label(notice, systemImage: "checkmark.circle").labelStyle(.titleAndIcon).foregroundStyle(.secondary)
                 }
             }
             ToolbarSpacer()
@@ -125,7 +130,7 @@ struct CrateView: View {
             Button("Clear Crate", role: .destructive) { model.clearCrate() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets and all music files stay.")
+            Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets and all music files stay.\(model.watched == nil ? "" : " Segue stops watching your folders.")")
         }
         .navigationTitle("Crate")
         .navigationSubtitle(tracks.isEmpty ? "" : model.crateMulti.count > 1 ? "\(model.crateMulti.count) selected"

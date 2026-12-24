@@ -95,6 +95,7 @@ struct GeneralSettings: View {
                 NSWorkspace.shared.activateFileViewerSelecting([folder])
             }
         }
+        WatchedFoldersSettings()
         Section("Defaults") {
             @Bindable var composer = model.composer
             Picker("Video quality", selection: $composer.options.videoQuality) {

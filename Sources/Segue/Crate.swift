@@ -31,7 +31,8 @@ extension AppModel {
     @discardableResult
     func addTracks(_ infos: [TrackInfo]) -> Int {
         // The same file can be spelled two ways (/tmp and /private/tmp), so match on the resolved path.
-        func resolved(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        let resolved = Self.resolved
+        letIn(infos.map(\.path))
         var byPath: [String: Track] = [:]
         for track in tracks { byPath[resolved(track.path)] = track }
         var added = 0
@@ -194,12 +195,15 @@ extension AppModel {
         if player.id == track.uuid { player.close() }
         if practicePair?.0 == track.uuid || practicePair?.1 == track.uuid { practicePair = nil }
         if crateSelection == track.uuid { crateSelection = nil }
+        keepOut(track.path)
         context.delete(track)
         try? context.save()
     }
 
     /// Keeps tracks needed by saved sets and stops any analysis. The music files stay where they are.
     func clearCrate() {
+        // Watching would add everything again.
+        setWatched(nil)
         analysisGeneration += 1
         analysisTask?.cancel()
         analysisTask = nil
@@ -390,20 +394,23 @@ extension AppModel {
         return await Task.detached(priority: .utility) { AudioAnalysis.analyse(samples) }.value
     }
 
-    /// The Analyse Again command: look at the selected track once more and replace its key and tempo.
-    /// Looks at every track once more and replaces its key and tempo. Use it after the analysis got better.
+    /// Adds new songs from the watched folders, then looks at every track once more and replaces its key and tempo.
+    /// Tracks in folders that are switched off are left alone.
     func analyseAllAgain() {
-        let all = tracks.filter { $0.fileExists && !$0.locked }
         let running = analysisTask
         running?.cancel()
         analysisTask = Task { @MainActor [weak self] in
             // Let the run that was going on stop first, so two never write at once.
             await running?.value
-            await self?.analyse(all, force: true)
-            self?.analysisTask = nil
+            guard let self else { return }
+            await self.addNewSongs()
+            let all = self.tracks.filter { $0.fileExists && !$0.locked && self.watched?.skips(Self.resolved($0.path)) != true }
+            await self.analyse(all, force: true)
+            self.analysisTask = nil
         }
     }
 
+    /// The Analyse Again command: look at the selected track once more and replace its key and tempo.
     func analyseAgain(_ track: Track) {
         Task { await analyse([track], force: true) }
     }
