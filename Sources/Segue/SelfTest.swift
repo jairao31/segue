@@ -476,6 +476,10 @@ enum SelfTest {
         _ = await waitUntil(20) { tracks().count == beforeSet + 1 }
         check("only the chosen songs download, into a collection named after the set",
               tracks().filter { $0.collection == "Stub Set at the Lake" }.count == 1, "\(tracks().count - beforeSet)")
+        let setItems = ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchTitle == "Stub Set at the Lake" }
+        await model.showInCrate(batch: setItems)
+        check("Show in Crate on a set shows only its songs", model.collection == "Stub Set at the Lake" && model.selectedTrack?.collection == model.collection)
+        model.resetCrateFilter()
         for track in tracks() where track.collection == "Stub Set at the Lake" { model.removeFromCrate(track) }
         model.composer.clear()
 
@@ -520,6 +524,20 @@ enum SelfTest {
             _ = await waitUntil(10) { tracks().count == countBefore + 1 }
             check("a finished audio download joins the Crate", tracks().contains { $0.path == item.filePath })
             check("adding the same file again does not duplicate it", model.addTracks([TrackInfo(path: item.filePath)]) == 0)
+            // S-059 from a finished download to its track
+            model.crateFilter.search = "nothing has this name"
+            model.crateSelection = nil
+            model.showsMixFinder = false
+            model.sidebar = .home
+            await model.showInCrate(item)
+            check("Show in Crate selects the downloaded track, clears the filters and opens the Mix Finder",
+                  model.sidebar == .crate && model.selectedTrack?.path == item.filePath && !model.crateFilter.isActive && model.showsMixFinder)
+            if let track = model.selectedTrack { model.removeFromCrate(track) }
+            await model.showInCrate(item)
+            check("Show in Crate brings back a removed track", model.selectedTrack?.path == item.filePath && tracks().count == countBefore + 1)
+            item.options.kind = .video
+            check("a video has no Show in Crate", !item.joinsCrate)
+            item.options.kind = .audio
         } else { check("an audio download starts for the Crate", false) }
 
         // Remove
@@ -908,7 +926,7 @@ enum SelfTest {
             return found
         }
         let all = titles(NSApp.mainMenu)
-        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Download Again", "Update Downloader"]
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 

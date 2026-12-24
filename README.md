@@ -29,6 +29,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Paste a video or playlist link, or several links at once, and save it as audio (MP3 or M4A) or video (MP4).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
+- Press **Show in Crate** on a finished song to see what mixes with it.
 
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.

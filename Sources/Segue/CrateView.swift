@@ -53,7 +53,17 @@ struct CrateView: View {
                         .padding(.vertical, Space.md)
                         .gridProbe("filter-bar", area: "crate", edge: nil)
                     Divider()
-                    table(shown)
+                    ScrollViewReader { proxy in
+                        table(shown)
+                            .task(id: model.crateReveal) {
+                                guard let id = model.crateReveal, let track = tracks.first(where: { $0.uuid == id }) else { return }
+                                // The table needs a moment to lay out its rows before it can scroll to one.
+                                try? await Task.sleep(for: .milliseconds(50))
+                                guard !Task.isCancelled else { return }
+                                proxy.scrollTo(track.id, anchor: .center)
+                                model.crateReveal = nil
+                            }
+                    }
                 }
             }
         }
@@ -353,7 +363,12 @@ struct MixFinderPanel: View {
 
     @ViewBuilder
     private func suggestions(for track: Track) -> some View {
-        if track.key == nil {
+        if track.key == nil, model.analysingIDs.contains(track.uuid) {
+            HStack(spacing: Space.sm) {
+                ProgressView().controlSize(.small)
+                Text("Finding the key and BPM. Matches show here in a moment.").foregroundStyle(.secondary)
+            }
+        } else if track.key == nil {
             Label("This track has no key, so Segue cannot find mixes for it.", systemImage: "questionmark.circle")
                 .foregroundStyle(.secondary)
         } else {

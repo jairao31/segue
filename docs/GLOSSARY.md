@@ -21,6 +21,7 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Cancel | Stop a running Download and remove its partial file | Stop, Abort, Kill |
 | Retry | Try a failed Download again | Redo, Resume |
 | Show in Finder | Reveal the saved file in Finder | Open folder, Reveal |
+| Show in Crate | Open the Crate with a finished download's Track selected | Open in library, Go to track |
 | Update Downloader | Fetch the newest Downloader | Upgrade, Refresh |
 | Queued | Waiting for a free slot | Pending, Waiting |
 | Interrupted | Was running when the app quit | Failed, Crashed |

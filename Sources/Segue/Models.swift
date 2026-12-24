@@ -73,6 +73,8 @@ nonisolated final class Download {
     var thumbnailURL: URL? { thumbnailURLString.isEmpty ? nil : URL(string: thumbnailURLString) }
     var fileURL: URL? { filePath.isEmpty ? nil : URL(fileURLWithPath: filePath) }
     var fileExists: Bool { fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+    /// Finished audio has a track in the Crate. Videos do not.
+    var joinsCrate: Bool { state == .done && options.kind == .audio && !filePath.isEmpty }
 }
 
 /// One music file in the Crate, with the BPM and key Segue could read for it.
@@ -239,6 +241,8 @@ final class AppModel {
 
     /// The selected Track, by `Track.uuid`.
     var crateSelection: UUID?
+    /// A Track the Crate should scroll to. The Crate clears it.
+    var crateReveal: UUID?
     /// More than one selected Track, for editing them together.
     var crateMulti: Set<UUID> = []
     var showsBatchEditor = false

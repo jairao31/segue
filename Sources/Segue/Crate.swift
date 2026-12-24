@@ -125,19 +125,62 @@ extension AppModel {
 
     /// A finished audio download joins the Crate. Videos do not.
     func addDownloadToCrate(_ download: Download) {
-        guard download.options.kind == .audio, !download.filePath.isEmpty else { return }
+        guard download.joinsCrate else { return }
+        Task { _ = await crateTrack(adding: download) }
+    }
+
+    /// The track of a finished audio download, added to the Crate when it is not there.
+    @discardableResult
+    private func crateTrack(adding download: Download) async -> Track? {
         let path = download.filePath, source = download.urlString, collection = download.batchTitle
-        Task {
-            let infos = await readTags(of: [path])
-            addTracks(infos)
-            if let saved = tracks.first(where: { $0.path == path }) {
-                saved.source = source
-                saved.collection = collection
-                if download.modelContext != nil, download.title == LinkParser.parse(source)?.videoID,
-                   let name = infos.first?.title, !name.isEmpty { download.title = name }
-                saveChanges()
-            }
+        let infos = await readTags(of: [path])
+        addTracks(infos)
+        guard let saved = crateTrack(at: path) else { return nil }
+        saved.source = source
+        saved.collection = collection
+        if download.modelContext != nil, download.title == LinkParser.parse(source)?.videoID,
+           let name = infos.first?.title, !name.isEmpty { download.title = name }
+        saveChanges()
+        return saved
+    }
+
+    /// The track that uses this file, however its path is spelled.
+    private func crateTrack(at path: String) -> Track? {
+        let all = tracks
+        if let same = all.first(where: { $0.path == path }) { return same }
+        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        return all.first { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path == resolved }
+    }
+
+    // MARK: From a download to its track
+
+    /// Opens the Crate with this download's track selected, so the Mix Finder shows what mixes with it.
+    /// A track that was removed from the Crate comes back.
+    func showInCrate(_ download: Download) async {
+        guard download.joinsCrate else { return }
+        var track = crateTrack(at: download.filePath)
+        if track == nil, download.fileExists { track = await crateTrack(adding: download) }
+        guard let track else { return }
+        showCrate()
+        reveal(track)
+    }
+
+    /// Opens the Crate with only the tracks of this playlist or DJ set.
+    func showInCrate(batch: [Download]) async {
+        let done = batch.filter(\.joinsCrate)
+        guard let first = done.first else { return }
+        guard let track = done.lazy.compactMap({ self.crateTrack(at: $0.filePath) }).first(where: { $0.collection == first.batchTitle }) else {
+            return await showInCrate(first)
         }
+        showCrate()
+        collection = first.batchTitle
+        reveal(track)
+    }
+
+    private func reveal(_ track: Track) {
+        showsMixFinder = true
+        crateSelection = track.uuid
+        crateReveal = track.uuid
     }
 
     // MARK: Removing

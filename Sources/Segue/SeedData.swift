@@ -103,6 +103,10 @@ enum SeedData {
             track.addedAt = Date.now.addingTimeInterval(Double(-index))
             context.insert(track)
         }
+        // A finished song that has its track in the Crate.
+        if showQueue, let song = (try? context.fetch(FetchDescriptor<Track>()))?.first(where: { $0.title == "Low Tide" }) {
+            make("Low Tide", .audio, .done, minutesAgo: 3, progress: 1, path: song.path, size: 7_300_000).finishedAt = .now
+        }
         try? context.save()
         // A set with one join of each kind.
         let seeded = (try? context.fetch(FetchDescriptor<Track>())) ?? []

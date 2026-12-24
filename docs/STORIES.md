@@ -603,6 +603,18 @@ Acceptance:
 - [self] Unknown songs are marked, covers are not chosen, and the chosen songs land in a collection named after the set.
 Status: done
 
+### S-059 Go from a download to its track
+As the user, I press Show in Crate on a finished song and see what mixes with it.
+Screens: home-light.png, home-dark.png
+Acceptance:
+- [self] The Crate opens with the track selected, filters cleared and the Mix Finder open.
+- [self] On a playlist or DJ set, the Crate shows only its songs.
+- [self] A removed track comes back. Videos have no Show in Crate.
+UX:
+- Flow: Show in Crate on the row, its context menu, or Command-L -> the Crate scrolls to the track -> Mix Finder lists matches
+- States: while the key is being found, the Mix Finder says matches show in a moment
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

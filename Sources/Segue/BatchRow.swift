@@ -87,6 +87,11 @@ struct BatchRow: View {
                     }
                 }
                 Spacer(minLength: Space.md)
+                if items.contains(where: \.joinsCrate) {
+                    Button("Show in Crate") { Task { await model.showInCrate(batch: items) } }
+                        .controlSize(.small)
+                        .help("Show the tracks of this playlist in the Crate")
+                }
                 if (summary.hasFailures || summary.hasInterrupted) && !summary.hasActive {
                     Button(summary.hasInterrupted ? "Resume Playlist" : "Retry Failed") { model.resumeBatch(batchID) }
                         .controlSize(.small)

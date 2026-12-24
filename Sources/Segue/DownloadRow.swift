@@ -101,6 +101,12 @@ struct DownloadRow: View {
                 .controlSize(.small)
                 .help("Try this download again (⇧⌘R)")
         } else if download.state == .done {
+            if download.joinsCrate {
+                Button("Show in Crate") { Task { await model.showInCrate(download) } }
+                    .controlSize(.small)
+                    .disabled(!download.fileExists)
+                    .help("Select this track in the Crate and see what mixes with it (⌘L)")
+            }
             Button("Show in Finder") { reveal() }
                 .controlSize(.small)
                 .disabled(!download.fileExists)
@@ -111,6 +117,9 @@ struct DownloadRow: View {
     @ViewBuilder
     private var menu: some View {
         if download.state == .done {
+            if download.joinsCrate {
+                Button("Show in Crate") { Task { await model.showInCrate(download) } }.disabled(!download.fileExists)
+            }
             Button("Show in Finder") { reveal() }.disabled(!download.fileExists)
         }
         if download.state.canRetry { Button("Retry") { model.retry(download) } }

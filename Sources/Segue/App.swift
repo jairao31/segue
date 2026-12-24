@@ -124,6 +124,9 @@ struct SegueApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .option])
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
+                Button("Show in Crate") { if let d = model.selectedDownload { Task { await model.showInCrate(d) } } }
+                    .keyboardShortcut("l")
+                    .disabled(model.selectedDownload?.joinsCrate != true)
                 Divider()
                 Button("Add Music to Crate…") { model.chooseMusicToAdd() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
