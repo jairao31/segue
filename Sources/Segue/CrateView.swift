@@ -9,16 +9,29 @@ struct CrateView: View {
     @State private var sortOrder = [KeyPathComparator(\Track.title)]
 
     private var rows: [Track] {
-        let ids = Set(model.visibleEntries(tracks).map(\.id))
-        return tracks.filter { ids.contains($0.uuid.uuidString) && model.shelf.includes($0, model: model)
-            && (model.collection.isEmpty || $0.collection == model.collection) }.sorted(using: sortOrder)
+        var found = tracks
+        // Reading every track takes time in a large Crate, so each step runs only when it has something to do.
+        if model.crateFilter.isActive || model.wheelKey != nil {
+            let ids = Set(model.visibleEntries(tracks).map(\.id))
+            found = found.filter { ids.contains($0.uuid.uuidString) }
+        }
+        if model.shelf != .all { found = found.filter { model.shelf.includes($0, model: model) } }
+        if !model.collection.isEmpty { found = found.filter { $0.collection == model.collection } }
+        // The query already sorts by title.
+        return sortOrder == [KeyPathComparator(\Track.title)] ? found : found.sorted(using: sortOrder)
     }
 
+    private var filterID: [AnyHashable] {
+        let filter = model.crateFilter
+        return [filter.search, filter.minBPM, filter.maxBPM, model.wheelKey, model.shelf, model.collection, sortOrder]
+    }
+
+    @State private var searchText = ""
     @State private var multi = Set<PersistentIdentifier>()
     @SceneStorage("crate.columns") private var columns = TableColumnCustomization<Track>()
     private var selection: Binding<Set<PersistentIdentifier>> {
         Binding(get: {
-            if let id = tracks.first(where: { $0.uuid == model.crateSelection })?.persistentModelID { return [id] }
+            if let id = model.selectedTrack?.persistentModelID { return [id] }
             return multi
         }, set: { ids in
             multi = ids.count > 1 ? ids : []
@@ -56,21 +69,36 @@ struct CrateView: View {
                         .padding(.vertical, Space.md)
                         .gridProbe("filter-bar", area: "crate", edge: nil)
                     Divider()
-                    ScrollViewReader { proxy in
-                        table(shown)
-                            .task(id: model.crateReveal) {
-                                guard let id = model.crateReveal, let track = tracks.first(where: { $0.uuid == id }) else { return }
-                                // The table needs a moment to lay out its rows before it can scroll to one.
+                    table(shown)
+                        .task(id: model.crateReveal) {
+                            guard let id = model.crateReveal, let row = shown.firstIndex(where: { $0.uuid == id }) else { return }
+                            // The table can still be building its rows, so look at the result and try again.
+                            for _ in 0..<20 {
                                 try? await Task.sleep(for: .milliseconds(50))
                                 guard !Task.isCancelled else { return }
-                                proxy.scrollTo(track.id, anchor: .center)
-                                model.crateReveal = nil
+                                if NSApp.pageTable?.center(row: row) == true { break }
                             }
-                    }
+                            model.crateReveal = nil
+                        }
+                        // A new filter or sort order makes a new table. Without this the old one slides every row in or out
+                        // around the selected track, and with a thousand songs that never ends.
+                        .id(filterID)
                 }
             }
         }
-        .searchable(text: $model.crateFilter.search, prompt: "Title, artist, genre or tag")
+        .searchable(text: $searchText, prompt: "Title, artist, genre or tag")
+        // Search after a short pause in the typing, not on every letter. Clearing the field works at once.
+        .task(id: searchText) {
+            guard searchText != model.crateFilter.search else { return }
+            if !searchText.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            model.crateFilter.search = searchText
+        }
+        .onChange(of: model.crateFilter.search, initial: true) { old, new in
+            searchText = new
+            // Back in the full list, show where the selected track is.
+            if new.isEmpty, !old.isEmpty { model.crateReveal = model.crateSelection }
+        }
         // The field sits above the Mix Finder with a small margin on each side, so their edges line up.
         .toolbarSearchWidth(model.showsMixFinder && !model.lacksMixFinderRoom ? Self.mixFinderWidth - Space.lg : nil)
         .inspector(isPresented: Binding(get: { model.showsMixFinder && !model.lacksMixFinderRoom },
@@ -307,8 +335,8 @@ struct MixFinderPanel: View {
     @AppStorage("mixFinder.wheelOpen") private var wheelOpen = true
 
     var body: some View {
-        let selected = tracks.first { $0.uuid == model.crateSelection }
-        let found = selected.map { $0.key == nil ? [] : model.suggestions(for: $0, includeAdvanced: true) } ?? []
+        let selected = model.selectedTrack
+        let found = selected.map { $0.key == nil ? [] : model.suggestions(for: $0, in: tracks, includeAdvanced: true) } ?? []
         let safe = found.filter { $0.move.isCompatible }
         let bold = found.filter { !$0.move.isCompatible }
         VStack(spacing: 0) {
@@ -413,16 +441,16 @@ struct MixFinderPanel: View {
             Label("This track has no key, so Segue cannot find mixes for it.", systemImage: "questionmark.circle")
                 .foregroundStyle(.secondary)
         } else {
-            let byID = Dictionary(uniqueKeysWithValues: tracks.map { ($0.uuid.uuidString, $0) })
+            let matches = shown.prefix(40)
             Text(tab == .safe ? "Same key, or one step on the wheel. Easy to blend."
                               : "Changes the mood. Try these by ear.")
                 .font(.callout).foregroundStyle(.secondary)
             if shown.isEmpty {
                 Text("Nothing in the Crate fits yet.").foregroundStyle(.secondary)
             }
-            VStack(spacing: 0) {
-                ForEach(shown.prefix(40), id: \.id) { item in
-                    if let match = byID[item.id] {
+            LazyVStack(spacing: 0) {
+                ForEach(matches, id: \.id) { item in
+                    if let match = UUID(uuidString: item.id).flatMap(model.track) {
                         SuggestionRow(track: match, suggestion: item)
                         HStack {
                             if let score = item.score { Text("\(score)/100").font(.caption.monospacedDigit().bold()).help("Practice fit from key and tempo") }

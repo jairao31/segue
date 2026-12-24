@@ -251,9 +251,10 @@ extension AppModel {
         wheelKey = (wheelKey == key) ? nil : key
     }
 
-    func suggestions(for track: Track, includeAdvanced: Bool) -> [MixSuggestion] {
-        let all = tracks
-        let found = MixFinder.suggestions(for: track.entry.candidate, in: all.map { $0.entry.candidate }, includeAdvanced: includeAdvanced)
+    /// Pass `all` when the tracks are at hand: reading them again takes time in a large Crate.
+    func suggestions(for track: Track, in all: [Track]? = nil, includeAdvanced: Bool) -> [MixSuggestion] {
+        let all = all ?? tracks
+        let found = MixFinder.suggestions(for: track.candidate, in: all.map(\.candidate), includeAdvanced: includeAdvanced)
         return mixMode.order(found, base: track, tracks: all)
     }
 

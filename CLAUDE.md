@@ -20,6 +20,7 @@ SwiftData database and no server.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/Segue-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
   `APP_SEED=0 APP_SNAPSHOT_PAGES=first-download tools/snap.sh` downloads into an empty list and prints PASS when no row is cut off.
+  `APP_SNAPSHOT_PAGES=crate-search tools/snap.sh` searches a Crate of 1,800 songs and prints the longest freeze of each step. Run it after a change to the Crate's table or the Mix Finder.
   `APP_SNAPSHOT_SIZE=760x560` shows a small window. `SEGUE_SEED_MUSIC=<folder>` uses real files, for covers and waveforms; never publish those images.
   For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.

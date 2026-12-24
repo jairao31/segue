@@ -139,6 +139,9 @@ nonisolated final class Track {
     /// Two ways of listening disagreed about the key, so it needs a check by ear.
     var keyIsUnsure: Bool { !keyCode.isEmpty && (keyConfidence ?? 1) < 0.3 }
 
+    /// What the Mix Finder compares. Quicker than going through `entry`, which also works out the genre.
+    var candidate: MixCandidate { MixCandidate(id: uuid.uuidString, key: key, bpm: bpmValue) }
+
     var entry: CrateEntry {
         CrateEntry(id: uuid.uuidString, title: title, artist: artist, genre: shownGenre, key: key, bpm: bpmValue)
     }

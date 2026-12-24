@@ -1,6 +1,7 @@
 import AppKit
 import IOKit.pwr_mgt
 import SwiftUI
+import SegueKit
 
 /// Screenshot mode for agents.
 ///   APP_STORE=/tmp/test.store APP_SNAPSHOT=/tmp/shots ~/Applications/Segue.app/Contents/MacOS/Segue
@@ -43,6 +44,10 @@ enum Snapshot {
             // Needs an empty store (no APP_SEED): the first download of a fresh app, three times over.
             if only?.contains("first-download") == true {
                 await firstDownload(model, dir: dir)
+            }
+            // A Crate of 1,800 songs, like a real one: search, select, and clear the search without a freeze.
+            if only?.contains("crate-search") == true {
+                await crateSearch(model, dir: dir)
             }
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
@@ -187,11 +192,6 @@ enum Snapshot {
 
     /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
     private static func firstDownload(_ model: AppModel, dir: String) async {
-        func table(in view: NSView?) -> NSTableView? {
-            guard let view else { return nil }
-            if let table = view as? NSTableView, table.enclosingScrollView?.frame.width ?? 0 > 400 { return table }
-            return view.subviews.lazy.compactMap { table(in: $0) }.first
-        }
         model.sidebar = .home
         model.composer.options.kind = .audio
         for run in 1...3 {
@@ -201,7 +201,7 @@ enum Snapshot {
             for _ in 0..<50 where !model.composer.canDownload { try? await Task.sleep(for: .milliseconds(100)) }
             guard let item = model.startDownloadFromComposer() else { print("SNAPSHOT first-download did not start"); return }
             func rows() -> [Int] {
-                let list = table(in: NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.contentView)
+                let list = NSApp.pageTable
                 return (0..<(list?.numberOfRows ?? 0)).map { Int(list?.rect(ofRow: $0).height ?? 0) }
             }
             for _ in 0..<50 where item.state != .downloading { try? await Task.sleep(for: .milliseconds(20)) }
@@ -216,6 +216,45 @@ enum Snapshot {
             print("\(min(heights.last ?? 0, during.last ?? 0) >= 67 ? "PASS" : "FAIL") first-download \(run): row heights \(heights), \(stateThen) \(during)")
             model.remove(item, trashFile: true)
         }
+    }
+
+    /// Prints the longest freeze of the main thread for each step of searching a large Crate.
+    private static func crateSearch(_ model: AppModel, dir: String) async {
+        let keys = ["Am", "Em", "Dm", "C", "G", "F#m", "Bm", "Fm"]
+        for n in 0..<1800 {
+            model.context.insert(Track(TrackInfo(path: "/tmp/none/\(n).mp3", title: "Song \(n * 7919 % 1800)", artist: "Artist \(n % 90)", genre: "House",
+                                                 bpm: Double(110 + n % 30), key: CamelotKey(keys[n % keys.count]), durationSeconds: 200)))
+        }
+        try? model.context.save()
+        let stuck = DispatchWorkItem { print("FAIL crate-search is stuck"); fflush(stdout); _exit(1) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 25, execute: stuck)
+        func step(_ name: String, limit: Duration = .seconds(1), _ change: () -> Void) async {
+            let clock = ContinuousClock()
+            var last = clock.now, longest = Duration.zero
+            let end = last + .seconds(1.2)
+            change()
+            while clock.now < end {
+                try? await Task.sleep(for: .milliseconds(5))
+                longest = max(longest, clock.now - last)
+                last = clock.now
+            }
+            print("\(longest < limit ? "PASS" : "FAIL") crate-search \(name): longest freeze \(longest.formatted(.units(allowed: [.milliseconds])))")
+            fflush(stdout)
+        }
+        await step("open", limit: .seconds(2)) { model.sidebar = .crate }
+        for (round, title) in ["Song 900", "Song 1790", "Song 5"].enumerated() {
+            await step("search \(title)") { model.crateFilter.search = title }
+            let song = model.tracks.first { $0.title == title }?.uuid
+            await step("select") { model.crateSelection = song }
+            await step("clear") { model.crateFilter.search = "" }
+            let list = NSApp.pageTable
+            let shows = list.map { $0.shows(row: $0.selectedRow) } ?? false
+            print("\(shows ? "PASS" : "FAIL") crate-search shows \(title) after the search is cleared")
+            capture(to: "\(dir)/crate-search-\(round + 1).png")
+        }
+        await step("shelf") { model.shelf = .unplayed }
+        await step("all") { model.shelf = .all }
+        stuck.cancel()
     }
 
     /// Scrolls the list in the Mix Finder, which is the scroll view furthest to the right.
