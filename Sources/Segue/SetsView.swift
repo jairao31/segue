@@ -75,7 +75,9 @@ struct SetsView: View {
         }
         .navigationTitle(current?.name ?? "Sets")
         .toolbar(removing: .title)
-        .sheet(isPresented: $model.showsAddToSet) { AddToSetSheet() }
+        .sheet(isPresented: $model.showsAddToSet) {
+            AddTracksSheet(button: "Add to Set") { tracks in if let set = model.currentSet { model.add(tracks, to: set) } }
+        }
         .alert(model.setNameRenames ? "Rename Set" : "New Set", isPresented: Binding(
             get: { model.setNameDraft != nil }, set: { if !$0 { model.setNameDraft = nil } })) {
             TextField("Name", text: Binding(get: { model.setNameDraft ?? "" }, set: { model.setNameDraft = $0 }))
@@ -283,7 +285,10 @@ private struct SetRow: View {
 }
 
 /// Choose tracks from the Crate to add to the open set.
-struct AddToSetSheet: View {
+/// Picks tracks from the Crate for a set or a playlist.
+struct AddTracksSheet: View {
+    let button: String
+    let add: ([Track]) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Track.title) private var tracks: [Track]
@@ -320,8 +325,8 @@ struct AddToSetSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Add to Set") {
-                    if let set = model.currentSet { model.add(tracks.filter { chosen.contains($0.uuid) }, to: set) }
+                Button(button) {
+                    add(tracks.filter { chosen.contains($0.uuid) })
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)

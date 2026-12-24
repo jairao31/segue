@@ -158,7 +158,7 @@ struct CrateView: View {
             Button("Clear Crate", role: .destructive) { model.clearCrate() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets and all music files stay.\(model.watched == nil ? "" : " Segue stops watching your folders.")")
+            Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets, playlists and Good Mixes stay, and so do all music files.\(model.watched == nil ? "" : " Segue stops watching your folders.")")
         }
         .navigationTitle("Crate")
         .navigationSubtitle(subtitle(shown: shown.count))
@@ -247,7 +247,11 @@ struct CrateView: View {
                     for track in chosen { track.favourite = true }
                     model.saveChanges()
                 }
-                if chosen.count == 2 { Button("Practise together") { model.coach(chosen[0], chosen[1]) } }
+                if chosen.count == 2 {
+                    Button("Practise together") { model.coach(chosen[0], chosen[1]) }
+                    Button("Save as Good Mix") { model.saveGoodMix(chosen[0], chosen[1]) }
+                }
+                PlaylistMenu(model: model, tracks: chosen)
                 Menu("Add \(chosen.count) tracks to set") {
                     ForEach(model.sets) { set in
                         Button(set.name) { model.currentSetID = set.uuid; model.addToCurrentSet(chosen) }
@@ -265,6 +269,8 @@ struct CrateView: View {
                 Button("Relink or Replace File…") { model.relink(track) }
                 Button("Show in Finder") { model.revealTrack(track) }
                     .disabled(!track.fileExists)
+                Button("Good With…") { model.beginGoodMix(with: track) }
+                PlaylistMenu(model: model, tracks: [track])
                 Menu("Add to Set") {
                     ForEach(model.sets) { set in
                         Button(set.name) { model.currentSetID = set.uuid; model.addToCurrentSet([track]) }
@@ -331,6 +337,7 @@ struct MixFinderPanel: View {
 
     @Environment(AppModel.self) private var model
     @Query(sort: \Track.title) private var tracks: [Track]
+    @Query(sort: \GoodMix.createdAt, order: .reverse) private var mixes: [GoodMix]
     @AppStorage("mixFinder.tab") private var tab = Tab.safe
     @AppStorage("mixFinder.wheelOpen") private var wheelOpen = true
 
@@ -345,6 +352,11 @@ struct MixFinderPanel: View {
                 VStack(alignment: .leading, spacing: Space.md) {
                     header(selected)
                     headerActions(selected)
+                    HStack {
+                        PlaylistMenu(tracks: [selected]).fixedSize().help("Add this track to a playlist, or make a new one (⇧⌘L)")
+                        Button("Good With…", systemImage: "hand.thumbsup") { model.beginGoodMix(with: selected) }
+                            .help("Note a track that mixes well with this one (⇧⌘G)")
+                    }
                     if selected.key != nil { tabs(safe: safe.count, bold: bold.count) }
                 }
                 .padding(Space.lg)
@@ -355,6 +367,7 @@ struct MixFinderPanel: View {
                 VStack(alignment: .leading, spacing: Space.lg) {
                     if let selected {
                         notices(selected)
+                        saved(selected)
                         suggestions(for: selected, shown: tab == .safe ? safe : bold)
                     } else {
                         ContentUnavailableView("Pick a Track", systemImage: "arrow.left.arrow.right",
@@ -412,6 +425,37 @@ struct MixFinderPanel: View {
         }
     }
 
+    /// What the user noted for this track, before what the keys suggest.
+    @ViewBuilder
+    private func saved(_ track: Track) -> some View {
+        let mine = mixes.filter { $0.a == track.uuid || $0.b == track.uuid }
+        if !mine.isEmpty {
+            VStack(alignment: .leading, spacing: Space.md) {
+                Text("Your Good Mixes").font(.headline)
+                ForEach(mine) { mix in
+                    if let other = model.track(mix.a == track.uuid ? mix.b : mix.a) {
+                        HStack(spacing: Space.md) {
+                            Button { model.crateSelection = other.uuid } label: {
+                                HStack(spacing: Space.md) {
+                                    Cover(track: other, size: 36)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(other.title).fontWeight(.medium).lineLimit(1)
+                                        Text(mix.note.isEmpty ? other.artist : mix.note).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                                    }
+                                    Spacer(minLength: 0)
+                                }.contentShape(.rect)
+                            }.buttonStyle(.plain).help("Select this track")
+                            Button("Practise") {
+                                if mix.a == track.uuid { model.coach(track, other) } else { model.coach(other, track) }
+                            }.controlSize(.small)
+                        }
+                    }
+                }
+            }
+            Divider()
+        }
+    }
+
     private func tabs(safe: Int, bold: Int) -> some View {
         Picker("Show", selection: $tab) {
             Text("Mixes Well (\(safe))").tag(Tab.safe)
@@ -455,6 +499,7 @@ struct MixFinderPanel: View {
                         HStack {
                             if let score = item.score { Text("\(score)/100").font(.caption.monospacedDigit().bold()).help("Practice fit from key and tempo") }
                             Spacer()
+                            GoodMixButton(a: track, b: match).labelStyle(.iconOnly)
                             Button("Listen") { model.preview(match) }
                             Button("Practise") { model.coach(track, match) }
                         }.controlSize(.small).padding(.bottom, Space.sm)

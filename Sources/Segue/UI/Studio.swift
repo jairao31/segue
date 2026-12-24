@@ -60,7 +60,7 @@ struct SideRail: View {
                     Text("segue").font(.system(size: 28, weight: .black, design: .rounded)).tracking(-1.4)
                 }.padding(.leading, Space.md)
                 group("Workspace", [.studio, .home, .crate], due)
-                group("On the decks", [.practice, .sets, .review, .learn], due)
+                group("On the decks", [.practice, .playlists, .sets, .review, .learn], due)
                 VStack(alignment: .leading, spacing: Space.md) {
                     Text("Quick access").eyebrow().foregroundStyle(.secondary)
                     quick(.favourites, "heart")

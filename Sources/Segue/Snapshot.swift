@@ -130,6 +130,9 @@ enum Snapshot {
                 ("crate-busy", .crate, { model.crateStatus = "Analysing 197 of 549…" }, { model.crateStatus = nil }),
                 // The selected track stays in place while the matches under it scroll.
                 ("crate-scrolled", .crate, { scrollMixFinder(to: 400) }, { scrollMixFinder(to: 0) }),
+                ("playlist", .playlists, { model.playlistID = model.playlists.first?.uuid }, { model.playlistID = nil }),
+                ("crate-good-mixes", .crate, { model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid }, {}),
+                ("good-with", .crate, { model.goodMixFor = model.selectedTrack }, { model.goodMixFor = nil }),
                 ("watched-folders", .crate, { model.showsWatchedFolders = true }, { model.showsWatchedFolders = false }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"

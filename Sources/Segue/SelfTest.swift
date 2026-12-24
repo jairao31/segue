@@ -608,6 +608,7 @@ enum SelfTest {
             check("deleting a set keeps the tracks", model.sets.isEmpty && tracks().count > 4)
         }
 
+        await checkPlaylistsAndGoodMixes(model)
         await checkWatchedFolders(model)
 
         // Clear Crate
@@ -619,6 +620,63 @@ enum SelfTest {
         check("Clear Crate empties the Crate and its filters", tracks().isEmpty && model.wheelKey == nil && !model.crateFilter.isActive)
         check("Clear Crate keeps the music files", fm.fileExists(atPath: folder.appending(path: "Ana - One [8A 126].mp3").path))
         model.analyseFile = nil
+    }
+
+    // MARK: Playlists and Good Mixes (S-061, S-062)
+
+    private static func checkPlaylistsAndGoodMixes(_ model: AppModel) async {
+        let songs = Array(model.tracks.prefix(3))
+        guard songs.count == 3 else { check("there are songs for a playlist", false); return }
+        let (a, b, c) = (songs[0], songs[1], songs[2])
+
+        func views(_ view: NSView?) -> [NSView] { (view?.subviews ?? []).flatMap { [$0] + views($0) } }
+        model.beginNewPlaylist(with: [a])
+        let opened = await waitUntil(5) { NSApp.windows.contains { $0.attachedSheet != nil } }
+        let parts = views(NSApp.windows.compactMap(\.attachedSheet).first?.contentView)
+        let buttons = parts.compactMap { ($0 as? NSButton)?.title }
+        check("New Playlist asks for a name", opened && parts.contains { ($0 as? NSTextField)?.isEditable == true } && buttons.contains("Create") && buttons.contains("Cancel"), "\(opened) \(buttons)")
+        model.playlistNaming?.name = "  Sunset "
+        model.commitPlaylistName()
+        let list = model.playlists.first
+        check("a new playlist starts with the song", model.playlists.count == 1 && list?.name == "Sunset" && list?.trackIDs == [a.uuid] && model.playlistNaming == nil)
+        guard let list else { return }
+        check("a song joins an existing playlist", model.add([b], to: list) == 1 && list.trackIDs == [a.uuid, b.uuid])
+        check("a song is in a playlist once", model.add([b], to: list) == 0 && list.trackIDs.count == 2)
+        model.beginNewPlaylist(with: [c])
+        model.playlistNaming?.name = "sunset"
+        model.commitPlaylistName()
+        check("a name that is taken adds to that playlist", model.playlists.count == 1 && list.trackIDs.count == 3)
+        model.beginNewPlaylist(with: [c])
+        model.playlistNaming?.name = "  "
+        model.commitPlaylistName()
+        check("a playlist without a name is not made", model.playlists.count == 1)
+        model.remove([c.uuid], from: list)
+        check("a song leaves the playlist and stays in the Crate", list.trackIDs == [a.uuid, b.uuid] && model.track(c.uuid) != nil)
+
+        model.saveGoodMix(a, b, note: " Swap the bass at the drop ")
+        check("two songs are saved as a Good Mix with a note", model.goodMix(a.uuid, b.uuid)?.note == "Swap the bass at the drop")
+        model.saveGoodMix(b, a)
+        check("the same two songs are saved once, and the note stays", model.goodMixes.count == 1 && model.goodMixes.first?.note.isEmpty == false)
+        check("a song has no Good Mix with itself", model.saveGoodMix(a, a) == nil)
+        model.toggleGoodMix(a, b)
+        check("the thumb never removes a mix with a note", model.goodMixes.count == 1 && model.sidebar == .playlists)
+        model.toggleGoodMix(b, c)
+        model.toggleGoodMix(b, c)
+        check("the thumb saves and takes out a mix without a note", model.goodMixes.count == 1)
+
+        model.problem = nil
+        model.removeFromCrate(b)
+        check("a song in a playlist or Good Mix stays in the Crate", model.track(b.uuid) != nil && model.problem?.contains("Sunset") == true && model.problem?.contains("Good Mixes") == true)
+        model.problem = nil
+        if let mix = model.goodMixes.first { model.remove(mix) }
+        check("a Good Mix can be removed", model.goodMixes.isEmpty)
+        model.undoRemoveMix()
+        check("Undo brings a Good Mix back with its note", model.goodMixes.first?.note == "Swap the bass at the drop")
+        if let mix = model.goodMixes.first { model.remove(mix) }
+        model.removedMix = nil
+        model.delete(list)
+        check("deleting a playlist keeps the songs", model.playlists.isEmpty && model.track(a.uuid) != nil && model.track(b.uuid) != nil)
+        model.sidebar = .crate
     }
 
     // MARK: Watched Folders (S-060)
@@ -1002,7 +1060,7 @@ enum SelfTest {
             return found
         }
         let all = titles(NSApp.mainMenu)
-        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Watched Folders…", "Check for New Songs", "Download Again", "Update Downloader"]
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "New Playlist…", "Show Playlists", "Watched Folders…", "Check for New Songs", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 

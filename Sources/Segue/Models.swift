@@ -154,6 +154,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case crate
     case learn
     case sets
+    case playlists
 
     var id: String { rawValue }
 
@@ -166,6 +167,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .crate: "Crate"
         case .learn: "Learn"
         case .sets: "Sets"
+        case .playlists: "Playlists"
         }
     }
 
@@ -178,6 +180,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .crate: "music.note.list"
         case .learn: "graduationcap"
         case .sets: "list.number"
+        case .playlists: "rectangle.stack"
         }
     }
 }
@@ -251,6 +254,15 @@ final class AppModel {
     var showsBatchEditor = false
     /// The deck whose track is being changed on the Practice page.
     var pickingDeck: DeckSide?
+    /// The track that gets a partner from the Good With window.
+    var goodMixFor: Track?
+    /// The open playlist, or nil for Good Mixes (Playlists.swift).
+    var playlistID: UUID?
+    /// While set, the window that names a playlist is open.
+    var playlistNaming: PlaylistNaming?
+    /// The Good Mix that was removed last, for Undo.
+    var removedMix: (a: UUID, b: UUID, note: String, date: Date)?
+    @ObservationIgnored var noticeTask: Task<Void, Never>?
     var crateFilter = CrateFilter()
     /// The key last clicked on the wheel. While set, the list shows it and its safe neighbours.
     var wheelKey: CamelotKey?
@@ -670,8 +682,8 @@ final class AppModel {
         guard !download.state.isActive else { return }
         if trashFile, let url = download.fileURL, FileManager.default.fileExists(atPath: url.path) {
             if let match = tracks.first(where: { $0.path == url.path }),
-               sets.contains(where: { $0.trackIDs.contains(match.uuid.uuidString) }) {
-                problem = "This file is used in a set. Remove it from the set before moving it to Trash."
+               case let used = uses(of: match), !used.isEmpty {
+                problem = "This file is used in \(used.joined(separator: ", ")). Remove it there before moving it to Trash."
                 return
             }
             do { try FileManager.default.trashItem(at: url, resultingItemURL: nil) }

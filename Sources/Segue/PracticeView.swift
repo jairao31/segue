@@ -150,6 +150,7 @@ struct PracticeView: View {
                         .help("Segue found a clear change there that leaves room for the blend. Trust your ears first")
                 }
                 Spacer()
+                GoodMixButton(a: a, b: b, note: note)
                 Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.coach(b, a) }
             }.padding(.horizontal, Space.lg).padding(.vertical, Space.md).surface()
         }

@@ -39,6 +39,8 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Shelves for favourites, warm up, peak time, missing files and exact copies.
 - Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
+- Add any song to a playlist, or make a new one, from the Crate.
+- Save two songs that sound good together as a Good Mix, with a note. Segue shows it again when you pick either song.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Practice**

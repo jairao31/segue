@@ -8,7 +8,9 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Download | One video or audio file Segue fetches from one link | job, task, item (except inside a Playlist) |
 | Video | A download that keeps picture and sound (MP4) | movie, clip |
 | Audio | A download that keeps only sound (MP3 or M4A) | music, sound, MP3 as a general word |
-| Playlist | A link that points to many videos | list, collection, channel |
+| Playlist | A list of Tracks the user makes. On the Downloads page: a YouTube link that points to many videos | list, collection, channel |
+| Good Mix | Two Tracks that sound good together, with an optional note | match, favourite pair |
+| Good With… | Opens a search for the second Track of a Good Mix | Pair, Link |
 | Batch | The group of Downloads made from one Playlist | bulk job, set |
 | Queue | The Downloads on Home that are running, waiting, or paused | list, jobs |
 | History | Every finished or failed Download, kept after a restart | log, archive |

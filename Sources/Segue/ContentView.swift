@@ -26,6 +26,7 @@ struct ContentView: View {
                         case .crate: CrateView()
                         case .learn: LearnView()
                         case .sets: SetsView()
+                        case .playlists: PlaylistsView()
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) { MonitorBar(player: model.player) }
@@ -37,7 +38,9 @@ struct ContentView: View {
                 .sheet(item: $model.editingTrack) { TrackEditor(track: $0) }
                 .sheet(isPresented: $model.showsWatchedFolders) { WatchedFoldersSheet() }
                 .sheet(isPresented: $model.showsBatchEditor) { BatchEditor() }
-                .sheet(item: $model.pickingDeck) { TrackPicker(side: $0) }
+                .sheet(item: $model.pickingDeck) { TrackPicker(job: .deck($0)) }
+                .sheet(item: $model.goodMixFor) { TrackPicker(job: .goodMix($0)) }
+                .modifier(PlaylistNamePrompt())
                 .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet() }
                 .alert("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
                     Button("OK") { model.problem = nil }

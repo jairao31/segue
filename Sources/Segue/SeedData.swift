@@ -138,6 +138,13 @@ enum SeedData {
         warmUp.trackIDs = order.compactMap { title in seeded.first { $0.title == title }?.uuid.uuidString }
         context.insert(warmUp)
         model.currentSetID = warmUp.uuid
+        for (name, titles) in [("Sunset", ["Afterglow", "Ocean Floor", "Low Tide", "Sunday Light"]), ("Peak Hour", ["Static", "Warehouse 12"])] {
+            let list = Playlist(name: name)
+            list.trackIDs = titles.map(id)
+            context.insert(list)
+        }
+        context.insert(GoodMix(a: id("Low Tide"), b: id("Ocean Floor")))
+        context.insert(GoodMix(a: id("Midnight Drive"), b: id("Paper Planes"), note: "Swap the bass on the second drop. Paper Planes 2% down."))
         try? context.save()
         if let first = (try? context.fetch(FetchDescriptor<Track>()))?.first(where: { $0.title == "Midnight Drive" }) {
             model.crateSelection = first.uuid

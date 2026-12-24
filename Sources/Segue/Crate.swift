@@ -178,6 +178,11 @@ extension AppModel {
         reveal(track)
     }
 
+    func showInCrate(_ track: Track) {
+        showCrate()
+        reveal(track)
+    }
+
     private func reveal(_ track: Track) {
         showsMixFinder = true
         crateSelection = track.uuid
@@ -187,9 +192,9 @@ extension AppModel {
     // MARK: Removing
 
     func removeFromCrate(_ track: Track) {
-        let used = sets.filter { $0.trackIDs.contains(track.uuid.uuidString) }
+        let used = uses(of: track)
         guard used.isEmpty else {
-            problem = "Remove this track from these sets first. " + used.map(\.name).joined(separator: ", ")
+            problem = "This track is used here. Remove it there first: " + used.joined(separator: ", ")
             return
         }
         if player.id == track.uuid { player.close() }
@@ -200,7 +205,7 @@ extension AppModel {
         try? context.save()
     }
 
-    /// Keeps tracks needed by saved sets and stops any analysis. The music files stay where they are.
+    /// Keeps tracks in sets, playlists and Good Mixes, and stops any analysis. The music files stay where they are.
     func clearCrate() {
         // Watching would add everything again.
         setWatched(nil)
@@ -210,8 +215,8 @@ extension AppModel {
         analysingIDs = []
         crateStatus = nil
         player.close()
-        let keep = Set(sets.flatMap(\.trackIDs))
-        for track in tracks where !keep.contains(track.uuid.uuidString) { context.delete(track) }
+        let keep = usedTrackIDs
+        for track in tracks where !keep.contains(track.uuid) { context.delete(track) }
         try? context.save()
         crateSelection = nil
         wheelKey = nil

@@ -628,6 +628,34 @@ UX:
 - States: looking through folders; no folders; "No new songs" after a check that finds nothing
 Status: done
 
+### S-061 Keep songs in playlists
+As the user, I search a song and add it to a playlist, or make a new playlist with the song in it.
+Screens: playlist-light.png, crate-light.png
+Acceptance:
+- [self] A new playlist starts with the song. A name that is taken adds to that playlist. A song is in a playlist once.
+- [self] Songs in a playlist stay when the Crate is cleared. Deleting a playlist keeps the songs.
+- [snap] A tick marks the playlists that hold the song already.
+UX:
+- Flow: Crate > select a song > Add to Playlist (Mix Finder, context menu, or Shift-Command-L) -> pick a playlist, or New Playlist… -> name -> "Added to Sunset" under the title
+- Surface: menu for an existing playlist, alert with one field for a new name, sidebar page to come back to
+- States: empty playlist with Add Tracks…
+Status: done
+
+### S-062 Note two songs that mix well
+As the user, I save two songs that sound good together, with a note, and see it again when I pick either one.
+Screens: playlists-light.png, good-with-light.png, crate-light.png
+Depends: S-061
+Acceptance:
+- [self] The same two songs are saved once, in either order. A second save never loses the note.
+- [self] The thumb takes a mix without a note out again; one with a note opens Good Mixes instead.
+- [self] Undo brings back a removed mix with its note.
+- [snap] The Mix Finder shows Your Good Mixes above its own suggestions.
+UX:
+- Flow: Good With… on a song (Shift-Command-G) -> search the other song -> optional note -> Save Good Mix. Or the thumb on a suggestion or in Practice, or Control-Command-G for the decks
+- Surface: sheet to pick the second song; the note is edited in place on the Playlists page
+- States: "No Good Mixes" with Open Crate
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

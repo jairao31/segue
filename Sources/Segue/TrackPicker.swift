@@ -7,24 +7,47 @@ enum DeckSide: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// Chooses a track for one deck: what fits the other deck comes first, then the rest of the Crate.
+extension AppModel {
+    func beginGoodMix(with track: Track) { goodMixFor = track }
+}
+
+/// Chooses a track for one deck, or the partner of a Good Mix: what fits the other track comes first, then the rest of the Crate.
 struct TrackPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Track.title) private var tracks: [Track]
-    let side: DeckSide
+    enum Job { case deck(DeckSide), goodMix(Track) }
+    let job: Job
+    @State private var note = ""
     @State private var query = ""
     @State private var chosen: UUID?
     /// Tracks that fit the other deck, best first.
     @State private var fits: [(id: UUID, reason: String)] = []
 
     private var partner: Track? {
-        model.practicePair.flatMap { model.track(side == .a ? $0.1 : $0.0) }
+        switch job {
+        case .deck(let side): model.practicePair.flatMap { model.track(side == .a ? $0.1 : $0.0) }
+        case .goodMix(let track): track
+        }
+    }
+    private var heading: String {
+        switch job {
+        case .deck(let side): "Change \(side.rawValue)"
+        case .goodMix(let track): "What mixes well with \(track.title)?"
+        }
+    }
+    /// Tracks that are no choice: the ones on the decks, or this track and those saved with it already.
+    private var taken: Set<UUID> {
+        switch job {
+        case .deck: Set([model.practicePair?.0, model.practicePair?.1].compactMap { $0 })
+        case .goodMix(let track):
+            Set(model.goodMixes.filter { $0.a == track.uuid || $0.b == track.uuid }.flatMap { [$0.a, $0.b] } + [track.uuid])
+        }
     }
 
     var body: some View {
         let words = query.split(separator: " ").map(String.init)
-        let taken = [model.practicePair?.0, model.practicePair?.1]
+        let taken = taken
         let shown = tracks.filter { track in
             !taken.contains(track.uuid) && words.allSatisfy { track.title.localizedStandardContains($0) || track.artist.localizedStandardContains($0) }
         }
@@ -33,7 +56,7 @@ struct TrackPicker: View {
         let goodIDs = Set(good.map(\.0.uuid))
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.md) {
-                Text("Change \(side.rawValue)").font(.title2.bold())
+                Text(heading).font(.title2.bold()).lineLimit(2)
                 TextField("Search title or artist", text: $query).textFieldStyle(.roundedBorder).controlSize(.large)
             }.padding(Space.xl)
             Divider()
@@ -50,10 +73,13 @@ struct TrackPicker: View {
             .contextMenu(forSelectionType: UUID.self) { _ in } primaryAction: { ids in use(ids.first) }
             .overlay { if shown.isEmpty { ContentUnavailableView.search(text: query) } }
             Divider()
-            HStack {
-                Spacer()
+            HStack(spacing: Space.md) {
+                if case .goodMix = job {
+                    TextField("Note", text: $note, prompt: Text("Note, like where to start the blend"))
+                        .textFieldStyle(.roundedBorder).labelsHidden()
+                } else { Spacer() }
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Use on \(side.rawValue)") { use(chosen) }
+                Button(button) { use(chosen) }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(chosen == nil)
             }.padding(Space.lg)
         }
@@ -81,9 +107,19 @@ struct TrackPicker: View {
         }.padding(.vertical, Space.xs).tag(track.uuid)
     }
 
+    private var button: String {
+        switch job {
+        case .deck(let side): "Use on \(side.rawValue)"
+        case .goodMix: "Save Good Mix"
+        }
+    }
+
     private func use(_ id: UUID?) {
         guard let id, let track = model.track(id) else { return }
-        if let partner { side == .a ? model.coach(track, partner) : model.coach(partner, track) }
+        switch job {
+        case .deck(let side): if let partner { side == .a ? model.coach(track, partner) : model.coach(partner, track) }
+        case .goodMix(let first): model.saveGoodMix(first, track, note: note)
+        }
         dismiss()
     }
 }

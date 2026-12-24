@@ -65,6 +65,8 @@ struct SegueApp: App {
                     .keyboardShortcut("3")
                 Button("Show Sets") { model.sidebar = .sets }
                     .keyboardShortcut("4")
+                Button("Show Playlists") { model.sidebar = .playlists }
+                    .keyboardShortcut("7")
                 Divider()
                 Button("Deck Guide") { model.sidebar = .learn; model.learnSection = .deck }
                     .keyboardShortcut("1", modifiers: [.command, .option])
@@ -136,6 +138,22 @@ struct SegueApp: App {
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                 Button("Pick a Practice Pair") { model.pickPracticePair() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Good With…") { if let t = model.selectedTrack { model.beginGoodMix(with: t) } }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                    .disabled(model.selectedTrack == nil)
+                Button("Save Decks as Good Mix") {
+                    if let pair = model.practicePair, let a = model.track(pair.0), let b = model.track(pair.1) { model.saveGoodMix(a, b) }
+                }
+                .keyboardShortcut("g", modifiers: [.command, .control])
+                .disabled(model.practicePair == nil)
+                Button(model.currentPlaylist.map { "Add Track to “\($0.name)”" } ?? "Add Track to Playlist") {
+                    guard let t = model.selectedTrack else { return }
+                    if let list = model.currentPlaylist { model.add([t], to: list) } else { model.beginNewPlaylist(with: [t]) }
+                }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(model.selectedTrack == nil)
+                Button("New Playlist…") { model.beginNewPlaylist() }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("Add Track to Set") { if let t = model.selectedTrack { model.addToCurrentSet([t]) } }
                     .keyboardShortcut("s", modifiers: [.command, .option])
                     .disabled(model.selectedTrack == nil)
@@ -253,7 +271,7 @@ enum Store {
             if !isOverridden {
                 try StoreBackup.beforeUpgrade(at: url)
             }
-            return try ModelContainer(for: Download.self, Track.self, MixSet.self, configurations: ModelConfiguration(url: url))
+            return try ModelContainer(for: Download.self, Track.self, MixSet.self, Playlist.self, GoodMix.self, configurations: ModelConfiguration(url: url))
         } catch {
             let alert = NSAlert()
             alert.messageText = "Couldn’t back up or open your library"
