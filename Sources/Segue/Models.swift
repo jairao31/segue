@@ -386,7 +386,7 @@ final class AppModel {
 
     // MARK: Duplicates
 
-    /// What Segue found before it queued anything: items whose file is already in the Save folder, or already waiting.
+    /// What Segue found before it queued anything: songs that are on this Mac already, in any folder, or already waiting.
     struct DuplicatePrompt: Identifiable {
         let id = UUID()
         let total: Int
@@ -422,17 +422,60 @@ final class AppModel {
 
     private var pending: PendingStart?
 
-    /// Which candidates already exist on disk or are already waiting in the queue.
+    /// What is on this Mac already: finished downloads of this kind, and for audio every song in the Crate.
+    private func owned(_ kind: MediaKind, in downloads: [Download]) -> OwnedSongs {
+        var owned = OwnedSongs()
+        for item in downloads where item.state == .done && item.options.kind == kind {
+            if let url = item.fileURL, FileManager.default.fileExists(atPath: url.path) { owned.add(link: item.urlString) }
+        }
+        guard kind == .audio else { return owned }
+        for track in tracks where track.fileExists {
+            owned.add(link: track.source)
+            owned.add(artist: track.artist, title: track.title, seconds: track.durationSeconds)
+        }
+        return owned
+    }
+
+    /// Takes waiting songs off the list when they are on this Mac already, or are waiting twice. Returns how many.
+    @discardableResult
+    func skipOwnedInQueue() -> Int {
+        let all = (try? context.fetch(FetchDescriptor<Download>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.batchPosition)]))) ?? []
+        let waiting = all.filter { [.queued, .paused, .interrupted].contains($0.state) && !engine.isRunning($0) }
+        var skipped = 0
+        for kind in Set(waiting.map(\.options.kind)) {
+            let owned = owned(kind, in: all)
+            var seen = Set(all.filter { $0.options.kind == kind && engine.isRunning($0) }.map(\.urlString))
+            for item in waiting where item.options.kind == kind {
+                let repeated = !seen.insert(item.urlString).inserted
+                guard repeated || owned.contains(link: item.urlString, title: item.title, seconds: item.durationSeconds) else { continue }
+                if selection == item.uuid { selection = nil }
+                context.delete(item)
+                skipped += 1
+            }
+        }
+        try? context.save()
+        return skipped
+    }
+
+    /// Skip Duplicates, with a message about the result.
+    func skipDuplicatesInQueue() {
+        let count = skipOwnedInQueue()
+        problem = count == 0 ? "No waiting download is on this Mac already."
+            : "Skipped \(count) \(count == 1 ? "song" : "songs") you already have. The rest are still waiting."
+    }
+
+    /// Which candidates are on this Mac already, are waiting in the queue, or are in the list twice.
     private func duplicateIndexes(_ candidates: [Candidate], options: DownloadOptions) -> Set<Int> {
         guard asksAboutDuplicates else { return [] }
         let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
-        let active = Set(((try? context.fetch(FetchDescriptor<Download>())) ?? [])
-            .filter { $0.state.isActive }.map(\.urlString))
-        let known = options.kind == .audio ? Set(tracks.filter { !$0.source.isEmpty && $0.fileExists }.map(\.source)) : []
+        let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
+        var seen = Set(all.filter { $0.state.isActive }.map(\.urlString))
+        let owned = owned(options.kind, in: all)
         let onDisk = DuplicateFinder.Index(files, fileExtension: options.outputExtension)
         var found = Set<Int>()
         for (index, candidate) in candidates.enumerated() {
-            if active.contains(candidate.url.absoluteString) || known.contains(candidate.url.absoluteString)
+            let link = candidate.url.absoluteString
+            if !seen.insert(link).inserted || owned.contains(link: link, title: candidate.title, seconds: candidate.duration)
                 || onDisk.existing(title: candidate.title) != nil {
                 found.insert(index)
             }

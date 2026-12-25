@@ -881,6 +881,13 @@ enum SelfTest {
             _ = await waitUntil(10) { composer.canDownload }
         }
 
+        // Earlier checks saved the same song in other folders, and those count now.
+        let earlier = all().map { ($0, $0.urlString) }
+        for (old, _) in earlier { old.urlString = "" }
+        defer { for (old, link) in earlier where old.modelContext != nil { old.urlString = link } }
+        for old in model.tracks { context.delete(old) }
+        try? context.save()
+
         // The first download has nothing to collide with.
         await lookUp()
         let first = model.startDownloadFromComposer()
@@ -950,6 +957,38 @@ enum SelfTest {
         unsetenv("SEGUE_STUB_DELAY")
         composer.clear()
         _ = await waitUntil(10) { model.engine.runningCount == 0 }
+
+        // S-063: a song in another folder counts, by link or by name and length.
+        let elsewhere = URL(fileURLWithPath: "/tmp/Segue-owned-test", isDirectory: true)
+        try? fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        let mine = elsewhere.appending(path: "Kay - Ten.mp3")
+        fm.createFile(atPath: mine.path, contents: Data("x".utf8))
+        let byLink = Download(url: URL(string: "https://www.youtube.com/watch?v=ownedlink01")!, title: "Ten", thumbnail: nil, durationSeconds: 187,
+                              options: DownloadOptions(kind: .audio))
+        byLink.state = .done
+        byLink.filePath = mine.path
+        context.insert(byLink)
+        let track = Track(TrackInfo(path: mine.path, title: "Other Name", artist: "Kay", genre: "", bpm: nil, key: nil, durationSeconds: 200))
+        context.insert(track)
+        func entry(_ id: String, _ title: String, _ seconds: Int) -> PlaylistEntry {
+            PlaylistEntry(id: id, title: title, url: URL(string: "https://www.youtube.com/watch?v=\(id)")!, durationSeconds: seconds)
+        }
+        let list = [entry("ownedlink01", "Ten", 187), entry("ownedname01", "Other name", 201), entry("newsong0001", "Other Name", 300), entry("newsong0002", "Fresh", 100)]
+        model.pauseQueue()
+        model.queueEntries(list, name: "Owned")
+        check("songs in other folders count as duplicates", model.duplicatePrompt?.duplicates == 2 && model.duplicatePrompt?.total == 4, "\(String(describing: model.duplicatePrompt?.duplicates))")
+        model.resolveDuplicates(.skip)
+        func queued() -> [Download] { all().filter { $0.batchTitle == "Owned" } }
+        check("Skip Existing leaves out songs in other folders", Set(queued().map(\.title)) == ["Other Name", "Fresh"])
+        model.queueEntries(list, name: "Owned")
+        model.resolveDuplicates(.keepBoth)
+        check("Skip Duplicates cleans a list that is waiting", queued().count == 6 && model.skipOwnedInQueue() == 4 && Set(queued().map(\.title)) == ["Other Name", "Fresh"], "\(queued().count)")
+        check("skipping leaves the files alone", fm.fileExists(atPath: mine.path) && byLink.state == .done)
+        for item in queued() + [byLink] { context.delete(item) }
+        context.delete(track)
+        try? context.save()
+        model.resumeQueue()
+        try? fm.removeItem(at: elsewhere)
 
         // Speed limit reaches the downloader, shared by downloads that run together.
         model.asksAboutDuplicates = false

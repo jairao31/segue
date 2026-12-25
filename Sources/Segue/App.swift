@@ -124,6 +124,8 @@ struct SegueApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Resume Interrupted Downloads") { model.resumeInterrupted() }
                     .keyboardShortcut("r", modifiers: [.command, .option])
+                Button("Skip Duplicates") { model.skipDuplicatesInQueue() }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
                 Button("Show in Crate") { if let d = model.selectedDownload { Task { await model.showInCrate(d) } } }

@@ -25,9 +25,9 @@ public enum SpeedLimit {
 /// Finds a file that a download would collide with, by its title.
 /// The downloader makes the file name, so this compares letters and digits only.
 public enum DuplicateFinder {
-    /// Lowercase letters and digits, nothing else.
+    /// Lowercase letters and digits, nothing else. Accents go, because a file name can spell "é" two ways.
     public static func normalize(_ text: String) -> String {
-        String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
+        String(text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
     }
 
     /// The first file in `fileNames` that has the right extension and carries `title`

@@ -35,6 +35,11 @@ struct HomeView: View {
         return active.first == section
     }
 
+    private var skipButton: some View {
+        Button("Skip Duplicates", systemImage: "arrow.right.to.line") { model.skipDuplicatesInQueue() }
+            .help("Take waiting songs off this list when you already have them, in any folder (⇧⌘K)")
+    }
+
     private func sectionHeader(_ section: QueueSection, count: Int, isFirstActive: Bool) -> some View {
         HStack {
             Text(section.title)
@@ -45,6 +50,9 @@ struct HomeView: View {
                     .buttonStyle(.borderless)
                     .controlSize(.small)
                     .help("Take finished downloads off this list. The files stay in your folder (⌘K)")
+            }
+            if isFirstActive, interrupted == 0, downloads.contains(where: { $0.state == .queued || $0.state == .paused }) {
+                skipButton.buttonStyle(.borderless).controlSize(.small)
             }
             if isFirstActive {
                 Button(model.queuePaused ? "Resume All" : "Pause All",
@@ -73,6 +81,7 @@ struct HomeView: View {
                 HStack(spacing: Space.md) {
                     Label("\(interrupted) \(interrupted == 1 ? "download" : "downloads") stopped when Segue quit", systemImage: "arrow.clockwise.circle")
                     Spacer()
+                    skipButton
                     Button("Resume All") { model.resumeInterrupted() }
                         .help("Download everything that did not finish (⌥⌘R)")
                 }
@@ -147,18 +156,17 @@ struct HomeView: View {
             presenting: model.duplicatePrompt
         ) { prompt in
             Button("Keep Both") { model.resolveDuplicates(.keepBoth) }
-                .keyboardShortcut(.defaultAction)
             Button("Replace", role: .destructive) { model.resolveDuplicates(.replace) }
             if prompt.isSingle {
                 Button("Skip", role: .cancel) { model.resolveDuplicates(.skip) }
             } else {
-                Button("Skip Existing") { model.resolveDuplicates(.skip) }
+                Button("Skip Existing") { model.resolveDuplicates(.skip) }.keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) { model.cancelDuplicates() }
             }
         } message: { prompt in
             Text(prompt.isSingle
-                 ? "Keep Both: save a numbered copy.\nReplace: old file goes to the Trash.\nSkip: download nothing."
-                 : "Keep Both: save a numbered copy.\nReplace: old files go to the Trash.\nSkip Existing: get only the other \(prompt.total - prompt.duplicates).")
+                 ? "Keep Both: download it again.\nReplace: a file with the same name in “\(prompt.folder)” goes to the Trash.\nSkip: download nothing."
+                 : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash.")
         }
         .sheet(isPresented: $model.showsBatch) { BatchImport() }
         .navigationTitle("Downloads")
@@ -168,8 +176,8 @@ struct HomeView: View {
     private var duplicateTitle: String {
         guard let prompt = model.duplicatePrompt else { return "Already Downloaded" }
         return prompt.isSingle
-            ? "“\(prompt.firstTitle)” Already Exists in “\(prompt.folder)”"
-            : "\(prompt.duplicates) of \(prompt.total) Items Already Exist in “\(prompt.folder)”"
+            ? "You Already Have “\(prompt.firstTitle)”"
+            : "You Already Have \(prompt.duplicates) of These \(prompt.total) Items"
     }
 }
 

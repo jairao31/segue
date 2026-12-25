@@ -656,6 +656,18 @@ UX:
 - States: "No Good Mixes" with Open Crate
 Status: done
 
+### S-063 Skip songs I already have, in any folder
+As the user, I download a playlist and get only the songs that are not on this Mac yet.
+Screens: duplicate-alert-light.png, home-light.png
+Acceptance:
+- [unit] A song counts as owned by its link, or by its name with a length within 2 seconds. A shared title alone does not count.
+- [self] Songs in other folders are found. Skip Existing leaves them out.
+- [self] Skip Duplicates takes them out of a list that is already waiting. No file is touched.
+UX:
+- Flow: Download -> "You Already Have 85 of These 1497 Items" -> Skip Existing (Return). For a waiting list: Skip Duplicates on the header, the File menu, or Shift-Command-K -> message with the number
+- States: nothing to skip says so
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

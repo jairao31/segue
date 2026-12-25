@@ -388,6 +388,24 @@ import Testing
 }
 
 @Suite("Duplicates") struct DuplicateTests {
+    @Test func findsAccentsSpelledEitherWay() {
+        let files = ["El Alfa - La Mam\u{E1} de la Mam\u{E1}.mp3".decomposedStringWithCanonicalMapping]
+        #expect(DuplicateFinder.existing(title: "La Mam\u{E1} de la Mam\u{E1}", fileExtension: "mp3", in: files) != nil)
+        #expect(DuplicateFinder.normalize("Дорога 東京") == "дорога東京")
+    }
+
+    @Test func knowsSongsInAnyFolder() {
+        var owned = OwnedSongs()
+        owned.add(link: "https://a")
+        owned.add(artist: "KAYTRANADA, Kali Uchis", title: "10%", seconds: 187)
+        #expect(owned.contains(link: "https://a", title: "Anything", seconds: nil))
+        #expect(owned.contains(link: "https://b", title: "10 %", seconds: 188))
+        #expect(!owned.contains(link: "https://b", title: "10%", seconds: 240))
+        #expect(!owned.contains(link: "https://b", title: "10%", seconds: nil))
+        #expect(owned.contains(link: "https://b", title: "Kaytranada, Kali Uchis - 10%", seconds: nil))
+        #expect(!owned.contains(link: "https://b", title: "!!!", seconds: 187))
+    }
+
     @Test func findsAVideoByTitle() {
         let files = ["Other.mp4", "Big Buck Bunny.mp4", "Big Buck Bunny.mp3"]
         #expect(DuplicateFinder.existing(title: "Big Buck Bunny", fileExtension: "mp4", in: files) == "Big Buck Bunny.mp4")
