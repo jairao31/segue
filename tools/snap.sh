@@ -13,5 +13,8 @@ rm -rf ~/Library/Saved\ Application\ State/com.jaiganeshrao.segue.savedState
 rm -f $store $store-shm $store-wal $store.practice.json
 rm -rf $shots
 rm -rf /tmp/Segue-stub-tools
+# The real app opens at the saved window size. Put it back, also when a run crashes.
+frame=$(defaults read com.jaiganeshrao.segue "NSWindow Frame main" 2>/dev/null)
+trap '[ -n "$frame" ] && defaults write com.jaiganeshrao.segue "NSWindow Frame main" "$frame"' EXIT
 SEGUE_STUB_TOOLS=1 SEGUE_TOOLS_DIR=/tmp/Segue-stub-tools SEGUE_SAVE_DIR=/tmp/Segue-seed-files \
   APP_STORE=$store APP_SEED=${APP_SEED:-1} APP_SNAPSHOT=$shots $app "$@"

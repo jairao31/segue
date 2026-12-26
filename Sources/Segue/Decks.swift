@@ -20,12 +20,11 @@ struct DeckSong: Equatable, Identifiable {
     }
 }
 
-/// The two songs the whole app is lit by: the practice pair, or the song that plays and its best match.
+/// The pair on the Practice page, and the light it gives. A song that plays on any other page is on its own.
 @Observable final class Decks {
     fileprivate(set) var a: DeckSong?
     fileprivate(set) var b: DeckSong?
-    /// Deck B holds a suggestion from the Mix Finder, not a pair the user chose.
-    fileprivate(set) var isMatch = false
+    @ObservationIgnored fileprivate var lastPlayed: UUID?
     /// The user closed the player. The next song or pair brings it back.
     var isHidden = false
     /// The songs' waveforms, once they are read.
@@ -47,36 +46,28 @@ struct DeckSong: Equatable, Identifiable {
 }
 
 extension AppModel {
-    /// Works out what is on the decks. Runs when a song starts, the pair changes, or a track is edited.
-    func refreshDecks() {
-        let pair = practicePair.flatMap { ids in track(ids.0).flatMap { a in track(ids.1).map { (a, $0) } } }
-        let old = [decks.a?.id, decks.b?.id]
-        if let song = player.track {
-            if let pair, song.uuid == pair.0.uuid || song.uuid == pair.1.uuid {
-                put(pair.0, pair.1, isMatch: false)
-            } else if decks.isMatch, let a = decks.a, let b = decks.b, song.uuid == a.id || song.uuid == b.id, let first = track(a.id), let second = track(b.id) {
-                put(first, second, isMatch: true)
-            } else {
-                put(song, bestMatch(for: song), isMatch: true)
-            }
-        } else if let pair {
-            put(pair.0, pair.1, isMatch: false)
-        } else {
-            put(nil, nil, isMatch: false)
-            // Nothing is on the decks yet: Studio's next pair lights the room.
-            if let due = duePairs.first { ThemeStore.shared.setDecks(track(due.a)?.key, track(due.b)?.key) }
-        }
-        if old != [decks.a?.id, decks.b?.id] { decks.isHidden = false }
-        readWaves()
+    /// Two songs in the player only on the Practice page, and only while no song from outside the pair plays.
+    var playerShowsPair: Bool {
+        sidebar == .practice && decks.a != nil && decks.b != nil && (player.id == nil || decks.side(of: player.id) != nil)
     }
 
-    private func put(_ a: Track?, _ b: Track?, isMatch: Bool) {
-        let first = a.map(DeckSong.init), second = b.map(DeckSong.init)
+    /// Works out what is on the decks and what lights the window. Runs when a song starts, the pair or the page changes, or a track is edited.
+    func refreshDecks() {
+        let pair = practicePair.flatMap { ids in track(ids.0).flatMap { a in track(ids.1).map { (a, $0) } } }
+        let first = pair.map { DeckSong($0.0) }, second = pair.map { DeckSong($0.1) }
+        let isNew = [decks.a?.id, decks.b?.id] != [first?.id, second?.id] || (player.id != nil && player.id != decks.lastPlayed)
+        decks.lastPlayed = player.id
+        let isOnItsOwn = player.track != nil && !(sidebar == .practice && [first?.id, second?.id].contains(player.id))
         // The color first, so whatever draws the new songs already has it.
-        ThemeStore.shared.setDecks(first?.key, second?.key)
+        if isOnItsOwn, let song = player.track { ThemeStore.shared.setDecks(song.key, nil) }
+        else if pair != nil { ThemeStore.shared.setDecks(first?.key, second?.key) }
+        // Nothing is on the decks yet: Studio's next pair lights the room.
+        else if let due = duePairs.first { ThemeStore.shared.setDecks(track(due.a)?.key, track(due.b)?.key) }
+        else { ThemeStore.shared.setDecks(nil, nil) }
         if decks.a != first { decks.a = first }
         if decks.b != second { decks.b = second }
-        if decks.isMatch != isMatch { decks.isMatch = isMatch }
+        if isNew { decks.isHidden = false }
+        if sidebar == .practice { readWaves() }
     }
 
     /// One after the other, and only for the songs that are still on the decks.
@@ -86,7 +77,6 @@ extension AppModel {
         decks.reading?.cancel()
         guard ids.contains(where: { decks.waves[$0] == nil }) else { return }
         decks.reading = Task {
-            // The song that plays reads its own first. Its match can wait a moment.
             for id in ids where decks.waves[id] == nil {
                 guard !Task.isCancelled, let song = track(id) else { return }
                 let wave = await waves.envelope(for: song)

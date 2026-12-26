@@ -177,7 +177,7 @@ struct PreviewBar: View {
                 if hasSeek { middle.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
                 if hasVolume { volume }
                 SongAction(song: song, download: downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString])
-                    .buttonStyle(.bordered).fixedSize()
+                    .buttonStyle(QuietButton()).fixedSize()
                 Button("Close player", systemImage: "xmark") { preview.close() }.labelStyle(.iconOnly).help("Stop and close the player (⌥⌘.)")
             }
         }
@@ -189,10 +189,10 @@ struct PreviewBar: View {
             } else {
                 HStack(spacing: Space.sm) {
                     Text(StatusText.duration(Int(dragged ?? preview.time))).fixedSize()
-                    Slider(value: Binding(get: { min(dragged ?? preview.time, max(preview.duration, 1)) }, set: { dragged = $0 }), in: 0...max(preview.duration, 1)) { editing in
-                        if !editing, let dragged { preview.seek(dragged); self.dragged = nil }
+                    Fader(title: "Seek", value: Binding(get: { min(dragged ?? preview.time, max(preview.duration, 1)) }, set: { dragged = $0 }), range: 0...max(preview.duration, 1)) {
+                        if let dragged { preview.seek(dragged); self.dragged = nil }
                     }
-                    .controlSize(.small).disabled(preview.state == .loading || preview.duration == 0).accessibilityLabel("Seek")
+                    .disabled(preview.state == .loading || preview.duration == 0)
                     .frame(minWidth: 64, idealWidth: 64)
                     Text(StatusText.duration(Int(preview.duration))).fixedSize()
                 }.font(.callout).monospacedDigit().foregroundStyle(.secondary)
@@ -203,7 +203,7 @@ struct PreviewBar: View {
             @Bindable var preview = preview
             return HStack(spacing: Space.sm) {
                 Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)
-                Slider(value: $preview.volume).controlSize(.small).frame(width: 64).accessibilityLabel("Volume")
+                Fader(title: "Volume", value: $preview.volume).frame(width: 64)
             }.fixedSize()
         }
     }
@@ -251,14 +251,10 @@ struct PlayableCover: View {
         Button { model.songPreview.toggle(song) } label: {
             SongArt(song: song, size: size)
                 .overlay(alignment: small ? .center : .bottomLeading) {
-                    PlayMark(state: state)
-                        .font(small ? .callout : .body).foregroundStyle(.primary)
-                        .frame(width: small ? 28 : 32, height: small ? 28 : 32)
-                        .background(hovering || state != nil ? AnyShapeStyle(.thickMaterial) : AnyShapeStyle(.regularMaterial), in: .circle)
+                    CoverDisc(size: small ? 28 : 32, isBright: hovering || state != nil) { PlayMark(state: state).font(small ? .callout : .body) }
                         .padding(small ? 0 : Space.sm)
                 }
                 .contentShape(.rect)
-                .modifier(TiltIfLarge(size: size))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

@@ -75,7 +75,6 @@ struct PracticeView: View {
             }.padding(Space.section).frame(maxWidth: 1080).gridArea("practice", inset: 0)
         }
         .frame(maxWidth: .infinity)
-        .toolbar(removing: .title)
         .onAppear { if model.practicePair == nil { model.nextPracticePair() } }
         .onChange(of: pair.map(\.uuid)) { started = nil; note = ""; rated = nil }
         .task(id: pair.map(\.uuid)) {
@@ -161,9 +160,7 @@ struct PracticeView: View {
                 Text(technique).font(.title2.bold())
                 Spacer()
                 if steps.count == 4 {
-                    Picker("Length", selection: $bars) {
-                        ForEach([8, 16, 32], id: \.self) { Text("\($0) bars") }
-                    }.labelsHidden().pickerStyle(.segmented).frame(width: 212)
+                    Segments(title: "Length", selection: $bars, options: [8, 16, 32].map { ($0, "\($0) bars") }).fixedSize()
                 }
             }
             Lanes(a: a, b: b, blend: Decks.blend(a.setItem, b.setItem, waves[a.uuid], waves[b.uuid], bars: bars), waveA: waves[a.uuid], waveB: waves[b.uuid])
@@ -180,9 +177,7 @@ struct PracticeView: View {
             }
             Divider()
             HStack {
-                Picker("Session", selection: $minutes) {
-                    ForEach([5, 15, 30, 45], id: \.self) { Text("\($0) min") }
-                }.fixedSize().disabled(started != nil)
+                PillPicker(title: "Session", selection: $minutes, options: [5, 15, 30, 45].map { ($0, "\($0) min") }).disabled(started != nil)
                 Button(started == nil ? "Start Timer" : "Reset", systemImage: started == nil ? "timer" : "arrow.counterclockwise") {
                     started = started == nil ? .now : nil; rated = nil
                 }
@@ -211,7 +206,7 @@ struct PracticeView: View {
                         .mainAction().help("Play a pair that is due, or a new one (⇧⌘J)")
                 }
             }
-            if rated == nil { TextField("What worked? What would you change?", text: $note).textFieldStyle(.roundedBorder).controlSize(.large) }
+            if rated == nil { TextField("What worked? What would you change?", text: $note).wellField().controlSize(.large) }
             HStack(spacing: Space.md) {
                 ForEach(ratings.indices, id: \.self) { i in
                     Button {

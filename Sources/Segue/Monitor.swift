@@ -173,7 +173,7 @@ nonisolated struct Envelope: Sendable {
     }
 }
 
-/// The player floats over every page while a song or a pair is on the decks: Deck A, the blend, Deck B.
+/// The player floats over every page. It shows the song that plays. On the Practice page it shows the pair: Deck A, the blend, Deck B.
 struct MonitorBar: View {
     nonisolated enum Room { case small, middle, wide }
 
@@ -181,16 +181,25 @@ struct MonitorBar: View {
     @State private var room = Room.wide
 
     var body: some View {
-        let decks = model.decks
-        if let a = decks.a, !decks.isHidden, model.songPreview.song == nil {
+        let decks = model.decks, isPair = model.playerShowsPair
+        if isPair ? !decks.isHidden : model.player.track != nil, model.songPreview.song == nil {
             HStack(spacing: Space.lg) {
-                DeckEnd(song: a, side: .a, room: room)
+                if isPair, let a = decks.a { DeckEnd(song: a, side: .a, room: room) }
+                else if let song = model.player.track { DeckEnd(song: DeckSong(song), side: nil, room: room) }
                 VStack(spacing: Space.sm) {
-                    controls
-                    Seam()
-                    if room != .small { Verdict() }
+                    controls(isPair)
+                    if isPair {
+                        Seam()
+                        if room != .small { Verdict() }
+                    } else {
+                        HStack(spacing: Space.md) {
+                            Clock(player: model.player, isEnd: false)
+                            WaveStrip(player: model.player, height: 40)
+                            Clock(player: model.player, isEnd: true)
+                        }.font(.callout).foregroundStyle(.secondary)
+                    }
                 }.frame(maxWidth: .infinity)
-                if let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
+                if isPair, let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
             }
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
             .floatingGlass()
@@ -209,7 +218,7 @@ struct MonitorBar: View {
         }
     }
 
-    private var controls: some View {
+    private func controls(_ isPair: Bool) -> some View {
         @Bindable var p = model.player
         let track = p.track
         return HStack(spacing: Space.md) {
@@ -236,19 +245,15 @@ struct MonitorBar: View {
             }.help("Play or pause (Space)")
             Button("Next phrase", systemImage: "forward.end.fill") { p.skipPhrase(1) }.help("Go to the next phrase (⌥⌘→)").disabled(track == nil)
             HStack(spacing: Space.md) {
-                if model.decks.b != nil {
+                if isPair {
                     Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.swapDecks() }.help("Put each song on the other deck (⌃⌘X)")
                     if let a = model.decks.a.flatMap({ model.track($0.id) }), let b = model.decks.b.flatMap({ model.track($0.id) }) {
                         GoodMixButton(a: a, b: b)
                     }
-                    if room != .small, model.sidebar != .practice || model.decks.isMatch {
-                        Button("Practise") { if let a = model.decks.a, let b = model.decks.b { model.practicePair = (a.id, b.id); model.sidebar = .practice } }
-                            .labelStyle(.titleOnly).fixedSize().help("Open this pair on the Practice page")
-                    }
                 }
                 if room == .wide {
                     Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)
-                    Slider(value: $p.volume).controlSize(.mini).frame(width: 56).accessibilityLabel("Volume")
+                    Fader(title: "Volume", value: $p.volume).frame(width: 56)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.buttonStyle(.plain).labelStyle(.iconOnly)
@@ -278,24 +283,24 @@ private struct CueMenu: View {
     }
 }
 
-/// One end of the player: the cover plays its deck.
+/// One end of the player: a cover that plays, and the song's name. Without a side it is the one song that plays.
 private struct DeckEnd: View {
     @Environment(AppModel.self) private var model
     let song: DeckSong
-    let side: Blend.Side
+    let side: Blend.Side?
     let room: MonitorBar.Room
     @State private var hovering = false
 
     var body: some View {
-        let isOn = model.player.id == song.id, isA = side == .a
+        let isOn = model.player.id == song.id, isA = side != .b
         let cover: CGFloat = room == .wide ? 64 : 48
         HStack(spacing: Space.md) {
             if isA { art(cover, isOn) }
-            if room != .small {
+            if room != .small || side == nil {
                 VStack(alignment: isA ? .leading : .trailing, spacing: Space.xs) {
                     VStack(alignment: isA ? .leading : .trailing, spacing: 0) {
                         Text(song.title).font(.headline).help(song.title)
-                        Text(!isA && model.decks.isMatch ? "Best match" : song.artist.isEmpty ? "Unknown artist" : song.artist).font(.callout).foregroundStyle(.secondary)
+                        Text(song.artist.isEmpty ? "Unknown artist" : song.artist).font(.callout).foregroundStyle(.secondary)
                     }
                     HStack(spacing: Space.sm) {
                         KeyBadge(key: song.key, unsure: song.isUnsure).fixedSize()
@@ -312,7 +317,8 @@ private struct DeckEnd: View {
 
     private func art(_ size: CGFloat, _ isOn: Bool) -> some View {
         let playing = isOn && model.player.playing
-        return Button { model.playDeck(side) } label: {
+        let name = side.map { " Deck \($0 == .a ? "A" : "B")" } ?? ""
+        return Button { if let side { model.playDeck(side) } else { model.player.toggle() } } label: {
             Cover(path: song.path, title: song.title, size: size)
                 .overlay {
                     if hovering {
@@ -321,12 +327,11 @@ private struct DeckEnd: View {
                     }
                 }
                 .overlay { RoundedRectangle(cornerRadius: Space.sm).strokeBorder(CamelotColor.tint(song.key), lineWidth: 2).opacity(isOn ? 1 : 0) }
-                .shadow(color: CamelotColor.tint(song.key).opacity(playing ? 0.6 : 0), radius: 12)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .help("\(playing ? "Pause" : "Play") Deck \(side == .a ? "A" : "B")")
-        .accessibilityLabel("\(playing ? "Pause" : "Play") Deck \(side == .a ? "A" : "B"), \(song.title)")
+        .help((playing ? "Pause" : "Play") + name)
+        .accessibilityLabel("\(playing ? "Pause" : "Play")\(name), \(song.title)")
     }
 }
 

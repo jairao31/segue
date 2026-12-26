@@ -15,7 +15,7 @@ struct PageHeader<Actions: View>: View {
                 if !detail.isEmpty { Text(detail).foregroundStyle(.secondary) }
             }
             Spacer(minLength: Space.lg)
-            GlassEffectContainer { HStack(spacing: Space.sm) { actions } }.buttonStyle(.glass).tint(nil)
+            HStack(spacing: Space.sm) { actions }.fixedSize()
         }
         .controlSize(.large)
     }
@@ -37,9 +37,9 @@ struct Chip: View {
             }
             .fontWeight(isOn ? .semibold : .regular)
             .lineLimit(1).fixedSize()
-            .foregroundStyle(isOn ? Palette.onAccent : .primary)
+            .foregroundStyle(isOn ? .primary : .secondary)
             .padding(.horizontal, Space.md).frame(height: 28)
-            .gel(tint: isOn ? Palette.accent : nil)
+            .gel(tint: isOn ? Light.chosen : nil)
             .overlay { if hovering, !isOn { Capsule().fill(StudioStyle.hover).allowsHitTesting(false) } }
             .contentShape(.capsule)
         }
@@ -58,10 +58,10 @@ struct EnergyMeter: View {
     var body: some View {
         if value > 0 {
             HStack(spacing: Space.sm) {
-                Capsule().fill(StudioStyle.track).frame(width: 40, height: 8)
+                Capsule().fill(Light.raised).frame(width: 40, height: 4)
                     .overlay(alignment: .leading) {
-                        Capsule().fill(LinearGradient(colors: [CamelotColor.light(key), CamelotColor.tint(key)], startPoint: .top, endPoint: .bottom))
-                            .frame(width: 40 * CGFloat(min(10, value)) / 10, height: 8)
+                        Capsule().fill(CamelotColor.bar(key))
+                            .frame(width: 40 * CGFloat(min(10, value)) / 10, height: 4)
                     }
                 Text("\(value)").monospacedDigit().foregroundStyle(.secondary)
             }

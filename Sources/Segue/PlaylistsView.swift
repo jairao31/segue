@@ -19,17 +19,13 @@ struct PlaylistsView: View {
                 if let current { playlist(current) } else { goodMixes }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar(removing: .title)
         .navigationTitle(current?.name ?? "Good Mixes")
         .sheet(isPresented: $addsTracks) {
-            AddTracksSheet(button: "Add to Playlist") { tracks in if let current { model.add(tracks, to: current) } }
+            AddTracksSheet(button: "Add to Playlist") { tracks in if let current { model.add(tracks, to: current) } }.sheetLook()
         }
-        .alert("Delete \(deleting?.name ?? "this playlist")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Delete Playlist", role: .destructive) { if let deleting { model.delete(deleting) }; deleting = nil }
-            Button("Cancel", role: .cancel) { deleting = nil }
-        } message: {
-            Text("The tracks stay in your Crate and your music files are not touched.")
-        }
+        .ask("Delete \(deleting?.name ?? "this playlist")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+             message: "The tracks stay in your Crate and your music files are not touched.",
+             actions: [AskAction(title: "Delete Playlist", kind: .destructive) { if let deleting { model.delete(deleting) } }, .cancel()])
         .gridArea("playlists", inset: 0)
     }
 
@@ -66,8 +62,8 @@ struct PlaylistsView: View {
                 Spacer(minLength: Space.xs)
                 Text("\(count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
-            .padding(.horizontal, Space.md).frame(height: 36)
-            .gel(RoundedRectangle(cornerRadius: Space.md), isShown: isOn)
+            .padding(.horizontal, Space.md).frame(height: 32)
+            .gel(RoundedRectangle(cornerRadius: Space.sm), tint: Light.chosen, isShown: isOn)
             .contentShape(.rect)
         }.buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -204,7 +200,7 @@ private struct MixCard: View {
             }
             HStack(spacing: Space.sm) {
                 TextField("Note", text: $mix.note, prompt: Text("Add a note, like where to start the blend"), axis: .vertical)
-                    .textFieldStyle(.roundedBorder).labelsHidden().lineLimit(1...4)
+                    .labelsHidden().lineLimit(1...4).wellField()
                     .onChange(of: mix.note) { model.saveChanges() }
                 Button("Practise") { model.coach(a, b) }.help("Put both tracks on the decks")
                 Menu("More", systemImage: "ellipsis") {
@@ -292,15 +288,11 @@ struct PlaylistNamePrompt: ViewModifier {
 
     func body(content: Content) -> some View {
         let naming = model.playlistNaming
-        content.alert(naming?.renames != nil ? "Rename Playlist" : "New Playlist",
-                      isPresented: Binding(get: { model.playlistNaming != nil }, set: { if !$0 { model.playlistNaming = nil } })) {
-            TextField("Name", text: Binding(get: { model.playlistNaming?.name ?? "" }, set: { model.playlistNaming?.name = $0 }))
-            Button(naming?.renames != nil ? "Rename" : "Create") { model.commitPlaylistName() }
-            Button("Cancel", role: .cancel) { model.playlistNaming = nil }
-        } message: {
-            if let count = naming?.tracks.count, count > 0 {
-                Text("Segue adds the \(count == 1 ? "track" : "\(count) tracks") to it.")
-            }
-        }
+        let count = naming?.tracks.count ?? 0
+        content.ask(naming?.renames != nil ? "Rename Playlist" : "New Playlist",
+                    isPresented: Binding(get: { model.playlistNaming != nil }, set: { if !$0 { model.playlistNaming = nil } }),
+                    message: count > 0 ? "Segue adds the \(count == 1 ? "track" : "\(count) tracks") to it." : "",
+                    name: Binding(get: { model.playlistNaming?.name ?? "" }, set: { model.playlistNaming?.name = $0 }),
+                    actions: [AskAction(title: naming?.renames != nil ? "Rename" : "Create", kind: .main) { model.commitPlaylistName() }, .cancel()])
     }
 }

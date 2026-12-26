@@ -11,10 +11,10 @@ struct KeyBadge: View {
         if let key {
             Text(unsure ? key.display + " ?" : key.display)
                 .font(.callout.weight(.semibold).monospacedDigit())
-                .foregroundStyle(StudioStyle.ink)
+                .foregroundStyle(CamelotColor.badge(key).text)
                 .padding(.horizontal, Space.sm)
-                .padding(.vertical, Space.xs)
-                .gel(tint: CamelotColor.tint(key))
+                .padding(.vertical, 2)
+                .background(CamelotColor.badge(key).fill, in: .capsule)
                 .accessibilityLabel("Key \(key.name), \(key.code)\(unsure ? ", check by ear" : "")")
                 .help(unsure ? "Segue is not sure of this key. Check it by ear" : key.name)
         } else {

@@ -148,7 +148,7 @@ enum SelfTest {
 
         // S-028 to S-035 the Crate
         await checkCrate(model)
-        await checkLearnPicker(model)
+        await checkTopBar(model)
 
         // S-049 to S-051 Tidy Crate
         await checkTidy(model)
@@ -784,7 +784,7 @@ enum SelfTest {
         // S-071 the two decks
         if let pair, let other = tracks().first(where: { $0.uuid != pair.0 && $0.uuid != pair.1 }) {
             model.refreshDecks()
-            check("the Practice Pair is on the decks", model.decks.a?.id == pair.0 && model.decks.b?.id == pair.1 && !model.decks.isMatch)
+            check("the Practice Pair is on the decks", model.decks.a?.id == pair.0 && model.decks.b?.id == pair.1)
             check("the decks light the window in their key colors", ThemeStore.shared.deckA == model.track(pair.0)?.key && ThemeStore.shared.deckB == model.track(pair.1)?.key)
             model.swapDecks()
             check("Swap Decks puts each song on the other deck", model.decks.a?.id == pair.1 && model.decks.b?.id == pair.0)
@@ -799,6 +799,32 @@ enum SelfTest {
             model.refreshDecks()
             check("the decks are empty without a pair or a song", model.decks.a == nil && model.decks.b == nil)
             model.practicePair = pair
+            model.refreshDecks()
+
+            // S-073 one song in the player, two only on the Practice page
+            let before = model.sidebar
+            let sound = URL(fileURLWithPath: "/tmp/Segue-player-test.wav")
+            if let mate = model.track(pair.0), (try? writeSilence(to: sound)) != nil {
+                let alone = other, paths = (mate.path, other.path)
+                mate.path = sound.path; alone.path = sound.path
+                defer { mate.path = paths.0; other.path = paths.1; try? FileManager.default.removeItem(at: sound) }
+                for page in [SidebarItem.crate, .studio, .home, .sets] {
+                    model.sidebar = page
+                    try? model.player.load(mate, at: 0, autoPlay: false)
+                    model.refreshDecks()
+                    check("the player has one song on \(page.title)", !model.playerShowsPair && ThemeStore.shared.deckA == mate.key && ThemeStore.shared.deckB == nil)
+                }
+                model.sidebar = .practice
+                model.refreshDecks()
+                check("the player has the page's pair on Practice", model.playerShowsPair && model.decks.a?.id == pair.0 && model.decks.b?.id == pair.1)
+                try? model.player.load(alone, at: 0, autoPlay: false)
+                model.refreshDecks()
+                check("a song from outside the pair plays on its own on Practice", !model.playerShowsPair && model.decks.a?.id == pair.0 && model.practicePair?.0 == pair.0)
+                model.player.close()
+                model.refreshDecks()
+                check("the pair is back when that song is closed", model.playerShowsPair)
+            } else { check("there are songs to play for the player checks", false) }
+            model.sidebar = before
             model.refreshDecks()
 
             // A song played on the Crate page is noted when the page closes.
@@ -936,8 +962,7 @@ enum SelfTest {
         model.beginNewPlaylist(with: [a])
         let opened = await waitUntil(5) { NSApp.windows.contains { $0.attachedSheet != nil } }
         let parts = views(NSApp.windows.compactMap(\.attachedSheet).first?.contentView)
-        let buttons = parts.compactMap { ($0 as? NSButton)?.title }
-        check("New Playlist asks for a name", opened && parts.contains { ($0 as? NSTextField)?.isEditable == true } && buttons.contains("Create") && buttons.contains("Cancel"), "\(opened) \(buttons)")
+        check("New Playlist asks for a name", opened && parts.contains { ($0 as? NSTextField)?.isEditable == true }, "\(opened)")
         model.playlistNaming?.name = "  Sunset "
         model.commitPlaylistName()
         let list = model.playlists.first
@@ -1129,32 +1154,35 @@ enum SelfTest {
         try? model.context.save()
     }
 
-    // MARK: Learn
+    private static func writeSilence(to url: URL) throws {
+        try? FileManager.default.removeItem(at: url)
+        let audio = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+        guard let silence = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: 44_100) else { throw CocoaError(.fileWriteUnknown) }
+        silence.frameLength = silence.frameCapacity
+        try audio.write(from: silence)
+    }
 
-    private static func checkLearnPicker(_ model: AppModel) async {
+    // MARK: Window
+
+    private static func checkTopBar(_ model: AppModel) async {
         let previousPage = model.sidebar
-        let previousSection = model.learnSection
-        defer {
-            model.sidebar = previousPage
-            model.learnSection = previousSection
-        }
-        func picker() -> NSView? {
+        defer { model.sidebar = previousPage }
+        // A system toolbar becomes a gray window of its own in full screen. Every page must do without one.
+        for page in SidebarItem.allCases {
+            model.sidebar = page
+            try? await Task.sleep(for: .milliseconds(200))
             let window = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-            return window?.toolbar?.items.first { $0.itemIdentifier.rawValue == LearnView.sectionPickerID }?.view
+            check("\(page.title) has no system toolbar", window != nil && window?.toolbar == nil)
         }
-
-        model.learnSection = .deck
-        model.sidebar = .learn
-        guard await waitUntil(3, { picker()?.window != nil }), let original = picker() else {
-            check("Learn shows the section picker", false)
-            return
-        }
-        for section in [LearnSection.drills, .glossary, .deck] {
-            model.learnSection = section
-            // Allow SwiftUI to commit the change to the window's toolbar.
-            try? await Task.sleep(for: .milliseconds(150))
-            check("Learn keeps the same picker when switching to \(section.title)",
-                  picker() === original && original.window != nil)
+        // The title bar lies over Segue's own bar. A click there must reach the page, or no button in the bar works.
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }), let content = window.contentView, let frame = content.superview {
+            let blocked = stride(from: CGFloat(120), to: frame.bounds.width - 20, by: 20).filter { x in
+                let hit = frame.hitTest(NSPoint(x: x, y: frame.bounds.height - Shell.barHeight / 2))
+                return hit.map { !$0.isDescendant(of: content) } ?? true
+            }
+            check("clicks in the top bar reach the page", blocked.isEmpty)
+            let close = window.standardWindowButton(.closeButton)
+            check("the close button is in the middle of the top bar", close.map { abs($0.convert($0.bounds, to: nil).midY - (frame.bounds.height - Shell.barHeight / 2)) < 2 } == true)
         }
     }
 

@@ -25,74 +25,50 @@ struct SetsView: View {
                 }
             }
         }
-        .sheet(isPresented: $model.showsGenerator) { Generator() }
-        .toolbar {
-            ToolbarItem {
-                Button("Generate", systemImage: "sparkles") { model.showsGenerator = true }
-                    .help("Create a timed set")
-            }
-            ToolbarItem {
-                Menu {
-                    ForEach(sets) { set in
-                        Button(set.name) { model.currentSetID = set.uuid }
-                    }
-                } label: {
-                    Label(current?.name ?? "Sets", systemImage: "list.number")
-                }
-                .disabled(sets.isEmpty)
-                .help("Choose a set")
-            }
-            ToolbarItem {
-                Button("New Set", systemImage: "plus") { model.beginNewSet() }
-                    .help("Make a new set (⌥⌘N)")
-            }
-            ToolbarItem {
-                Button("Add Tracks", systemImage: "music.note.list") { model.showsAddToSet = true }
-                    .disabled(current == nil || allTracks.isEmpty)
-                    .help("Add tracks from the Crate to this set")
-            }
-            ToolbarItem {
-                Button("Suggest Order", systemImage: "wand.and.sparkles") { model.suggestOrderForCurrentSet() }
-                    .disabled((current?.trackIDs.count ?? 0) < 3)
-                    .help("Put the tracks in an order that keeps every join smooth (⌥⌘O)")
-            }
-            ToolbarSpacer()
-            ToolbarItem {
-                Menu("Export", systemImage: "square.and.arrow.up") {
-                    Button("Transition Notes…", systemImage: "doc.text") { model.exportNotes() }
-                    Button("Playlist File…", systemImage: "music.note.list") { model.exportCurrentSet() }
-                    Button("Folder with Music…", systemImage: "folder") { model.exportCurrentSetAsFolder() }
-                }
-                .disabled((current?.trackIDs.isEmpty ?? true))
-                .help("Save this set as a playlist file (⇧⌘E) or as a folder with the music (⌥⇧⌘E)")
-            }
-            ToolbarItem {
-                Button("Delete Set", systemImage: "trash") { model.asksToDeleteSet = true }
-                    .disabled(current == nil)
-                    .help("Delete this set. The tracks stay in the Crate (⌃⌘⌫)")
-            }
-        }
+        .sheet(isPresented: $model.showsGenerator) { Generator().sheetLook() }
+        .topBar { bar }
         .navigationTitle(current?.name ?? "Sets")
-        .toolbar(removing: .title)
         .sheet(isPresented: $model.showsAddToSet) {
-            AddTracksSheet(button: "Add to Set") { tracks in if let set = model.currentSet { model.add(tracks, to: set) } }
+            AddTracksSheet(button: "Add to Set") { tracks in if let set = model.currentSet { model.add(tracks, to: set) } }.sheetLook()
         }
-        .alert(model.setNameRenames ? "Rename Set" : "New Set", isPresented: Binding(
-            get: { model.setNameDraft != nil }, set: { if !$0 { model.setNameDraft = nil } })) {
-            TextField("Name", text: Binding(get: { model.setNameDraft ?? "" }, set: { model.setNameDraft = $0 }))
-            Button(model.setNameRenames ? "Rename" : "Create") { model.commitSetName() }
-            Button("Cancel", role: .cancel) { model.setNameDraft = nil }
-        } message: {
-            Text("Give the set a name you will recognise.")
-        }
-        .alert("Delete \(current?.name ?? "this set")?", isPresented: $model.asksToDeleteSet) {
-            Button("Delete Set", role: .destructive) { model.deleteCurrentSet() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The tracks stay in your Crate and your music files are not touched.")
-        }
+        .ask(model.setNameRenames ? "Rename Set" : "New Set", isPresented: Binding(get: { model.setNameDraft != nil }, set: { if !$0 { model.setNameDraft = nil } }),
+             message: "Give the set a name you will recognise.", name: Binding(get: { model.setNameDraft ?? "" }, set: { model.setNameDraft = $0 }),
+             actions: [AskAction(title: model.setNameRenames ? "Rename" : "Create", kind: .main) { model.commitSetName() }, .cancel()])
+        .ask("Delete \(current?.name ?? "this set")?", isPresented: $model.asksToDeleteSet, message: "The tracks stay in your Crate and your music files are not touched.",
+             actions: [AskAction(title: "Delete Set", kind: .destructive) { model.deleteCurrentSet() }, .cancel()])
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("sets", inset: 0)
+    }
+
+    private var bar: some View {
+        HStack(spacing: Space.sm) {
+            Button("Generate", systemImage: "sparkles") { model.showsGenerator = true }
+                .help("Create a timed set")
+            Menu {
+                ForEach(sets) { set in Button(set.name) { model.currentSetID = set.uuid } }
+            } label: { MenuName(current?.name ?? "Sets", symbol: "list.number") }
+                .menuIndicator(.hidden).disabled(sets.isEmpty).help("Choose a set")
+            Button("New Set", systemImage: "plus") { model.beginNewSet() }
+                .help("Make a new set (⌥⌘N)")
+            Button("Add Tracks", systemImage: "music.note.list") { model.showsAddToSet = true }
+                .disabled(current == nil || allTracks.isEmpty)
+                .help("Add tracks from the Crate to this set")
+            Button("Suggest Order", systemImage: "wand.and.sparkles") { model.suggestOrderForCurrentSet() }
+                .disabled((current?.trackIDs.count ?? 0) < 3)
+                .help("Put the tracks in an order that keeps every join smooth (⌥⌘O)")
+            Spacer(minLength: Space.sm)
+            Menu {
+                Button("Transition Notes…", systemImage: "doc.text") { model.exportNotes() }
+                Button("Playlist File…", systemImage: "music.note.list") { model.exportCurrentSet() }
+                Button("Folder with Music…", systemImage: "folder") { model.exportCurrentSetAsFolder() }
+            } label: { Image(systemName: "square.and.arrow.up") }
+                .menuIndicator(.hidden).accessibilityLabel("Export")
+                .disabled(current?.trackIDs.isEmpty ?? true)
+                .help("Save this set as a playlist file (⇧⌘E) or as a folder with the music (⌥⇧⌘E)")
+            Button("Delete Set", systemImage: "trash") { model.asksToDeleteSet = true }
+                .disabled(current == nil)
+                .help("Delete this set. The tracks stay in the Crate (⌃⌘⌫)")
+        }.labelStyle(.iconOnly).controlSize(.large)
     }
 
     private func tracksOf(_ set: MixSet) -> [Track] {
@@ -134,9 +110,7 @@ private struct SetDetail: View {
                         copy.trackIDs = set.trackIDs; copy.bars = set.bars; copy.pins = set.pins
                         model.saveChanges()
                     }
-                    Picker("Overlap", selection: Binding(get: { set.bars }, set: { set.bars = $0; model.saveChanges() })) {
-                        ForEach([8,16,32], id: \.self) { Text("\($0) bars") }
-                    }.fixedSize()
+                    PillPicker(title: "Overlap", selection: Binding(get: { set.bars }, set: { set.bars = $0; model.saveChanges() }), options: [8, 16, 32].map { ($0, "\($0) bars") })
                 }.padding(Space.margin)
                 summary
                     .padding(.horizontal, Space.margin)
@@ -217,7 +191,7 @@ private struct Skyline: View {
                                 .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                         }
                         UnevenRoundedRectangle(topLeadingRadius: Space.sm * 0.75, topTrailingRadius: Space.sm * 0.75)
-                            .fill(LinearGradient(colors: [CamelotColor.light(track.key), CamelotColor.tint(track.key)], startPoint: .top, endPoint: .bottom))
+                            .fill(CamelotColor.tint(track.key))
                             .frame(height: (proxy.size.height - Space.xl) * energy / 10)
                     }
                     .padding(.horizontal, step >= 16 ? 2 : 0)
@@ -274,7 +248,7 @@ private struct SetRow: View {
             }
             Spacer()
             Button("Practise") { model.practiseJoin(from: previous, to: track) }
-                .buttonStyle(.link)
+                .buttonStyle(.plain).foregroundStyle(Palette.accentText)
                 .foregroundStyle(Palette.accentText)
                 .help("Open a drill with these two tracks")
         }
@@ -312,7 +286,7 @@ struct AddTracksSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             TextField("Search title or artist", text: $query)
-                .textFieldStyle(.roundedBorder)
+                .wellField()
                 .padding(Space.lg)
             List(shown, id: \.uuid, selection: $chosen) { track in
                 HStack(spacing: Space.md) {
@@ -366,31 +340,23 @@ struct Generator: View {
             Text("Use available tracks with tempo, key and duration. Allow for overlapping phrases in 4/4.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
-                GridRow { Text("Name"); TextField("New set", text: $name) }
+                GridRow { Text("Name"); TextField("New set", text: $name).wellField() }
                 GridRow {
                     Text("Length")
-                    Picker("Length", selection: $minutes) {
-                        ForEach([15,30,45,60], id: \.self) { Text("\($0) min") }
-                    }.labelsHidden().pickerStyle(.segmented)
+                    Segments(title: "Length", selection: $minutes, options: [15, 30, 45, 60].map { ($0, "\($0) min") }, fills: true)
                 }
                 GridRow {
                     Text("Tempo")
-                    Picker("Tempo", selection: $flow) {
-                        ForEach(SetFlow.allCases, id: \.self) { Text($0.rawValue) }
-                    }.labelsHidden().pickerStyle(.segmented)
+                    Segments(title: "Tempo", selection: $flow, options: SetFlow.allCases.map { ($0, $0.rawValue) }, fills: true)
                 }
                 GridRow {
                     Text("Overlap")
-                    Picker("Overlap", selection: $bars) {
-                        ForEach([8,16,32], id: \.self) { Text("\($0) bars") }
-                    }.labelsHidden().pickerStyle(.segmented)
+                    Segments(title: "Overlap", selection: $bars, options: [8, 16, 32].map { ($0, "\($0) bars") }, fills: true)
                 }
                 GridRow {
                     Text("Genre")
-                    Picker("Genre", selection: $genre) {
-                        Text("Any genre").tag("")
-                        ForEach(Set(model.tracks.map(\.shownGenre)).sorted().filter { !$0.isEmpty }, id: \.self) { Text($0) }
-                    }.labelsHidden()
+                    PillPicker(title: "Genre", selection: $genre, options: [("", "Any genre")]
+                        + Set(model.tracks.map(\.shownGenre)).sorted().filter { !$0.isEmpty }.map { ($0, $0) }, showsTitle: false)
                 }
             }.disabled(busy)
             if !message.isEmpty { Text(message).foregroundStyle(.orange) }

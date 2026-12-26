@@ -70,12 +70,11 @@ struct BatchRow: View {
     }
 
     var body: some View {
-        DisclosureGroup(isExpanded: $expanded) {
-            ForEach(items) { download in
-                DownloadRow(download: download).tag(download.uuid)
-            }
-        } label: {
+        // The header and each song are rows of the list.
+        Group {
             HStack(spacing: Space.md) {
+                Button { withAnimation(Light.quick) { expanded.toggle() } } label: { DisclosureArrow(isOpen: expanded).frame(height: 24).contentShape(.rect) }
+                    .buttonStyle(.plain).accessibilityLabel(expanded ? "Hide the songs" : "Show the songs").help(expanded ? "Hide the songs" : "Show the songs")
                 Thumbnail(url: items.first?.thumbnailURL, square: items.first?.squareArt ?? false)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(items.first?.batchTitle ?? "Playlist").lineLimit(1)
@@ -104,7 +103,11 @@ struct BatchRow: View {
             }
             .padding(.vertical, Space.xs)
             .contextMenu { MoveToMenu(downloads: items) }
+            if expanded {
+                ForEach(items) { download in
+                    DownloadRow(download: download).padding(.leading, Space.xl).tag(download.uuid)
+                }
+            }
         }
-        .accessibilityElement(children: .contain)
     }
 }

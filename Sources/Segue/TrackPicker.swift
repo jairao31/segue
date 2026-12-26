@@ -57,7 +57,7 @@ struct TrackPicker: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.md) {
                 Text(heading).font(.title2.bold()).lineLimit(2)
-                TextField("Search title or artist", text: $query).textFieldStyle(.roundedBorder).controlSize(.large)
+                TextField("Search title or artist", text: $query).wellField().controlSize(.large)
             }.padding(Space.xl)
             Divider()
             List(selection: $chosen) {
@@ -76,7 +76,7 @@ struct TrackPicker: View {
             HStack(spacing: Space.md) {
                 if case .goodMix = job {
                     TextField("Note", text: $note, prompt: Text("Note, like where to start the blend"))
-                        .textFieldStyle(.roundedBorder).labelsHidden()
+                        .labelsHidden().wellField()
                 } else { Spacer() }
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(button) { use(chosen) }
@@ -144,19 +144,15 @@ struct BatchEditor: View {
                     TextField("Genre", text: $genre, prompt: Text("No change"))
                     TextField("Collection", text: $collection, prompt: Text("No change"))
                     TextField("Add tags", text: $tags, prompt: Text("Vocal, opener, sunset"))
-                    Picker("Energy", selection: $energy) {
-                        Text("No change").tag(Int?.none)
-                        ForEach(1...10, id: \.self) { Text("\($0)").tag(Optional($0)) }
+                    LabeledContent("Energy") {
+                        PillPicker(title: "Energy", selection: $energy, options: [(nil, "No change")] + (1...10).map { (Optional($0), "\($0)") }, showsTitle: false)
                     }
-                    Picker("Rating", selection: $stars) {
-                        Text("No change").tag(Int?.none)
-                        Text("Unrated").tag(Optional(0))
-                        ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag(Optional($0)) }
+                    LabeledContent("Rating") {
+                        PillPicker(title: "Rating", selection: $stars, options: [(nil, "No change"), (0, "Unrated")]
+                            + (1...5).map { (Optional($0), String(repeating: "★", count: $0)) }, showsTitle: false)
                     }
-                    Picker("Favourite", selection: $favourite) {
-                        Text("No change").tag(Bool?.none)
-                        Text("Yes").tag(Optional(true))
-                        Text("No").tag(Optional(false))
+                    LabeledContent("Favourite") {
+                        PillPicker(title: "Favourite", selection: $favourite, options: [(nil, "No change"), (true, "Yes"), (false, "No")], showsTitle: false)
                     }
                 } header: {
                     Text("Edit \(targets.count) Tracks")
@@ -226,7 +222,7 @@ private struct SetSongRow: View {
 
     var body: some View {
         HStack(spacing: Space.md) {
-            Toggle("Download \(row.song.title)", isOn: $row.chosen).labelsHidden().toggleStyle(.checkbox).disabled(found == nil)
+            Toggle("Download \(row.song.title)", isOn: $row.chosen).toggleStyle(TickBox(showsLabel: false)).disabled(found == nil)
             Text(row.song.start.map(StatusText.duration) ?? "\(row.song.id + 1)")
                 .monospacedDigit().foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
             Thumbnail(url: found?.thumbnail, square: true)

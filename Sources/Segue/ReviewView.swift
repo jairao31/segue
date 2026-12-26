@@ -23,7 +23,7 @@ struct ReviewView: View {
                     Button("Import Recording", systemImage: "plus") { model.chooseMusicToAdd() }.help("Add a recorded mix (⇧⌘O)")
                 }
                 if let track = model.player.track { detail(track, player: model.player) }
-                TextField("Find a recording or track", text: $query).textFieldStyle(.roundedBorder).controlSize(.large)
+                TextField("Find a recording or track", text: $query).wellField().controlSize(.large)
                 let shown = tracks.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
                     .sorted { $0.durationSeconds > $1.durationSeconds }.prefix(30)
                 if shown.isEmpty {
@@ -50,7 +50,6 @@ struct ReviewView: View {
                 }
             }.padding(Space.section).frame(maxWidth: 1080).gridArea("review", inset: 0)
         }.frame(maxWidth: .infinity)
-        .toolbar(removing: .title)
         .onChange(of: model.player.id) { note = "" }
     }
 
@@ -81,7 +80,7 @@ struct ReviewView: View {
             }
             HStack {
                 Text(StatusText.duration(Int(player.time))).font(.body.monospacedDigit())
-                TextField("Note at this point", text: $note).textFieldStyle(.roundedBorder)
+                TextField("Note at this point", text: $note).wellField()
                 Button("Save mark", systemImage: "flag") {
                     let stamp = player.time
                     if !track.markers.contains(stamp) { track.markers.append(stamp); track.markers.sort() }

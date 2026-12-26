@@ -57,6 +57,11 @@ enum CamelotColor {
     static func tint(_ key: CamelotKey?) -> Color { Color(hex: KeyColor.of(key).base) }
     static func light(_ key: CamelotKey?) -> Color { Color(hex: KeyColor.of(key).light) }
     static func rich(_ key: CamelotKey?) -> Color { Color(hex: KeyColor.of(key).rich) }
+    /// Words and their background in a key badge.
+    static func badge(_ key: CamelotKey?) -> (text: Color, fill: Color) {
+        let c = KeyColor.of(key)
+        return (Color(light: c.deep, dark: c.light), Color(hex: c.base).opacity(0.22))
+    }
     /// Bars that stand alone, on light and dark.
     static func bar(_ key: CamelotKey?) -> Color { let c = KeyColor.of(key); return Color(light: c.rich, dark: c.base) }
     /// The body and the core of a waveform.

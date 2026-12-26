@@ -185,11 +185,9 @@ private struct OpenPageView: View {
                 }.musicList()
             }
         }
-        .confirmationDialog("Download all \(everySong.count) songs?", isPresented: $confirms) {
-            Button("Download \(everySong.count) \(everySong.count == 1 ? "Song" : "Songs")") { model.downloadFound(everySong, batchTitle: page.collection.title) }
-        } message: {
-            Text("They are saved \(Preferences.concurrentDownloads) at a time in “\(model.saveFolder.lastPathComponent)”.")
-        }
+        .ask("Download all \(everySong.count) songs?", isPresented: $confirms,
+             message: "They are saved \(Preferences.concurrentDownloads) at a time in “\(model.saveFolder.lastPathComponent)”.",
+             actions: [AskAction(title: "Download \(everySong.count) \(everySong.count == 1 ? "Song" : "Songs")", kind: .main) { model.downloadFound(everySong, batchTitle: page.collection.title) }, .cancel()])
     }
 
     private var details: String {

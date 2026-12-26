@@ -32,34 +32,38 @@ struct SongRow: View {
             .accessibilityLabel(has ? "Downloaded" : "Choose \(song.title)")
             .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
             PlayableCover(song: song, size: 48)
-            Button { model.composer.toggleSong(song.id) } label: {
-                HStack(spacing: Space.md) {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        HStack(spacing: Space.xs) {
-                            Text(song.title).fontWeight(.medium).lineLimit(1)
-                            if song.isExplicit {
-                                Image(systemName: "e.square.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Explicit")
-                            }
-                        }
-                        if let download, download.state.isActive || download.state == .failed {
-                            DownloadProgress(download: download)
-                        } else if !details.isEmpty { Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
-                    }
-                    Spacer(minLength: Space.md)
-                    if let seconds = song.seconds {
-                        Text(StatusText.duration(seconds)).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                }
-                .contentShape(Rectangle())
+            if free {
+                Button { model.composer.toggleSong(song.id) } label: { words(has: has).contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .help([song.title, details].filter { !$0.isEmpty }.joined(separator: "\n"))
+                    .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
+            } else {
+                words(has: has)
             }
-            .buttonStyle(.plain)
-            .allowsHitTesting(free)
-            .help([song.title, details].filter { !$0.isEmpty }.joined(separator: "\n"))
-            .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
-            SongAction(song: song, download: download, showsCancel: true).frame(width: 112, alignment: .trailing)
+            DownloadMark(song: song, download: download)
         }
         .padding(.vertical, Space.xs)
         .contextMenu { SongMenu(song: song, download: download) }
+    }
+
+    private func words(has: Bool) -> some View {
+        HStack(spacing: Space.md) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.xs) {
+                    Text(song.title).fontWeight(.medium).lineLimit(1)
+                    if song.isExplicit {
+                        Image(systemName: "e.square.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Explicit")
+                    }
+                }
+                if let download, download.state.isActive || download.state == .failed {
+                    DownloadProgress(download: download)
+                } else if has || !details.isEmpty { SongStatus(download: download, details: details) }
+            }
+            Spacer(minLength: Space.md)
+            if let seconds = song.seconds {
+                Text(StatusText.duration(seconds)).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
     }
 
     private var details: String { [song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -76,43 +80,106 @@ struct SongRow: View {
     }
 }
 
-/// Download, its progress, or the way to the finished song. Search rows, suggestion cards and the player share it.
+/// Download as a small round mark: an arrow, then a ring that fills, then a tick. It sits on a cover, or at the end of a row.
+struct DownloadMark: View {
+    @Environment(AppModel.self) private var model
+    let song: FoundSong
+    let download: Download?
+    var isOnCover = false
+    @State private var hovering = false
+
+    var body: some View {
+        let running = download?.state.isActive == true
+        Button(action: act) {
+            if isOnCover {
+                CoverDisc(isBright: hovering || running) { mark(running) }
+            } else {
+                mark(running).frame(width: 32, height: 32).background(hovering ? Light.raisedHover : Light.raised, in: .circle).contentShape(.circle)
+            }
+        }
+        .buttonStyle(.plain).onHover { hovering = $0 }
+        .help(words).accessibilityLabel("\(words), \(song.title)")
+    }
+
+    @ViewBuilder private func mark(_ running: Bool) -> some View {
+        ZStack {
+            if running, let download {
+                Circle().stroke(.primary.opacity(0.2), lineWidth: 2).padding(Space.xs)
+                Circle().trim(from: 0, to: download.state == .converting ? 1 : max(0.02, download.progress))
+                    .stroke(.primary, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90)).padding(Space.xs)
+            }
+            Image(systemName: symbol).font(running ? .caption.bold() : .body.weight(.semibold))
+        }
+    }
+
+    private var symbol: String {
+        guard let download else { return "arrow.down" }
+        if download.state.isActive { return hovering ? "xmark" : download.state == .queued ? "clock" : download.state == .paused ? "pause.fill" : "arrow.down" }
+        return download.isHere ? "checkmark" : download.state == .failed ? "arrow.clockwise" : "arrow.down"
+    }
+
+    private var words: String {
+        if let download {
+            if download.state.isActive { return "\(download.shortStatus). Click to cancel" }
+            if download.isHere { return "Show in Crate" }
+            if download.state == .failed { return "Try again. \(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)" }
+        }
+        return "Download to “\(model.saveFolder.lastPathComponent)”"
+    }
+
+    private func act() {
+        guard let download else { return model.download(song) }
+        if download.state.isActive { model.cancel(download) }
+        else if download.isHere { Task { await model.showInCrate(download) } }
+        else if download.state == .failed { model.retry(download) }
+        else { model.download(song) }
+    }
+}
+
+/// The line under a song's title: its artist, or what happens with its download.
+struct SongStatus: View {
+    @Environment(AppModel.self) private var model
+    let download: Download?
+    let details: String
+
+    var body: some View {
+        Group {
+            if let download, download.isHere {
+                Button { Task { await model.showInCrate(download) } } label: {
+                    HStack(spacing: Space.xs) { Text("Show in Crate"); Image(systemName: "chevron.right").imageScale(.small) }.foregroundStyle(Palette.accentText)
+                }.buttonStyle(.plain).help("Select this track in the Crate and see what mixes with it")
+            } else if let download, download.state.isActive {
+                Text(download.shortStatus).monospacedDigit().foregroundStyle(.secondary)
+            } else if let download, download.state == .failed {
+                Text("Not downloaded").foregroundStyle(.orange).help(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)
+            } else {
+                Text(details).foregroundStyle(.secondary)
+            }
+        }.font(.callout).lineLimit(1)
+    }
+}
+
+/// Download with its word, for the player.
 struct SongAction: View {
     @Environment(AppModel.self) private var model
     let song: FoundSong
     let download: Download?
-    /// A row shows the progress under the title, so this is the place for Cancel.
-    var showsCancel = false
 
     var body: some View {
         if let download, download.state.isActive {
-            if showsCancel {
-                Button("Cancel") { model.cancel(download) }
-                    .controlSize(.small).help("Stop this download and remove the unfinished file")
-            } else {
-                HStack(spacing: Space.sm) {
-                    if download.state.isRunning { DownloadBar(download: download).frame(minWidth: 48, idealWidth: 48) }
-                    Text(progress(download)).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize()
-                }
+            HStack(spacing: Space.sm) {
+                if download.state.isRunning { DownloadBar(download: download).frame(minWidth: 48, idealWidth: 48) }
+                Text(download.shortStatus).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize()
             }
         } else if let download, download.isHere {
             Button("Show in Crate") { Task { await model.showInCrate(download) } }
-                .controlSize(.small).help("Select this track in the Crate and see what mixes with it")
+                .help("Select this track in the Crate and see what mixes with it")
         } else if let download, download.state == .failed {
             Button("Retry", systemImage: "exclamationmark.triangle") { model.retry(download) }
-                .controlSize(.small).help(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)
+                .help(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)
         } else {
-            Button("Download") { model.download(song) }
-                .controlSize(.small).help("Save this song to “\(model.saveFolder.lastPathComponent)”")
-        }
-    }
-
-    private func progress(_ download: Download) -> String {
-        switch download.state {
-        case .queued: "Queued"
-        case .paused: "Paused"
-        case .converting: "Converting"
-        default: download.progress.formatted(.percent.precision(.fractionLength(0)))
+            Button("Download", systemImage: "arrow.down") { model.download(song) }
+                .help("Save this song to “\(model.saveFolder.lastPathComponent)”")
         }
     }
 }
@@ -138,4 +205,13 @@ struct SongMenu: View {
 private extension Download {
     /// Finished, and the file is still there.
     var isHere: Bool { state == .done && fileExists }
+
+    var shortStatus: String {
+        switch state {
+        case .queued: "Queued"
+        case .paused: "Paused"
+        case .converting: "Converting"
+        default: progress.formatted(.percent.precision(.fractionLength(0)))
+        }
+    }
 }

@@ -30,9 +30,13 @@ SwiftData database and no server.
 
 ## Design rules
 
-- The look is glass, lit by the two songs on the decks. The user approved it from a sample on 26 December 2026. The pieces are in `UI/Glass.swift`: `Room` (the light behind every page), `.surface()` (cards), `.gel()` (raised parts), `.floatingGlass()` (bars over a page), `PlayDisc`, `.mainAction()` (the one main button).
+- The look is sleek and flat, in the colors of the two songs on the decks. The user found the first glass version heavy and too 3D: no gradients, bright rims, shadows, or tilting on parts of a page. The pieces are in `UI/Glass.swift`: `Light` (every tone), `Room` (the light behind every page), `.surface()` (cards), `.gel()` (a flat fill), `.floatingGlass()` (bars over a page), `PlayDisc`, `.mainAction()` (the one main button).
+- The light is even: no side of the window is bright while another is black. The sidebar is a step quieter than the page.
+- Controls on pages and sheets are Segue's own, in `UI/Controls.swift`: `QuietButton` (from `.quietControls()`), `Segments`, `PillPicker`, `MenuName`, `.wellField()`, `CoverDisc`. `Steps`, `Fader`, `QuietSwitch`, `TickBox`. Give every sheet `.sheetLook()`. Ask questions with `.ask()` (`UI/Ask.swift`), never `.alert` or `.confirmationDialog`.
+- Never add a system toolbar: in full screen macOS moves it to a gray window of its own. `UI/Shell.swift` has Segue's window: `.topBar { }` on every page, `SearchField`, `SidebarButton`. The app must look the same in full screen: check with `APP_SNAPSHOT_PAGES=full-screen tools/snap.sh` (it takes the whole screen for some seconds).
+- The player shows the one song that plays. The two-song view is only for the Practice page (`AppModel.playerShowsPair`).
 - Color means the musical key and nothing else: `UI/KeyColor.swift`, `CamelotColor`. Energy is the height or length of a bar, in the key's color.
-- The accent is the key color of the song on Deck A ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light and dark mode follow the Mac.
+- The accent is the key color of the song that plays, or of Deck A on the Practice page ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light and dark mode follow the Mac.
 - `Decks.swift` decides what is on the decks. A view that does heavy work must not read `Palette` in its body: the accent changes with each song. Use `.tint` there.
 - The player's drawing stays still while a song plays. Only small views read `player.time` (`Clock`, the playheads).
 - Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.
@@ -40,12 +44,12 @@ SwiftData database and no server.
 - Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
 - Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
 - Settings: one tab per topic in `SettingsView.swift`, one grouped Form per tab. Add a case to `SettingsTab` for a new tab.
-- Window chrome (title bar, toolbar, menus, sheets) stays system. The sidebar is a pane of real glass in the room. Buttons use system styles, and `.mainAction()` in place of `.borderedProminent`, which cannot be read in a window behind others.
+- What stays Apple's: the menu bar, the menus that open, file panels, and the three round window buttons. Never use `.bordered`, `.borderedProminent`, `.roundedBorder`, or a segmented picker: the accent makes their text colored and hard to read.
 - Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
 - Every action has a menu bar item and a keyboard shortcut.
 - `Label` for icon and text pairs. SF Symbols for icons.
 - `ContentUnavailableView` for empty states.
-- Real Liquid Glass (`glassEffect`) belongs to what floats: the sidebar, the bars at the bottom, header buttons. Cards and rows are drawn, so long lists stay smooth.
+- Real Liquid Glass (`glassEffect`) belongs to what floats: the bars at the bottom. Everything else is drawn, so long lists stay smooth.
 
 ## Skills
 

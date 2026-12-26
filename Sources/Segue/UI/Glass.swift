@@ -1,21 +1,27 @@
 import SwiftUI
 import SegueKit
 
-/// Light on glass. Real Liquid Glass (`glassEffect`) is only for what floats: the sidebar, the toolbar and the player.
-/// Cards on a page are drawn: a clear fill with a lit rim. That stays smooth with hundreds of rows.
+/// Flat tones on an evenly lit page. Real Liquid Glass (`glassEffect`) is only for what floats: the player, notices and the toolbar.
+/// Everything else is one flat tone with a hairline: no gradients, bright rims, or shadows on small parts.
 enum Light {
-    static let cardTop = Color(lightMode: (1, 0.78), darkMode: (1, 0.095))
-    static let cardBottom = Color(lightMode: (1, 0.48), darkMode: (1, 0.045))
-    static let rimTop = Color(lightMode: (1, 1), darkMode: (1, 0.26))
-    static let rimBottom = Color(lightMode: (0, 0.10), darkMode: (1, 0.05))
-    /// Raised parts: buttons, chips and the chosen row.
-    static let gelTop = Color(lightMode: (1, 1), darkMode: (1, 0.20))
-    static let gelBottom = Color(lightMode: (1, 0.72), darkMode: (1, 0.09))
-    /// Sunken parts: fields and the empty part of a bar.
-    static let well = Color(lightMode: (0, 0.07), darkMode: (0, 0.30))
+    /// Cards on a page.
+    static let card = Color(lightMode: (1, 0.62), darkMode: (1, 0.05))
+    /// The sidebar is a step quieter than the page, so the page comes first.
+    static let side = Color(lightMode: (1, 0.36), darkMode: (0, 0.20))
+    /// The edge of a card.
+    static let line = Color(lightMode: (0, 0.07), darkMode: (1, 0.08))
+    /// Buttons and chips.
+    static let raised = Color(lightMode: (0, 0.06), darkMode: (1, 0.10))
+    static let raisedHover = Color(lightMode: (0, 0.10), darkMode: (1, 0.16))
+    /// The chosen row or tab.
+    static let chosen = Color(lightMode: (1, 0.95), darkMode: (1, 0.15))
+    /// Fields and the empty part of a bar.
+    static let well = Color(lightMode: (0, 0.06), darkMode: (0, 0.26))
     /// Where two songs play together.
     static let zone = Color(lightMode: (1, 0.65), darkMode: (1, 0.10))
-    static let shadow = Color(lightMode: (0, 0.14), darkMode: (0, 0.40))
+    /// Behind white marks on a picture, whatever the picture is.
+    static let scrim = Color(lightMode: (0, 0.56), darkMode: (0, 0.56))
+    static let scrimHover = Color(lightMode: (0, 0.78), darkMode: (0, 0.78))
     /// The time the room takes to change color.
     static let fade = Animation.easeInOut(duration: 0.9)
     static let quick = Animation.easeOut(duration: 0.18)
@@ -26,7 +32,8 @@ extension EnvironmentValues {
     @Entry var roomSize = CGSize.zero
 }
 
-/// The window is a room, lit from two sides by the songs on the decks.
+/// The window is a room in the colors of the two songs. The light is even: a wash of both colors from edge to edge,
+/// and a little more of each in its own corner, so no side of the window is bright while the other is black.
 struct Room: View {
     @Environment(\.roomSize) private var window
     @Environment(\.colorScheme) private var scheme
@@ -36,10 +43,9 @@ struct Room: View {
     var body: some View {
         let a = store.deckA.map { CamelotColor.tint($0) } ?? StudioStyle.lilac
         let b = store.deckB.map { CamelotColor.tint($0) } ?? (store.deckA == nil ? StudioStyle.sky : a)
-        let strength = scheme == .dark ? 0.42 : 0.50
         GeometryReader { proxy in
             let place = proxy.frame(in: .global)
-            light(a, b, strength)
+            light(a, b)
                 .frame(width: max(window.width, place.width), height: max(window.height, place.height))
                 .offset(x: -max(0, place.minX), y: -max(0, place.minY)) // grid: ok the room starts at the window's corner
         }
@@ -48,23 +54,22 @@ struct Room: View {
         .accessibilityHidden(true)
     }
 
-    private func light(_ a: Color, _ b: Color, _ strength: Double) -> some View {
-        ZStack {
+    private func light(_ a: Color, _ b: Color) -> some View {
+        let wash = scheme == .dark ? 0.09 : 0.16, corner = scheme == .dark ? 0.07 : 0.16
+        return ZStack {
             StudioStyle.floor
-            lamp(a, strength, at: UnitPoint(x: 0.06, y: 0.02))
-            lamp(b, strength * 0.9, at: UnitPoint(x: 0.96, y: 0.96))
+            LinearGradient(colors: [a.opacity(wash), b.opacity(wash)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            lamp(a, corner, at: .topLeading)
+            lamp(b, corner, at: .bottomTrailing)
         }
     }
 
     private func lamp(_ color: Color, _ strength: Double, at center: UnitPoint) -> some View {
-        EllipticalGradient(stops: [.init(color: color.opacity(strength), location: 0),
-                                   .init(color: color.opacity(strength * 0.45), location: 0.45),
-                                   .init(color: color.opacity(0), location: 1)],
-                           center: center, startRadiusFraction: 0, endRadiusFraction: 0.72)
+        EllipticalGradient(colors: [color.opacity(strength), color.opacity(0)], center: center, startRadiusFraction: 0, endRadiusFraction: 0.9)
     }
 }
 
-/// A sheet of glass that lies on the page.
+/// A card on the page.
 private struct Surface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     let radius: CGFloat
@@ -72,41 +77,19 @@ private struct Surface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius)
         content
-            .background {
-                if opaque { shape.fill(StudioStyle.panel) }
-                else { shape.fill(LinearGradient(colors: [Light.cardTop, Light.cardBottom], startPoint: .top, endPoint: .bottom)) }
-            }
-            .overlay { shape.strokeBorder(Rim.style, lineWidth: 1).allowsHitTesting(false) }
+            .background(opaque ? StudioStyle.panel : Light.card, in: shape)
+            .overlay { shape.strokeBorder(Light.line, lineWidth: 1).allowsHitTesting(false) }
     }
 }
 
-enum Rim {
-    /// Light from above catches the top edge.
-    static var style: LinearGradient { LinearGradient(colors: [Light.rimTop, Light.rimBottom], startPoint: .top, endPoint: .bottom) }
-}
-
-/// A raised, slightly glossy shape. `tint` fills it with a color.
+/// One flat tone: quiet, or a color.
 private struct Gel<S: InsettableShape>: ViewModifier {
     let shape: S
     var tint: Color?
     var isShown: Bool
 
     func body(content: Content) -> some View {
-        content.background {
-            if isShown {
-                ZStack {
-                    if let tint {
-                        shape.fill(tint)
-                        shape.fill(LinearGradient(colors: [.white.opacity(0.34), .clear, .black.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                    } else {
-                        shape.fill(LinearGradient(colors: [Light.gelTop, Light.gelBottom], startPoint: .top, endPoint: .bottom))
-                    }
-                    shape.strokeBorder(tint == nil ? Rim.style : LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                }
-                .compositingGroup()
-                .shadow(color: Light.shadow, radius: 3, y: 1)
-            }
-        }
+        content.background { if isShown { shape.fill(tint ?? Light.raised) } }
     }
 }
 
@@ -151,42 +134,5 @@ struct PlayDisc<Mark: View>: View {
             .frame(width: size, height: size)
             .gel(Circle(), tint: Palette.accent)
             .contentShape(.circle)
-    }
-}
-
-/// A large cover leans toward the pointer and catches the light.
-private struct Tilt: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var still
-    @State private var point: CGPoint?
-    let size: CGFloat
-
-    func body(content: Content) -> some View {
-        let x = point.map { $0.x / size - 0.5 } ?? 0, y = point.map { $0.y / size - 0.5 } ?? 0
-        content
-            .overlay {
-                RoundedRectangle(cornerRadius: Space.md)
-                    .fill(RadialGradient(colors: [.white.opacity(0.28), .clear], center: UnitPoint(x: x + 0.5, y: y + 0.5), startRadius: 0, endRadius: size * 0.7))
-                    .opacity(point == nil ? 0 : 1).allowsHitTesting(false)
-            }
-            .rotation3DEffect(.degrees(still ? 0 : 9 * x), axis: (0, 1, 0), perspective: 0.6)
-            .rotation3DEffect(.degrees(still ? 0 : -9 * y), axis: (1, 0, 0), perspective: 0.6)
-            .shadow(color: Light.shadow, radius: point == nil ? 6 : 12, y: point == nil ? 3 : 8)
-            .onContinuousHover { phase in
-                withAnimation(still ? nil : Light.quick) {
-                    if case .active(let place) = phase { point = place } else { point = nil }
-                }
-            }
-    }
-}
-
-extension View {
-    func tilts(size: CGFloat) -> some View { modifier(Tilt(size: size)) }
-}
-
-/// Small covers in a list stay still.
-struct TiltIfLarge: ViewModifier {
-    let size: CGFloat
-    func body(content: Content) -> some View {
-        if size > 64 { content.tilts(size: size) } else { content }
     }
 }

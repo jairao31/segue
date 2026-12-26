@@ -3,7 +3,7 @@ import SwiftUI
 import SegueKit
 
 enum StudioStyle {
-    static let floor = Color(light: 0xE9ECF1, dark: 0x0D0E12)
+    static let floor = Color(light: 0xF0F1F4, dark: 0x131418)
     static let panel = Color(light: 0xFFFFFF, dark: 0x1B1B24)
     static let line = Color.primary.opacity(0.08)
     static let hover = Color.primary.opacity(0.06)
@@ -20,7 +20,7 @@ enum StudioStyle {
 
 extension View {
     func eyebrow() -> some View {
-        font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.6).textCase(.uppercase)
+        font(.subheadline.weight(.semibold))
     }
 }
 
@@ -49,6 +49,8 @@ struct SideRail: View {
     var body: some View {
         let due = model.duePairs.count
         VStack(spacing: 0) {
+            HStack { Spacer(); SidebarButton() }.padding(.trailing, Space.lg)
+                .frame(height: Shell.barHeight).background { WindowHandle() }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 HStack(spacing: Space.sm) {
@@ -74,14 +76,12 @@ struct SideRail: View {
             .buttonStyle(.plain).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xxl).padding(.vertical, Space.lg)
         }
-        // A pane of glass that floats in the room, with the window's buttons on it.
+        // A quiet pane in the room, with the window's buttons on it.
         .background {
-            ZStack {
-                Room()
-                Color.clear.glassEffect(.regular, in: .rect(cornerRadius: Space.xl)).padding(Space.sm)
-            }.ignoresSafeArea()
+            RoundedRectangle(cornerRadius: Space.xl).fill(Light.side)
+                .overlay { RoundedRectangle(cornerRadius: Space.xl).strokeBorder(Light.line, lineWidth: 1) }
+                .padding(Space.sm)
         }
-        .navigationSplitViewColumnWidth(min: 172, ideal: 200, max: 248)
     }
 
     private func group(_ name: String, _ pages: [SidebarItem], _ due: Int) -> some View {
@@ -94,7 +94,7 @@ struct SideRail: View {
                 } label: {
                     HStack(spacing: Space.md) {
                         Image(systemName: page.symbol).frame(width: 16).foregroundStyle(active ? Palette.accentText : Color.primary)
-                        Text(page.title).fontWeight(.semibold)
+                        Text(page.title).fontWeight(.medium)
                         Spacer()
                         let badge = page == .home ? count : page == .practice ? due : 0
                         if badge > 0 {
@@ -102,8 +102,8 @@ struct SideRail: View {
                                 .help(page == .practice ? "Pairs to play again" : "Downloads running")
                         }
                     }
-                    .padding(.horizontal, Space.md).frame(height: 36)
-                    .gel(RoundedRectangle(cornerRadius: Space.md), isShown: active)
+                    .padding(.horizontal, Space.md).frame(height: 32)
+                    .gel(RoundedRectangle(cornerRadius: Space.sm), tint: Light.chosen, isShown: active)
                     .contentShape(.rect)
                 }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
             }
@@ -115,6 +115,7 @@ struct SideRail: View {
     }
 }
 
+/// Shows or hides the sidebar. It sits in the sidebar, and over the page while the sidebar is hidden.
 struct StudioView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \Track.title) private var tracks: [Track]
@@ -149,7 +150,6 @@ struct StudioView: View {
             }.padding(Space.section).frame(maxWidth: 1240).gridArea("studio", inset: 0)
         }
         .frame(maxWidth: .infinity)
-        .toolbar(removing: .title)
         .dropDestination(for: URL.self) { urls, _ in Task { await model.addMusic(urls) }; return !urls.isEmpty }
     }
 
@@ -243,8 +243,7 @@ struct StudioView: View {
                 }.buttonStyle(.plain).padding(.top, Space.xs).help("Open the Practice page (⌘J)")
             }.foregroundStyle(.white).padding(Space.section)
         }.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: Space.xxl))
-        .overlay { RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
-        .shadow(color: Light.shadow, radius: 16, y: 8)
+        .overlay { RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(Light.line, lineWidth: 1).allowsHitTesting(false) }
     }
 
     private func deck(_ track: Track) -> some View {
@@ -273,7 +272,8 @@ private struct HeroSeam: View {
                     .frame(width: bounds.size.width * 0.52, height: bounds.size.height * 0.62)
                     .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)], startPoint: .leading, endPoint: .trailing) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .opacity(0.72).transition(.opacity)
+                    // In a small card the words reach over it, so it steps back.
+                    .opacity(bounds.size.width < 640 ? 0.16 : 0.72).transition(.opacity)
             }
         }
         .task(id: [a.uuid, b.uuid]) {
@@ -301,7 +301,6 @@ private struct TrackCard: View {
                         .buttonStyle(.plain).labelStyle(.iconOnly)
                         .padding(Space.sm).opacity(hovering ? 1 : 0)
                 }
-                .tilts(size: 152)
             VStack(alignment: .leading, spacing: 0) {
                 Text(track.title).fontWeight(.semibold).help(track.title)
                 Text(track.artist.isEmpty ? "Unknown artist" : track.artist).font(.callout).foregroundStyle(.secondary)

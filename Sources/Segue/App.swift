@@ -49,11 +49,14 @@ struct SegueApp: App {
         }
         .modelContainer(model.container)
         .defaultSize(width: 1220, height: 820)
-        .windowToolbarStyle(.unified)
+        .windowStyle(.hiddenTitleBar)
         .commands {
-            ToolbarCommands()
-            SidebarCommands()
             CommandGroup(after: .sidebar) {
+                Button(model.showsSidebar ? "Hide Sidebar" : "Show Sidebar") { model.showsSidebar.toggle() }
+                    .keyboardShortcut("s", modifiers: [.command, .control])
+                Button(model.showsMixFinder ? "Hide Mix Finder" : "Show Mix Finder") { model.showsMixFinder.toggle() }
+                    .keyboardShortcut("i", modifiers: [.command, .control]).disabled(model.sidebar != .crate || model.lacksMixFinderRoom)
+                Divider()
                 Button("Studio") { model.sidebar = .studio }.keyboardShortcut("0")
                 Button("Review Audio") { model.sidebar = .review }.keyboardShortcut("6")
                 Button("Practice") { model.sidebar = .practice }.keyboardShortcut("5")
@@ -86,7 +89,7 @@ struct SegueApp: App {
                     if let field = NSApp.keyWindow?.firstResponder as? NSTextView, field.isEditable { field.insertText(" ", replacementRange: field.selectedRange()); return }
                     if model.songPreview.song != nil { model.songPreview.toggle() }
                     else if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
-                    else if model.player.track == nil { model.playDeck(.a) }
+                    else if model.player.track == nil { if model.sidebar == .practice { model.playDeck(.a) } }
                     else { model.player.toggle() }
                 }.keyboardShortcut(.space, modifiers: [])
                 Button("Stop Playing Before Download") { model.songPreview.close() }
@@ -121,6 +124,8 @@ struct SegueApp: App {
                 Button("Add Multiple Links…") { model.sidebar = .home; model.showsBatch = true }.keyboardShortcut("b", modifiers: [.command,.shift])
             }
             CommandGroup(after: .pasteboard) {
+                Button("Search Crate") { model.sidebar = .crate; Task { model.crateSearchRequest += 1 } }
+                    .keyboardShortcut("f").disabled(!model.hasTracks)
                 Button("Search YouTube Music") { model.beginSongSearch() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
                 Menu("Search For") {

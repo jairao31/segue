@@ -47,19 +47,17 @@ struct HomeView: View {
             Spacer()
             if section == .finished {
                 Button("Clear", systemImage: "xmark.circle") { model.clearFinished() }
-                    .buttonStyle(.borderless)
                     .controlSize(.small)
                     .help("Take finished downloads off this list. The files stay in your folder (⌘K)")
             }
             if isFirstActive, interrupted == 0, downloads.contains(where: { $0.state == .queued || $0.state == .paused }) {
-                skipButton.buttonStyle(.borderless).controlSize(.small)
+                skipButton.controlSize(.small)
             }
             if isFirstActive {
                 Button(model.queuePaused ? "Resume All" : "Pause All",
                        systemImage: model.queuePaused ? "play.fill" : "pause.fill") {
                     if model.queuePaused { model.resumeQueue() } else { model.pauseQueue() }
                 }
-                .buttonStyle(.borderless)
                 .controlSize(.small)
                 .help(model.queuePaused ? "Continue every download (⌥⌘P)" : "Hold every download until you resume (⌥⌘P)")
             }
@@ -72,12 +70,10 @@ struct HomeView: View {
     private var tabs: some View {
         @Bindable var model = model
         return HStack(spacing: Space.md) {
-            Picker("Show", selection: $model.musicTab) {
-                ForEach(MusicTab.allCases) { tab in
-                    Text(tab == .downloads && unfinished > 0 ? "\(tab.rawValue) (\(unfinished))" : tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Segments(title: "Show", selection: $model.musicTab, options: MusicTab.allCases.map { tab in
+                (tab, tab == .downloads && unfinished > 0 ? "\(tab.rawValue) (\(unfinished))" : tab.rawValue)
+            })
+            .fixedSize()
             .help("Songs that go with your Crate (⌥⌘Y), or your downloads (⌥⌘L)")
             Spacer()
             if model.musicTab == .forYou, !model.suggestions.shelves.isEmpty {
@@ -161,7 +157,6 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .toolbar(removing: .title)
         .onPasteCommand(of: [.plainText, .url]) { providers in
             Task { @MainActor in
                 for provider in providers {
@@ -187,32 +182,33 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
         }
-        .alert(
-            duplicateTitle,
-            isPresented: Binding(get: { model.duplicatePrompt != nil }, set: { if !$0 { model.cancelDuplicates() } }),
-            presenting: model.duplicatePrompt
-        ) { prompt in
-            if prompt.place != nil {
-                Button("Download Again") { model.resolveDuplicates(.keepBoth) }
-                Button("Show in Crate") { model.showDuplicateInCrate() }
-            } else {
-                Button("Keep Both") { model.resolveDuplicates(.keepBoth) }
-                Button("Replace", role: .destructive) { model.resolveDuplicates(.replace) }
-            }
-            if prompt.isSingle {
-                Button("Skip", role: .cancel) { model.resolveDuplicates(.skip) }
-            } else {
-                Button("Skip Existing") { model.resolveDuplicates(.skip) }.keyboardShortcut(.defaultAction)
-                Button("Cancel", role: .cancel) { model.cancelDuplicates() }
-            }
-        } message: { prompt in
-            Text(prompt.place.map { "It is in your “\($0)” folder. Download it again to save another copy in “\(prompt.folder)”." } ?? (prompt.isSingle
-                 ? "Keep Both: download it again.\nReplace: a file with the same name in “\(prompt.folder)” goes to the Trash.\nSkip: download nothing."
-                 : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash."))
-        }
-        .sheet(isPresented: $model.showsBatch) { BatchImport() }
+        .ask(duplicateTitle, isPresented: Binding(get: { model.duplicatePrompt != nil }, set: { if !$0 { model.cancelDuplicates() } }),
+             message: duplicateMessage, actions: duplicateActions)
+        .sheet(isPresented: $model.showsBatch) { BatchImport().sheetLook() }
         .navigationTitle("Get Music")
         .gridArea("home")
+    }
+
+    private var duplicateMessage: String {
+        guard let prompt = model.duplicatePrompt else { return "" }
+        if let place = prompt.place { return "It is in your “\(place)” folder. Download it again to save another copy in “\(prompt.folder)”." }
+        return prompt.isSingle
+            ? "Keep Both: download it again.\nReplace: a file with the same name in “\(prompt.folder)” goes to the Trash.\nSkip: download nothing."
+            : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash."
+    }
+
+    private var duplicateActions: [AskAction] {
+        guard let prompt = model.duplicatePrompt else { return [] }
+        // For one song Return downloads it again. For many it skips the ones that are here.
+        var actions = prompt.place != nil
+            ? [AskAction(title: "Download Again", kind: prompt.isSingle ? .main : .plain) { model.resolveDuplicates(.keepBoth) },
+               AskAction(title: "Show in Crate") { model.showDuplicateInCrate() }]
+            : [AskAction(title: "Keep Both", kind: prompt.isSingle ? .main : .plain) { model.resolveDuplicates(.keepBoth) },
+               AskAction(title: "Replace", kind: .destructive) { model.resolveDuplicates(.replace) }]
+        actions += prompt.isSingle
+            ? [.cancel("Skip") { model.resolveDuplicates(.skip) }]
+            : [AskAction(title: "Skip Existing", kind: .main) { model.resolveDuplicates(.skip) }, .cancel { model.cancelDuplicates() }]
+        return actions
     }
 
     private var duplicateTitle: String {
@@ -246,7 +242,7 @@ struct ComposerView: View {
                 if !composer.text.isEmpty {
                     Button("Clear", systemImage: "xmark.circle.fill") { composer.clear() }
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
                         .help("Clear the field (⎋)")
                 }
                 Button("Paste Link", systemImage: "doc.on.clipboard") { model.pasteLink() }
@@ -331,10 +327,7 @@ struct ComposerView: View {
 
     @ViewBuilder private var choices: some View {
         @Bindable var composer = model.composer
-        Picker("Format", selection: $composer.options.audioFormat) {
-            ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
-        }
-        .fixedSize()
+        PillPicker(title: "Format", selection: $composer.options.audioFormat, options: AudioFormat.allCases.map { ($0, $0.title) })
         .help("Choose the kind of file to save")
         SaveFolderMenu()
     }
@@ -394,7 +387,7 @@ struct PlaylistRow: View {
             Button("View Items") { composer.showsItems = true }
                 .help("Choose which items to download")
         }
-        .sheet(isPresented: $composer.showsItems) { PlaylistSheet(info: info) }
+        .sheet(isPresented: $composer.showsItems) { PlaylistSheet(info: info).sheetLook() }
     }
 
     private var details: String {
@@ -449,11 +442,9 @@ struct PlaylistSheet: View {
         .frame(width: 840, height: 620)
         .noInitialFocus()
         .onChange(of: query) { page = 1 }
-        .confirmationDialog("Download all \(info.availableEntries.count) \(noun(info.availableEntries.count))?", isPresented: $confirmAll) {
-            Button("Download \(info.availableEntries.count) \(noun(info.availableEntries.count, capitalized: true))") { start(all: true) }
-        } message: {
-            Text("They are queued and saved \(Preferences.concurrentDownloads) at a time. You can pause or cancel from Get Music.")
-        }
+        .ask("Download all \(info.availableEntries.count) \(noun(info.availableEntries.count))?", isPresented: $confirmAll,
+             message: "They are queued and saved \(Preferences.concurrentDownloads) at a time. You can pause or cancel from Get Music.",
+             actions: [AskAction(title: "Download \(info.availableEntries.count) \(noun(info.availableEntries.count, capitalized: true))", kind: .main) { start(all: true) }, .cancel()])
     }
 
     private func noun(_ count: Int = 2, capitalized: Bool = false) -> String {
@@ -476,7 +467,7 @@ struct PlaylistSheet: View {
                 .monospacedDigit()
             Button("Close", systemImage: "xmark") { dismiss() }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain).foregroundStyle(.secondary)
                 .keyboardShortcut(.cancelAction)
                 .help("Close the list (⎋)")
         }
@@ -500,7 +491,7 @@ struct PlaylistSheet: View {
             Text("Title")
             Spacer()
             TextField("Search", text: $query, prompt: Text("Search this playlist"))
-                .textFieldStyle(.roundedBorder)
+                .wellField()
                 .frame(width: 200)
             Text("Time").frame(width: 56, alignment: .trailing)
         }
@@ -558,9 +549,7 @@ struct PlaylistSheet: View {
             HStack(spacing: Space.md) {
                 Spacer()
                 SaveFolderMenu()
-                Picker("Format", selection: $composer.options.audioFormat) {
-                    ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.labelsHidden().frame(width: 160)
+                PillPicker(title: "Format", selection: $composer.options.audioFormat, options: AudioFormat.allCases.map { ($0, $0.title) }, showsTitle: false)
             }
             HStack(spacing: Space.md) {
                 Button("Previous Page", systemImage: "chevron.left") { page = pager.clamped(page - 1) }
@@ -647,7 +636,7 @@ struct BatchImport: View {
         VStack(alignment: .leading, spacing: Space.lg) {
             Text("Import tracks").font(.title.bold())
             Text("Paste individual YouTube or YouTube Music links. For a full playlist, paste its link in Get Music.")
-            TextField("Collection name", text: $name).textFieldStyle(.roundedBorder)
+            TextField("Collection name", text: $name).wellField()
             TextEditor(text: $model.batchText).font(.body.monospaced()).padding(Space.sm).surface()
             HStack {
                 Text("\(links.count) unique tracks · \(model.composer.options.audioFormat.title)").foregroundStyle(.secondary)
@@ -657,7 +646,7 @@ struct BatchImport: View {
                     model.batchText = ""
                     dismiss()
                     model.queueLinks(links, name: name)
-                }.disabled(links.isEmpty).keyboardShortcut(.defaultAction)
+                }.mainAction().disabled(links.isEmpty).keyboardShortcut(.defaultAction)
             }
         }.padding(Space.xxl).frame(width: 560, height: 380)
     }

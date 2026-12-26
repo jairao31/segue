@@ -20,43 +20,43 @@ struct ContentView: View {
             if model.tools.state != .ready || model.showSetupPreview {
                 SetupView()
             } else {
-                NavigationSplitView {
-                    SideRail(count: activeCount)
-                } detail: {
+                HStack(spacing: 0) {
+                    if model.showsSidebar { SideRail(count: activeCount).frame(width: Shell.sidebarWidth).frame(minHeight: 0, maxHeight: .infinity, alignment: .top).transition(.move(edge: .leading)) }
                     Group {
                         switch model.sidebar ?? .studio {
-                        case .studio: StudioView()
-                        case .practice: PracticeView()
-                        case .review: ReviewView()
-                        case .home: HomeView()
+                        case .studio: StudioView().topBar()
+                        case .practice: PracticeView().topBar()
+                        case .review: ReviewView().topBar()
+                        case .home: HomeView().topBar()
+                        case .playlists: PlaylistsView().topBar()
+                        // These three have controls in the bar.
                         case .crate: CrateView()
                         case .learn: LearnView()
                         case .sets: SetsView()
-                        case .playlists: PlaylistsView()
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { SaveNoticeBar(); MonitorBar(); PreviewBar() }.padding(.trailing, besideMixFinder) }
-                    .background { Room().ignoresSafeArea() }
-                    // Pages are narrower than the window, so the toolbar's own background would show as a band.
-                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                     .scrollEdgeEffectStyle(.soft, for: .top)
+                    // A page that wants more room than a small window has is cut off below. It must not push the bar down.
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top).clipped()
                 }
-                .sheet(item: $model.editingTrack) { TrackEditor(track: $0) }
-                .sheet(isPresented: $model.showsWatchedFolders) { WatchedFoldersSheet() }
-                .sheet(isPresented: $model.showsBatchEditor) { BatchEditor() }
-                .sheet(item: $model.pickingDeck) { TrackPicker(job: .deck($0)) }
-                .sheet(item: $model.goodMixFor) { TrackPicker(job: .goodMix($0)) }
+                .background { Room() }
+                .ignoresSafeArea()
+                .sheet(item: $model.editingTrack) { TrackEditor(track: $0).sheetLook() }
+                .sheet(isPresented: $model.showsWatchedFolders) { WatchedFoldersSheet().sheetLook() }
+                .sheet(isPresented: $model.showsBatchEditor) { BatchEditor().sheetLook() }
+                .sheet(item: $model.pickingDeck) { TrackPicker(job: .deck($0)).sheetLook() }
+                .sheet(item: $model.goodMixFor) { TrackPicker(job: .goodMix($0)).sheetLook() }
                 .background { DeckWatcher() }
+                .windowButtonsInBar()
                 .modifier(PlaylistNamePrompt())
-                .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet() }
-                .alert("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
-                    Button("OK") { model.problem = nil }
-                } message: {
-                    Text(model.problem ?? "")
-                }
+                .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet().sheetLook() }
+                .ask("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } }), message: model.problem ?? "",
+                     actions: [AskAction(title: "OK", kind: .main)])
             }
         }
         .environment(\.roomSize, room)
+        .quietControls()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 980 } action: { model.isNarrow = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { model.lacksMixFinderRoom = $0 }
@@ -80,6 +80,7 @@ private struct DeckWatcher: View {
     var body: some View {
         Color.clear.accessibilityHidden(true)
             .onChange(of: [model.player.id, model.practicePair?.0, model.practicePair?.1], initial: true) { model.refreshDecks() }
+            .onChange(of: model.sidebar == .practice) { model.refreshDecks() }
     }
 }
 

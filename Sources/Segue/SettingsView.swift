@@ -10,13 +10,15 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $model.settingsTab) {
-            ForEach(SettingsTab.allCases) { tab in
-                page(tab)
-                    .tabItem { Label(tab.title, systemImage: tab.symbol) }
-                    .tag(tab)
-            }
+        VStack(spacing: 0) {
+            Segments(title: "Settings", selection: $model.settingsTab, options: SettingsTab.allCases.map { ($0, $0.title) })
+                .padding(.top, Space.lg)
+            // Each tab measures its own height.
+            page(model.settingsTab).id(model.settingsTab)
         }
+        .background { StudioStyle.panel.ignoresSafeArea() }
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .quietControls()
         .noInitialFocus()
     }
 
@@ -30,7 +32,7 @@ struct SettingsView: View {
             case .appearance: AppearanceSettings()
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).scrollContentBackground(.hidden)
         .fitsContent()
         .frame(width: 520)
     }
@@ -48,15 +50,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .downloader: "Downloader"
         case .about: "About"
         case .appearance: "Appearance"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .general: "gearshape"
-        case .downloader: "arrow.triangle.2.circlepath"
-        case .about: "info.circle"
-        case .appearance: "paintpalette"
         }
     }
 }
@@ -79,13 +72,13 @@ struct GeneralSettings: View {
                         .help("Pick the folder downloads are saved in")
                 }
             }
-            Stepper("Downloads at once: \(limit)", value: $limit, in: Preferences.concurrentRange)
+            Steps(title: "Downloads at once", value: $limit, range: Preferences.concurrentRange)
                 .onChange(of: limit) { _, value in
                     Preferences.concurrentDownloads = value
                     model.pump()
                 }
-            Picker("Speed limit", selection: $speed) {
-                ForEach(SpeedLimit.presets, id: \.self) { Text(SpeedLimit.title($0)).tag($0) }
+            LabeledContent("Speed limit") {
+                PillPicker(title: "Speed limit", selection: $speed, options: SpeedLimit.presets.map { ($0, SpeedLimit.title($0)) }, showsTitle: false)
             }
             .onChange(of: speed) { _, value in Preferences.speedLimit = value }
             .help("The most Segue downloads in total. It applies to downloads that start after you change it")
@@ -98,8 +91,8 @@ struct GeneralSettings: View {
         WatchedFoldersSettings()
         Section("Defaults") {
             @Bindable var composer = model.composer
-            Picker("Audio format", selection: $composer.options.audioFormat) {
-                ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
+            LabeledContent("Audio format") {
+                PillPicker(title: "Audio format", selection: $composer.options.audioFormat, options: AudioFormat.allCases.map { ($0, $0.title) }, showsTitle: false)
             }
             Text("M4A preserves AAC when available. MP3 bitrate is the output setting and cannot restore detail missing from the source.")
                 .font(.caption).foregroundStyle(.secondary)

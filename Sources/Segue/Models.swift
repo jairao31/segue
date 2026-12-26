@@ -290,6 +290,9 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    var showsSidebar = true
+    /// Goes up when a menu command asks for the Crate's search field.
+    var crateSearchRequest = 0
     /// Too narrow for the Crate and the Mix Finder side by side.
     var lacksMixFinderRoom = false
     /// Too narrow for two decks side by side.

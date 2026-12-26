@@ -45,7 +45,9 @@ struct CrateView: View {
     var body: some View {
         @Bindable var model = model
         let shown = rows
-        Group {
+        let hasMixFinder = model.showsMixFinder && !model.lacksMixFinderRoom
+        HStack(spacing: 0) {
+            Group {
             if tracks.isEmpty {
                 ContentUnavailableView {
                     Label("No Tracks", systemImage: "music.note.list")
@@ -86,7 +88,13 @@ struct CrateView: View {
                 }
             }
         }
-        .searchable(text: $searchText, prompt: "Title, artist, genre or tag")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if hasMixFinder {
+                MixFinderPanel()
+                    .frame(width: Self.mixFinderWidth)
+                    .background { Light.side.overlay(alignment: .leading) { Light.line.frame(width: 1) }.ignoresSafeArea() }
+            }
+        }
         // Search after a short pause in the typing, not on every letter. Clearing the field works at once.
         .task(id: searchText) {
             guard searchText != model.crateFilter.search else { return }
@@ -99,74 +107,58 @@ struct CrateView: View {
             // Back in the full list, show where the selected track is.
             if new.isEmpty, !old.isEmpty { model.crateReveal = model.crateSelection }
         }
-        // The field sits above the Mix Finder with a small margin on each side, so their edges line up.
-        .toolbarSearchWidth(model.showsMixFinder && !model.lacksMixFinderRoom ? Self.mixFinderWidth - Space.lg : nil)
-        .inspector(isPresented: Binding(get: { model.showsMixFinder && !model.lacksMixFinderRoom },
-                                         set: { if !model.lacksMixFinderRoom { model.showsMixFinder = $0 } })) {
-            MixFinderPanel()
-                .inspectorColumnWidth(Self.mixFinderWidth)
-        }
-        .toolbar {
-            ToolbarItem {
-                Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }
-                    .help("Add music files or a folder to the Crate (⇧⌘O)")
-            }
-            ToolbarItem {
-                Button("Edit", systemImage: "slider.horizontal.3") {
-                    if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }
-                }
-                .help(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) tracks together (⌘I)" : "Edit the selected track (⌘I)")
-                .disabled(model.crateMulti.count < 2 && model.selectedTrack == nil)
-            }
-            ToolbarItem {
-                Menu("More", systemImage: "ellipsis") {
-                    Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
-                    Button("Check for New Songs", systemImage: "arrow.clockwise") { Task { await model.checkFoldersNow() } }
-                    Divider()
-                    Button("Tidy Crate…", systemImage: "wand.and.stars") { model.showsTidy = true }.disabled(tracks.isEmpty)
-                    Button(model.scanning ? "Looking for Copies…" : "Find Exact Copies", systemImage: "doc.on.doc") { model.scanDuplicates() }.disabled(model.scanning || tracks.isEmpty)
-                    Button("Analyse All Tracks Again", systemImage: "waveform.badge.magnifyingglass") { model.analyseAllAgain() }.disabled(tracks.isEmpty)
-                    Divider()
-                    Button("Clear Crate…", systemImage: "trash") { model.asksToClearCrate = true }.disabled(tracks.isEmpty)
-                }
-                .help("Watch folders, tidy, find copies, analyse again, or clear the Crate")
-            }
-            ToolbarItem {
-                Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
-                    .help("Pick two tracks that are easy to practise on (⇧⌘P)")
-            }
-            ToolbarSpacer(.fixed)
-            ToolbarItem {
-                Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
-                    .disabled(model.lacksMixFinderRoom)
-                    .help(model.lacksMixFinderRoom ? "Make the window wider to see the Mix Finder" : "Show or hide the Mix Finder")
-            }
-            // Keeps the button clear of the Mix Finder's edge. macOS drops a ToolbarSpacer in this place.
-            if model.showsMixFinder && !model.lacksMixFinderRoom {
-                ToolbarItem {
-                    Color.clear.frame(width: Space.xs, height: Space.xs).accessibilityHidden(true)
-                }
-                .sharedBackgroundVisibility(.hidden)
-            }
+        .topBar {
+            BarTitle(title: "Crate", detail: subtitle(shown: shown.count)).frame(minWidth: 56, alignment: .leading)
+            Spacer(minLength: Space.sm)
+            buttons
+            // Over the Mix Finder, the field lines up with the panel's edges.
+            SearchField(prompt: "Title, artist, genre or tag", text: $searchText, focusRequest: model.crateSearchRequest)
+                .frame(minWidth: 120, idealWidth: hasMixFinder ? Self.mixFinderWidth - Space.xxl : 240, maxWidth: hasMixFinder ? Self.mixFinderWidth - Space.xxl : 240)
+                .padding(.leading, hasMixFinder ? Space.lg : 0).padding(.trailing, Space.lg - Space.margin)
         }
         .dropDestination(for: URL.self) { urls, _ in
             Task { await model.addMusic(urls) }
             return !urls.isEmpty
         }
-        .sheet(isPresented: $model.showsTidy) { TidySheet() }
-        .alert("Clear the Crate?", isPresented: $model.asksToClearCrate) {
-            Button("Clear Crate", role: .destructive) { model.clearCrate() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes tracks outside saved sets, including their notes and cues. Tracks in sets, playlists and Good Mixes stay, and so do all music files.\(model.watched == nil ? "" : " Segue stops watching your folders.")")
-        }
+        .sheet(isPresented: $model.showsTidy) { TidySheet().sheetLook() }
+        .ask("Clear the Crate?", isPresented: $model.asksToClearCrate,
+             message: "This removes tracks outside saved sets, including their notes and cues. Tracks in sets, playlists and Good Mixes stay, and so do all music files.\(model.watched == nil ? "" : " Segue stops watching your folders.")",
+             actions: [AskAction(title: "Clear Crate", kind: .destructive) { model.clearCrate() }, .cancel()])
         .navigationTitle("Crate")
-        .navigationSubtitle(subtitle(shown: shown.count))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("crate", inset: 0)
     }
 
-    /// The track count, then what Segue is doing. Here it never pushes the toolbar buttons around.
+    private var buttons: some View {
+        HStack(spacing: Space.sm) {
+            Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }
+                .help("Add music files or a folder to the Crate (⇧⌘O)")
+            Button("Edit", systemImage: "slider.horizontal.3") {
+                if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }
+            }
+            .help(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) tracks together (⌘I)" : "Edit the selected track (⌘I)")
+            .disabled(model.crateMulti.count < 2 && model.selectedTrack == nil)
+            Menu {
+                Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
+                Button("Check for New Songs", systemImage: "arrow.clockwise") { Task { await model.checkFoldersNow() } }
+                Divider()
+                Button("Tidy Crate…", systemImage: "wand.and.stars") { model.showsTidy = true }.disabled(tracks.isEmpty)
+                Button(model.scanning ? "Looking for Copies…" : "Find Exact Copies", systemImage: "doc.on.doc") { model.scanDuplicates() }.disabled(model.scanning || tracks.isEmpty)
+                Button("Analyse All Tracks Again", systemImage: "waveform.badge.magnifyingglass") { model.analyseAllAgain() }.disabled(tracks.isEmpty)
+                Divider()
+                Button("Clear Crate…", systemImage: "trash") { model.asksToClearCrate = true }.disabled(tracks.isEmpty)
+            } label: { Image(systemName: "ellipsis") }
+                .menuIndicator(.hidden).accessibilityLabel("More")
+                .help("Watch folders, tidy, find copies, analyse again, or clear the Crate")
+            Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
+                .help("Pick two tracks that are easy to practise on (⇧⌘P)")
+            Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
+                .disabled(model.lacksMixFinderRoom)
+                .help(model.lacksMixFinderRoom ? "Make the window wider to see the Mix Finder" : "Show or hide the Mix Finder (⌃⌘I)")
+        }.labelStyle(.iconOnly).controlSize(.large).fixedSize()
+    }
+
+    /// The track count, then what Segue is doing. Here it never pushes the buttons around.
     private func subtitle(shown: Int) -> String {
         let count = tracks.isEmpty ? nil : model.crateMulti.count > 1 ? "\(model.crateMulti.count) selected"
             : shown == tracks.count ? "\(tracks.count.formatted()) tracks" : "\(shown.formatted()) of \(tracks.count.formatted()) tracks"
@@ -176,18 +168,16 @@ struct CrateView: View {
     private var filterBar: some View {
         @Bindable var model = model
         return HStack(spacing: Space.md) {
-            Picker("Collection", selection: $model.collection) {
-                Text("All collections").tag("")
-                ForEach(Set(tracks.map(\.collection)).sorted().filter { !$0.isEmpty }, id: \.self) { Text($0) }
-            }.labelsHidden().fixedSize()
+            PillPicker(title: "Collection", selection: $model.collection, options: [("", "All collections")]
+                + Set(tracks.map(\.collection)).sorted().filter { !$0.isEmpty }.map { ($0, $0) }, showsTitle: false)
             Text("BPM").foregroundStyle(.secondary).fixedSize()
             TextField("Min", value: $model.crateFilter.minBPM, format: .number)
-                .textFieldStyle(.roundedBorder)
+                .wellField()
                 .frame(width: 64)
                 .accessibilityLabel("Lowest BPM")
             Text("to").foregroundStyle(.secondary).fixedSize()
             TextField("Max", value: $model.crateFilter.maxBPM, format: .number)
-                .textFieldStyle(.roundedBorder)
+                .wellField()
                 .frame(width: 64)
                 .accessibilityLabel("Highest BPM")
             if let key = model.wheelKey {
@@ -431,8 +421,7 @@ struct MixFinderPanel: View {
 
     private func header(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            // `.tint`, not Palette: reading the accent here would search the Crate again for every new song.
-            Text("Mix Finder").eyebrow().foregroundStyle(.tint)
+            Text("Mix Finder").eyebrow().foregroundStyle(.secondary)
             HStack(spacing: Space.md) {
                 Cover(track: track, size: 64)
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -457,9 +446,7 @@ struct MixFinderPanel: View {
                 track.favourite.toggle(); model.saveChanges()
             }.labelStyle(.iconOnly)
             Spacer(minLength: Space.sm)
-            Picker("Rank by", selection: $model.mixMode) {
-                ForEach(MixMode.allCases, id: \.self) { Text($0.rawValue) }
-            }.fixedSize()
+            PillPicker(title: "Rank by", selection: $model.mixMode, options: MixMode.allCases.map { ($0, $0.rawValue) })
         }
     }
 
@@ -495,12 +482,7 @@ struct MixFinderPanel: View {
     }
 
     private func tabs(safe: Int, bold: Int) -> some View {
-        Picker("Show", selection: $tab) {
-            Text("Mixes Well (\(safe))").tag(Tab.safe)
-            Text("Bold Moves (\(bold))").tag(Tab.bold)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        Segments(title: "Show", selection: $tab, options: [(.safe, "Mixes Well (\(safe))"), (.bold, "Bold Moves (\(bold))")], fills: true)
     }
 
     @ViewBuilder

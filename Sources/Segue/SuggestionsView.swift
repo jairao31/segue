@@ -1,7 +1,7 @@
 import SwiftUI
 import SegueKit
 
-/// For You: shelves of songs that go with the Crate, each with a Download button.
+/// For You: shelves of songs that go with the Crate, each with a download mark on its cover.
 struct SuggestionsView: View {
     @Environment(AppModel.self) private var model
     let downloads: [Download]
@@ -80,16 +80,15 @@ private struct SongCard: View {
                 if let seconds = song.seconds {
                     Text(StatusText.duration(seconds)).font(.caption.monospacedDigit())
                         .padding(.horizontal, Space.sm).padding(.vertical, Space.xs)
-                        .background(.regularMaterial, in: .capsule).padding(Space.sm)
+                        .foregroundStyle(.white).background(Light.scrim, in: .capsule).padding(Space.sm)
                         .allowsHitTesting(false)
                 }
             }
+            .overlay(alignment: .topTrailing) { DownloadMark(song: song, download: download, isOnCover: true).padding(Space.sm) }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(song.title).fontWeight(.medium).lineLimit(1)
-                Text(song.artist.isEmpty ? " " : song.artist).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                SongStatus(download: download, details: song.artist.isEmpty ? " " : song.artist)
             }
-            .accessibilityElement(children: .combine)
-            SongAction(song: song, download: download).frame(height: Space.xxl)
         }
         .frame(width: Self.width, alignment: .leading)
         .contentShape(.rect)

@@ -4,14 +4,11 @@ import SegueKit
 /// The Learn page: the controller, guided drills, and a glossary.
 struct LearnView: View {
     @Environment(AppModel.self) private var model
-    static let sectionPickerID = "learn-sections"
     @State private var deckControl: String? = "left.sync"
     @State private var glossary = GlossaryState()
 
     var body: some View {
         @Bindable var model = model
-        // A Group forwards the toolbar to each branch, replacing the picker
-        // on every click. Keep a single toolbar owner as the section changes.
         VStack(spacing: 0) {
             switch model.learnSection {
             case .deck: DeckGuideView(chosen: $deckControl)
@@ -19,18 +16,13 @@ struct LearnView: View {
             case .glossary: GlossaryView(state: $glossary)
             }
         }
-        .toolbar {
-            ToolbarItem(id: Self.sectionPickerID, placement: .principal) {
-                Picker("Learn section", selection: $model.learnSection) {
-                    ForEach(LearnSection.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier(Self.sectionPickerID)
+        .topBar {
+            BarTitle(title: "Learn", detail: "DDJ-FLX4 · rekordbox").frame(maxWidth: .infinity, alignment: .leading)
+            Segments(title: "Learn section", selection: $model.learnSection, options: LearnSection.allCases.map { ($0, $0.title) }).fixedSize()
                 .help("Switch between the deck guide, drills, and glossary (⌥⌘1, ⌥⌘2, ⌥⌘3)")
-            }
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1).allowsHitTesting(false)
         }
         .navigationTitle("Learn")
-        .navigationSubtitle("DDJ-FLX4 · rekordbox")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("learn", inset: 0)
     }
@@ -93,8 +85,8 @@ struct DeckDiagram: View {
             let width = min(proxy.size.width, proxy.size.height * DeckControl.aspect)
             let height = width / DeckControl.aspect
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: Space.xxl).fill(LinearGradient(colors: [Light.cardTop, Light.cardBottom], startPoint: .top, endPoint: .bottom))
-                RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(Rim.style)
+                RoundedRectangle(cornerRadius: Space.xxl).fill(Light.card)
+                RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(Light.line)
                 ForEach(DeckLayout.mixerRowLabels, id: \.text) { row in
                     Text(row.text)
                         .font(.system(size: 10, weight: .medium))
@@ -274,7 +266,6 @@ private struct DrillDetail: View {
                 Group {
                     if done {
                         Button("Mark as Not Done", systemImage: "arrow.uturn.backward") { model.drillsDone.remove(drill.id) }
-                            .buttonStyle(.bordered)
                     } else {
                         Button("Mark as Done", systemImage: "checkmark.circle") { model.drillsDone.insert(drill.id) }
                             .mainAction()
@@ -325,14 +316,10 @@ private struct GlossaryView: View {
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
                 TextField("Search the glossary", text: $state.search)
-                    .textFieldStyle(.roundedBorder)
+                    .wellField()
                     .frame(maxWidth: 320)
                     .accessibilityLabel("Search the glossary")
-                Picker("Group", selection: $state.group) {
-                    Text("All Groups").tag(GlossaryTerm.Group?.none)
-                    ForEach(GlossaryTerm.Group.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
-                }
-                .frame(width: 220)
+                PillPicker(title: "Group", selection: $state.group, options: [(nil, "All Groups")] + GlossaryTerm.Group.allCases.map { (Optional($0), $0.rawValue) })
                 Spacer()
             }
             .padding(.horizontal, Space.margin)

@@ -40,9 +40,9 @@ struct WatchedFoldersSheet: View {
                                 Spacer()
                                 Text(detail(choice)).foregroundStyle(.secondary).monospacedDigit()
                             }
-                        }
+                        }.toggleStyle(TickBox())
                     }
-                    .listStyle(.bordered)
+                    .listStyle(.inset).background(Light.well, in: .rect(cornerRadius: Space.sm))
                     .frame(height: 320)
                     HStack {
                         Button("Tick All") { for i in choices.indices { choices[i].isOn = true } }
@@ -112,6 +112,6 @@ struct WatchedFoldersSettings: View {
         } header: { Text("Watched folders") } footer: {
             Text("New songs in these folders join the Crate and are analysed by themselves.")
         }
-        .sheet(isPresented: $isOpen) { WatchedFoldersSheet() }
+        .sheet(isPresented: $isOpen) { WatchedFoldersSheet().sheetLook() }
     }
 }

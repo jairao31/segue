@@ -12,11 +12,7 @@ struct TidySheet: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            Picker("Tidy", selection: $model.tidyTab) {
-                ForEach(TidyTab.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            Segments(title: "Tidy", selection: $model.tidyTab, options: TidyTab.allCases.map { ($0, $0.title) }, fills: true)
             .padding(Space.lg)
             Divider()
             Group {
@@ -109,12 +105,12 @@ private struct DuplicatesTab: View {
                                 Text(length(track.durationSeconds)).monospacedDigit().foregroundStyle(.secondary)
                                 Button("Show in Finder", systemImage: "magnifyingglass") { model.revealTrack(track) }
                                     .labelStyle(.iconOnly)
-                                    .buttonStyle(.borderless)
+                                    .controlSize(.small)
                                     .help("Show this copy in Finder")
                                     .disabled(!track.fileExists)
                                 Button("Remove from Crate", systemImage: "minus.circle") { model.removeFromCrate(track) }
                                     .labelStyle(.iconOnly)
-                                    .buttonStyle(.borderless)
+                                    .controlSize(.small)
                                     .help("Remove this copy from the Crate. The file stays where it is.")
                             }
                         }

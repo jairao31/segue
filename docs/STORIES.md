@@ -771,20 +771,55 @@ UX:
 Status: done
 
 ### S-071 See and hear the pair, everywhere
-As the user, I always see the two songs I am mixing: Deck A and Deck B in the player, how they overlap, and their colors in the whole window.
+As the user, I see the two songs I am mixing: on the Practice page the player has Deck A and Deck B, how they overlap, and their colors in the whole window. S-073 changed where it shows.
 Screens: studio-dark.png, studio-light.png, practice-dark.png, crate-light.png, sets-dark.png, learn-dark.png
 Depends: S-034, S-070
 Acceptance:
-- [snap] Glass sidebar and player, cards with a lit rim, key colors, in light and dark, also at 760x560. Pages keep their layout.
+- [snap] Glass player, flat sidebar and cards, key colors, in light and dark, also at 760x560. Pages keep their layout.
 - [unit] The blend puts B where A lets go. A click finds the song and the moment under the pointer.
 - [self] The Practice Pair is on the decks. Swap Decks and Put on Deck change it. The window takes the key colors.
 - [snap] crate-search: with 1,800 songs, playing and swapping freeze no longer than before the new look.
 UX:
-- Flow: point at a track in the Crate -> A or B (Control-Command-A, Control-Command-B) -> the player shows both -> click a waveform to play from there -> Swap Decks (Control-Command-X), Good Mix, or Practise
-- Surface: the floating player. A song played on its own gets its best match on Deck B: a Good Mix first, else the first safe one in the Mix Finder
-- States: "Best match" under a suggested Deck B; one long waveform when nothing fits; closed with ✕ until the next song or pair
-- Words: "Put on Deck A", "Swap Decks", "Best match"
-- Access: Reduce Motion stops the tilt and the color fade; Reduce Transparency makes cards solid
+- Flow: point at a track in the Crate -> A or B (Control-Command-A, Control-Command-B) -> the Practice page's player shows both -> click a waveform to play from there -> Swap Decks (Control-Command-X), Good Mix, or Practise
+- Surface: the floating player on the Practice page. A track put on an empty deck gets its best match on the other: a Good Mix first, else the first safe one in the Mix Finder
+- States: closed with ✕ until the next song or pair
+- Words: "Put on Deck A", "Swap Decks"
+- Access: Reduce Motion stops the color fade; Reduce Transparency makes cards solid
+Status: done
+
+### S-072 A sleek, even window
+As the user, I see one calm look on every page: no bright or black side, no 3D parts, and the same buttons everywhere. In Get Music I download a song from its cover.
+Screens: home-dark.png, song-search-dark.png, song-downloading-dark.png, sidebar-hidden-dark.png, crate-dark.png, good-with-light.png
+Depends: S-071
+Acceptance:
+- [snap] The page has nearly the same lightness from edge to edge, and the sidebar is a little darker. No line beside the sidebar.
+- [snap] Buttons, menus, tabs, and fields on pages and sheets have Segue's flat look with plain text, in light and dark, also at 760x560.
+- [snap] Each cover in For You has a download mark in its corner. It turns into a ring, then a tick.
+- [snap] With the sidebar hidden, its button sits over the page.
+UX:
+- Flow: point at a cover -> the arrow in the corner -> a ring fills, "42%" under the title -> a tick and "Show in Crate"
+- Surface: the cover (cards) and the end of the row (search results)
+- States: waiting (clock), paused, downloading (ring), done (tick), failed ("Not downloaded", the mark tries again)
+- Words: tooltip "Download to “House”", "42%. Click to cancel", "Show in Crate"
+- Access: the mark reads "Download to “House”, <title>"; the same actions are in the context menu
+Status: done
+
+### S-073 One song in the player, one look in full screen
+As the user, when I play a song on any page, the player is about that song only. The two-song view is on the Practice page. The app looks the same in a window and in full screen.
+Screens: crate-playing-dark.png, practice-dark.png, full-crate-dark.png, name-playlist-dark.png, track-editor-dark.png, settings-general-dark.png
+Depends: S-071, S-072
+Acceptance:
+- [self] On the Crate, Studio, Get Music, and Sets the player has one song, and that song lights the window.
+- [self] On Practice the player has the pair on the page. A song from outside the pair plays on its own there too, and the pair comes back when it is closed.
+- [self] No page has a system toolbar. Clicks in the top bar reach the page. The window buttons are in the middle of the bar.
+- [snap] full-screen: the pages look as they do in a window, with no gray bar.
+- [snap] Switches, steppers, sliders, search, questions, and Settings have Segue's own look.
+UX:
+- Flow: Play on a song -> cover, title, key, BPM, and its whole waveform -> click the waveform to go there -> close with ✕
+- Surface: the floating player; the top bar is part of each page
+- States: no player when nothing plays, except the pair on Practice
+- Words: "Hide Sidebar" (Control-Command-S), "Hide Mix Finder" (Control-Command-I), "Search Crate" (Command-F)
+- Access: every control of our own speaks as a system switch, stepper, or slider. Return and Escape work in every question
 Status: done
 
 ## Later

@@ -51,6 +51,8 @@ enum Snapshot {
                 await crateSearch(model, dir: dir)
             }
             if model.hasTracks { model.suggestions.setForTesting(sampleShelves) }
+            // Takes the whole screen for a few seconds, so only when asked for by name.
+            if only?.contains("full-screen") == true { await fullScreen(model, dir: dir) }
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
@@ -167,9 +169,15 @@ enum Snapshot {
                 }, { model.pickingDeck = nil }),
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
+                ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 ("crate-busy", .crate, { model.crateStatus = "Analysing 197 of 549…" }, { model.crateStatus = nil }),
                 // The selected track stays in place while the matches under it scroll.
                 ("crate-scrolled", .crate, { scrollMixFinder(to: 400) }, { scrollMixFinder(to: 0) }),
+                // The button that brings the sidebar back sits over the page.
+                ("sidebar-hidden", .home, { model.showsSidebar = false }, { model.showsSidebar = true }),
+                ("crate-wide", .crate, { model.showsSidebar = false }, { model.showsSidebar = true }),
+                ("name-playlist", .playlists, { model.beginNewPlaylist() }, { model.playlistNaming = nil }),
+                ("track-editor", .crate, { model.editingTrack = model.tracks.first { $0.title == "Midnight Drive" } }, { model.editingTrack = nil }),
                 ("playlist", .playlists, { model.playlistID = model.playlists.first?.uuid }, { model.playlistID = nil }),
                 ("crate-good-mixes", .crate, { model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid }, {}),
                 ("good-with", .crate, { model.goodMixFor = model.selectedTrack }, { model.goodMixFor = nil }),
@@ -347,11 +355,10 @@ enum Snapshot {
         }
         await step("shelf") { model.shelf = .unplayed }
         await step("all") { model.shelf = .all }
-        // Playing looks for the best match of the song, and the decks light the window.
+        // The song that plays lights the window.
         if let song = model.tracks.first(where: { $0.fileExists }) {
             await step("play") { model.preview(song) }
             await step("playing") {}
-            await step("swap decks") { model.swapDecks() }
             // Scrolling under the glass player, while a song plays.
             if let list = NSApp.pageTable {
                 let clock = ContinuousClock()
@@ -371,6 +378,27 @@ enum Snapshot {
             model.player.close()
         }
         stuck.cancel()
+    }
+
+    /// The pages in full screen. They must look as they do in a window, and be one window: macOS shows a toolbar there in a second one.
+    private static func fullScreen(_ model: AppModel, dir: String) async {
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else { return }
+        NSApp.activate()
+        window.toggleFullScreen(nil)
+        try? await Task.sleep(for: .seconds(2.5))
+        for mode in ["light", "dark"] {
+            NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+            for page in [SidebarItem.home, .crate, .sets, .practice] {
+                if page == .practice, let a = model.tracks.first(where: { $0.title == "Midnight Drive" }), let b = model.tracks.first(where: { $0.title == "Glass Rooms" }) { model.coach(a, b) }
+                model.sidebar = page
+                try? await Task.sleep(for: .seconds(1.2))
+                capture(to: "\(dir)/full-\(page.rawValue)-\(mode).png", window: window)
+                let extra = NSApp.windows.filter { $0 !== window && $0.isVisible && $0.alphaValue > 0 && String(describing: type(of: $0)).contains("FullScreen") }
+                print("\(extra.isEmpty ? "PASS" : "FAIL") full-screen \(page.rawValue) is one window")
+            }
+        }
+        window.toggleFullScreen(nil)
+        try? await Task.sleep(for: .seconds(2))
     }
 
     /// Scrolls the list in the Mix Finder, which is the scroll view furthest to the right.

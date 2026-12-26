@@ -161,7 +161,7 @@ struct FolderChoices: View {
         Toggle(FolderList.title(of: folder.path, among: all), isOn: Binding(
             get: { current.map { FolderList.clean($0.path) == FolderList.clean(folder.path) } ?? false },
             set: { _ in pick(folder) }
-        ))
+        )).toggleStyle(.automatic)
     }
 }
 
@@ -171,12 +171,13 @@ struct SaveFolderMenu: View {
 
     var body: some View {
         HStack(spacing: Space.sm) {
-            Text("Save to")
+            Text("Save to").foregroundStyle(.secondary)
             Menu {
                 FolderChoices(current: model.saveFolder, message: "Choose where Segue saves downloads") { model.useFolder($0) }
             } label: {
-                Label(model.saveFolder.shortName, systemImage: "folder").labelStyle(.titleAndIcon)
+                MenuName(model.saveFolder.shortName, symbol: "folder")
             }
+            .menuIndicator(.hidden)
             .accessibilityLabel("Save to \(model.saveFolder.lastPathComponent)")
         }
         .fixedSize()

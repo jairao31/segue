@@ -170,8 +170,8 @@ struct TrackEditor: View {
                     TextField("Tags", text: $tags, prompt: Text("Vocal, opener, sunset"))
                     TextField("Notes", text: $notes, axis: .vertical).lineLimit(2...5)
                     Toggle("Favourite", isOn: $favourite)
-                    Stepper(stars == 0 ? "Unrated" : "\(stars) / 5 stars", value: $stars, in: 0...5)
-                    Stepper(energy == 0 ? "Energy unknown" : "Energy \(energy) / 10", value: $energy, in: 0...10)
+                    Steps(title: "Rating", value: $stars, range: 0...5) { $0 == 0 ? "Unrated" : String(repeating: "★", count: $0) }
+                    Steps(title: "Energy", value: $energy, range: 0...10) { $0 == 0 ? "Unknown" : "\($0) / 10" }
                 }
                 Section("Mix information") {
                     TextField("BPM", text: $bpm)
@@ -189,10 +189,11 @@ struct TrackEditor: View {
                 Text("Changes stay in Segue.").foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { save() }.keyboardShortcut(.defaultAction).disabled(!valid)
+                Button("Save") { save() }.mainAction().keyboardShortcut(.defaultAction).disabled(!valid)
             }.padding(Space.lg)
         }
         .frame(width: 500, height: 592)
+        .noInitialFocus()
         .onAppear {
             title = track.title; artist = track.artist; genre = track.genre; tags = track.tags
             notes = track.notes; stars = track.stars; energy = track.energy; favourite = track.favourite
