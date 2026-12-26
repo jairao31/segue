@@ -634,7 +634,7 @@ struct BatchImport: View {
         @Bindable var model = model
         let links = MusicLinks.batch(model.batchText)
         VStack(alignment: .leading, spacing: Space.lg) {
-            Text("Import tracks").font(.title.bold())
+            Text("Import tracks").font(.cardTitle)
             Text("Paste individual YouTube or YouTube Music links. For a full playlist, paste its link in Get Music.")
             TextField("Collection name", text: $name).wellField()
             TextEditor(text: $model.batchText).font(.body.monospaced()).padding(Space.sm).surface()

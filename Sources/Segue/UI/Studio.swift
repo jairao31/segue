@@ -171,7 +171,7 @@ struct StudioView: View {
         } else {
             VStack(alignment: .leading, spacing: Space.md) {
                 HStack {
-                    Text("Recently added").font(.title2.bold())
+                    Text("Recently added").font(.sectionTitle)
                     Spacer()
                     Button("Show All") { model.showCrate(.recent) }.buttonStyle(.plain).foregroundStyle(Palette.accentText)
                 }
@@ -186,7 +186,7 @@ struct StudioView: View {
 
     private var shelves: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            Text("Find music for the moment").font(.title2.bold())
+            Text("Find music for the moment").font(.sectionTitle)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: Space.lg)], spacing: Space.lg) {
                 shelf(.warm, "sunrise", "Energy 1 to 4")
                 shelf(.peak, "flame", "Energy 8 to 10")
@@ -206,7 +206,7 @@ struct StudioView: View {
                     Text(detail).font(.callout).foregroundStyle(.secondary)
                 }.lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                Text(count.formatted()).font(.title3.bold()).monospacedDigit()
+                Text(count.formatted()).font(.partTitle).monospacedDigit()
             }
             .padding(Space.lg).surface().hoverRow(radius: Space.xl).contentShape(.rect)
         }.buttonStyle(.plain)
@@ -220,7 +220,7 @@ struct StudioView: View {
             HStack(alignment: .top, spacing: Space.lg) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(.secondary)
-                    Text(title).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.72)
+                    Text(title).font(.cardTitle).lineLimit(1).minimumScaleFactor(0.72)
                     if ready, let next {
                         JoinNote(join: SetPlanner.join(from: next.a.setItem, to: next.b.setItem)).font(.callout).foregroundStyle(.secondary)
                     }

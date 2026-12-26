@@ -56,7 +56,7 @@ struct TrackPicker: View {
         let goodIDs = Set(good.map(\.0.uuid))
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.md) {
-                Text(heading).font(.title2.bold()).lineLimit(2)
+                Text(heading).font(.sectionTitle).lineLimit(2)
                 TextField("Search title or artist", text: $query).wellField().controlSize(.large)
             }.padding(Space.xl)
             Divider()
@@ -188,7 +188,7 @@ struct SetFinderSheet: View {
         let count = finder.chosen.count
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                Text("Songs in this set").font(.title2.bold())
+                Text("Songs in this set").font(.sectionTitle)
                 Text(finder.title).foregroundStyle(.secondary).lineLimit(1)
                 if finder.isSearching {
                     ProgressView(value: Double(finder.searched), total: Double(max(1, finder.rows.count))) {

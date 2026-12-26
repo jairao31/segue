@@ -11,7 +11,7 @@ struct PageHeader<Actions: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: Space.md) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                Text(title).font(.pageTitle).accessibilityAddTraits(.isHeader)
                 if !detail.isEmpty { Text(detail).foregroundStyle(.secondary) }
             }
             Spacer(minLength: Space.lg)
@@ -127,7 +127,7 @@ struct ProgressCard: View {
 
     private func number(_ value: String, _ name: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.title.bold()).monospacedDigit()
+            Text(value).font(.cardTitle).monospacedDigit()
             Text(name).font(.callout).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
     }

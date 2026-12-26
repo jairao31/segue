@@ -99,7 +99,7 @@ struct SetupView: View {
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             Text("Getting ready")
-                .font(.title2.bold())
+                .font(.sectionTitle)
             detail
         }
         .padding(Space.section)

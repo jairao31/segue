@@ -37,7 +37,7 @@ struct DeckGuideView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                Text("Controller guide").font(.largeTitle.bold())
+                Text("Controller guide").font(.pageTitle)
                 Text("PIONEER DJ   /   DDJ-FLX4").eyebrow().foregroundStyle(Palette.accentText)
                 DeckDiagram(chosen: $chosen)
                 detail.padding(Space.xl).surface()
@@ -52,7 +52,7 @@ struct DeckGuideView: View {
         VStack(alignment: .leading, spacing: Space.md) {
             if let control = chosen.flatMap({ DeckLayout.control($0) }) {
                 Text(section(of: control)).font(.callout).foregroundStyle(.secondary)
-                Text(control.name).font(.title3.bold())
+                Text(control.name).font(.partTitle)
                 Text(control.what)
                 if let shift = control.shift {
                     Label(shift, systemImage: "arrow.up.square").foregroundStyle(.secondary)
@@ -242,7 +242,7 @@ private struct DrillDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(drill.title).font(.title2.bold())
+                    Text(drill.title).font(.sectionTitle)
                     Text(drill.summary).foregroundStyle(.secondary)
                 }
                 if drill.needsPair { tracks }
@@ -358,7 +358,7 @@ private struct TermCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline) {
-                Text(term.name).font(.title3.bold())
+                Text(term.name).font(.partTitle)
                 Text(term.group.rawValue).font(.callout).foregroundStyle(.secondary)
             }
             Text(term.summary).font(.body.weight(.medium))

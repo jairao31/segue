@@ -98,7 +98,7 @@ private struct SetDetail: View {
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(set.name).font(.largeTitle.bold()).lineLimit(1)
+                        Text(set.name).font(.pageTitle).lineLimit(1).minimumScaleFactor(0.6).help(set.name)
                         if let status = model.setStatus { Text(status).foregroundStyle(.secondary) }
                     }
                     Spacer()
@@ -336,7 +336,7 @@ struct Generator: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
-            Text("Generate a set").font(.title.bold())
+            Text("Generate a set").font(.cardTitle)
             Text("Use available tracks with tempo, key and duration. Allow for overlapping phrases in 4/4.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {

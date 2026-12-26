@@ -156,7 +156,7 @@ private struct GenresTab: View {
                 VStack(spacing: Space.md) {
                     Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(.tint)
                     Text(missing.isEmpty ? "Done" : "\(missing.count) \(missing.count == 1 ? "track has" : "tracks have") no genre")
-                        .font(.title3.bold())
+                        .font(.partTitle)
                     Text("Segue asks MusicBrainz, a free music database, for the genre people use most for each song. Only the artist and title are sent, one song a second. Genres you already have are never replaced.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)

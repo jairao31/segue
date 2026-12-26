@@ -1,3 +1,4 @@
+import SwiftUI
 import AVFoundation
 import AppKit
 import SwiftData
@@ -808,6 +809,15 @@ enum SelfTest {
             let loud = WaveDrawing.sample(wave, at: 0.1, over: 0.3, of: 1), quiet = WaveDrawing.sample(wave, at: 0.6, over: 0.3, of: 1)
             check("a quiet part is drawn lower than a loud one, even with a loud click in it", loud > 0.9 && quiet < 0.3, "\(loud) \(quiet)")
             try? FileManager.default.removeItem(at: shape)
+
+            // S-076 the font of titles is in the app, with its license
+            let fonts = Bundle.main.resourceURL?.appending(path: "Fonts")
+            check("the font for titles loads from the app", NSFont(name: Font.titleFamily, size: 20)?.familyName == Font.titleFamily)
+            if let title = NSFont(name: Font.titleFamily, size: 20) {
+                let others = ["Привет", "あい", "अआ"].map { CTFontCopyPostScriptName(CTFontCreateForString(title, $0 as CFString, CFRange(location: 0, length: $0.utf16.count))) as String }
+                check("titles in other alphabets have letters", !others.contains { $0.contains("LastResort") || $0.contains(Font.titleFamily) }, others.joined(separator: " "))
+            }
+            check("the font's license is in the app", fonts.map { FileManager.default.fileExists(atPath: $0.appending(path: "OFL.txt").path) } == true)
 
             // S-073 one song in the player, two only on the Practice page
             let before = model.sidebar

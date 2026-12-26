@@ -30,7 +30,7 @@ private struct AskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text(title).font(.partTitle).accessibilityAddTraits(.isHeader)
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
             }.fixedSize(horizontal: false, vertical: true)
             if let name {

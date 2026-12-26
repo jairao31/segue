@@ -172,6 +172,8 @@ struct AboutSettings: View {
             LabeledContent("License", value: "The Unlicense")
             LabeledContent("FFmpeg", value: model.tools.ffmpegVersion ?? (model.tools.isInstalled ? "Installed" : "Not installed"))
             LabeledContent("License", value: "GPL 3 or later")
+            LabeledContent("Outfit", value: "The font of titles and big numbers")
+            LabeledContent("License", value: "SIL Open Font License 1.1")
         }
         Section {
             Text("Segue saves music you are allowed to keep. It does not bypass sign-ins, paywalls, or private links.")

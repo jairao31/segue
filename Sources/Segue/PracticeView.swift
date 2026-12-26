@@ -157,7 +157,7 @@ struct PracticeView: View {
         }
         VStack(alignment: .leading, spacing: Space.lg) {
             HStack {
-                Text(technique).font(.title2.bold())
+                Text(technique).font(.sectionTitle)
                 Spacer()
                 if steps.count == 4 {
                     Segments(title: "Length", selection: $bars, options: [8, 16, 32].map { ($0, "\($0) bars") }).fixedSize()
@@ -198,7 +198,7 @@ struct PracticeView: View {
     private func rating(_ a: Track, _ b: Track, _ technique: String) -> some View {
         VStack(alignment: .leading, spacing: Space.md) {
             HStack {
-                Text(rated == nil ? "How did it go?" : "Saved").font(.title2.bold())
+                Text(rated == nil ? "How did it go?" : "Saved").font(.sectionTitle)
                 Spacer()
                 if let rated {
                     Text(rated <= 2 ? "This pair comes back soon." : "This pair comes back later.").foregroundStyle(.secondary)
@@ -227,7 +227,7 @@ struct PracticeView: View {
         return VStack(alignment: .leading, spacing: Space.md) {
             if !entries.isEmpty {
                 ProgressCard(progress: model.journal.progress).frame(height: 292)
-                Text("History").font(.title2.bold()).padding(.top, Space.sm)
+                Text("History").font(.sectionTitle).padding(.top, Space.sm)
                 VStack(spacing: 0) {
                     ForEach(entries.prefix(showsAll ? 200 : 6)) { log in
                         HStack(spacing: Space.md) {

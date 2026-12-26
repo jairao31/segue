@@ -48,7 +48,7 @@ struct SuggestionsView: View {
                 ForEach(shelves) { shelf in
                     VStack(alignment: .leading, spacing: Space.md) {
                         VStack(alignment: .leading, spacing: Space.xs) {
-                            Text(shelf.title).font(.title3.bold()).lineLimit(1).help(shelf.title).accessibilityAddTraits(.isHeader)
+                            Text(shelf.title).font(.partTitle).lineLimit(1).help(shelf.title).accessibilityAddTraits(.isHeader)
                             if !shelf.detail.isEmpty { Text(shelf.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         .padding(.horizontal, Space.margin)

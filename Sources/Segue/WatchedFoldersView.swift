@@ -14,7 +14,7 @@ struct WatchedFoldersSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("Watched Folders").font(.title2.bold())
+                Text("Watched Folders").font(.sectionTitle)
                 Text("New songs in the folders you tick join the Crate and get their key, BPM and energy by themselves.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

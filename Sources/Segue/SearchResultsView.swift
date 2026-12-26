@@ -159,7 +159,7 @@ private struct OpenPageView: View {
                 Button("Back", systemImage: "chevron.left") { model.composer.closePage() }.labelStyle(.iconOnly).help("Go back (⌘[)")
                 CollectionArt(collection: page.collection, size: 56)
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(page.collection.title).font(.title3.bold()).lineLimit(1).help(page.collection.title).accessibilityAddTraits(.isHeader)
+                    Text(page.collection.title).font(.partTitle).lineLimit(1).help(page.collection.title).accessibilityAddTraits(.isHeader)
                     Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: Space.md)

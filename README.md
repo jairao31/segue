@@ -156,4 +156,4 @@ Pioneer DJ, DDJ-FLX4 and rekordbox are trademarks of their owners. Segue is not 
 
 ## License
 
-[MIT](LICENSE). It covers Segue's own code; yt-dlp and FFmpeg keep their own licenses.
+[MIT](LICENSE). It covers Segue's own code; yt-dlp and FFmpeg keep their own licenses. Titles are set in [Outfit](https://github.com/Outfitio/Outfit-Fonts), under the [SIL Open Font License](Fonts/OFL.txt).

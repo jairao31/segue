@@ -10,6 +10,7 @@ SwiftData database and no server.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/Segue.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
+- `Fonts/` the font for titles, with its license. `build.sh` copies it into the app.
 - `docs/` the brief, the screen index, and the user stories, when they exist.
 
 ## Build and check
@@ -36,6 +37,7 @@ SwiftData database and no server.
 - Never add a system toolbar: in full screen macOS moves it to a gray window of its own. `UI/Shell.swift` has Segue's window: `.topBar { }` on every page, `SearchField`, `SidebarButton`. The app must look the same in full screen: check with `APP_SNAPSHOT_PAGES=full-screen tools/snap.sh` (it takes the whole screen for some seconds).
 - The player shows the one song that plays. The two-song view is only for the Practice page (`AppModel.playerShowsPair`).
 - Color means the musical key and nothing else: `UI/KeyColor.swift`, `CamelotColor`. Energy is the height or length of a bar, in the key's color.
+- Titles and big numbers are in Outfit: `.pageTitle`, `.cardTitle`, `.sectionTitle`, `.partTitle` (`UI/Type.swift`). Song names, lists, buttons and all small text stay in the system's font. Never use `.title` styles for words other than song names.
 - The name is drawn, not typed: `Wordmark` (`UI/Wordmark.swift`), the jog wheel of the app icon and "segue". Its dot takes the accent. `LiveWordmark` moves it while a song plays, in Core Animation layers (a SwiftUI Canvas took ten times the work); measure a change with `APP_SNAPSHOT_PAGES=name-cost tools/snap.sh`. Change the wheel in the icon and there together.
 - The accent is the key color of the song that plays, or of Deck A on the Practice page ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light and dark mode follow the Mac.
 - `Decks.swift` decides what is on the decks. A view that does heavy work must not read `Palette` in its body: the accent changes with each song. Use `.tint` there.

@@ -857,6 +857,16 @@ UX:
 - Access: VoiceOver "Segue"
 Status: done
 
+### S-076 Read titles in Segue's own font
+As the user, I see titles and big numbers in a font that matches the name, and small text stays easy to read.
+Screens: studio-dark.png, sets-dark.png, learn-dark.png, settings-about-dark.png
+Depends: S-075
+Acceptance:
+- [self] The font loads from the app, with its license beside it.
+- [snap] Page, card and section titles and big numbers are in Outfit. Song names, lists and buttons are in the system's font.
+- [self] Titles in other alphabets show in the system's font, with no empty boxes.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

@@ -54,7 +54,7 @@ struct NextMix: View {
 
     private func number(_ seconds: Double?, _ name: String) -> some View {
         VStack(spacing: 0) {
-            Text(seconds.map { StatusText.duration(Int($0.rounded())) } ?? "–").font(.title2.bold()).monospacedDigit()
+            Text(seconds.map { StatusText.duration(Int($0.rounded())) } ?? "–").font(.sectionTitle).monospacedDigit()
             Text(name).font(.callout).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
     }
