@@ -50,6 +50,7 @@ enum Snapshot {
             if only?.contains("crate-search") == true {
                 await crateSearch(model, dir: dir)
             }
+            if model.hasTracks { model.suggestions.setForTesting(sampleShelves) }
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
@@ -63,6 +64,16 @@ enum Snapshot {
                     model.sidebar = page
                     try? await Task.sleep(for: .seconds(page == .practice || page == .review ? 1.6 : 0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    if page == .home {
+                        model.musicTab = .downloads
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/downloads-\(mode).png")
+                        model.musicTab = .forYou
+                        model.suggestions.setForTesting([], problem: "Unable to reach YouTube Music. Check your internet connection and try again.")
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/suggestions-offline-\(mode).png")
+                        model.suggestions.setForTesting(sampleShelves)
+                    }
                     if page == .learn {
                         for section in [LearnSection.drills, .glossary] {
                             model.learnSection = section
@@ -101,7 +112,7 @@ enum Snapshot {
                         model.duplicatePrompt = AppModel.DuplicatePrompt(total: 1, duplicates: 1, firstTitle: "Neon Harbour", folder: "Segue", place: place)
                         try? await Task.sleep(for: .seconds(1))
                         let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-                        capture(to: "\(dir)/\(name)-\(mode).png", window: main?.attachedSheet ?? main)
+                        capture(to: "\(dir)/\(name)-\(mode).png", window: main)
                         model.duplicatePrompt = nil
                         try? await Task.sleep(for: .seconds(0.6))
                     }
@@ -213,6 +224,20 @@ enum Snapshot {
     }
 
     /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
+    private static var sampleShelves: [Suggestions.Shelf] {
+        let names = [("Soft Signal", "Mira Vale"), ("Night Ferry", "Tala Wren"), ("Every Window Lit on the Long Way Home", "The Long Name Orchestra, Cassia Rowe"), ("Undertow", "Kestrel"),
+                     ("Low Season", "Pier 9"), ("Copper Sky", "Juno Hart"), ("Afterlight", "Cassia Rowe"), ("Two Rivers", "Ode North"), ("Static Bloom", "Nova Lane"), ("Slow Orbit", "Tala Wren")]
+        func songs(_ shelf: Int) -> [FoundSong] {
+            names.indices.map { index in
+                let name = names[(index + shelf * 3) % names.count]
+                return FoundSong(id: "seedshelf\(shelf)\(index)", title: name.0, artist: name.1, seconds: 190 + index * 23 + shelf * 7)
+            }
+        }
+        return [Suggestions.Shelf(id: "picked", title: "Picked for You", detail: "New songs that go with your Crate", songs: songs(0)),
+                Suggestions.Shelf(id: "a", title: "More Like “Midnight Drive”", detail: "Nova Lane", songs: songs(1)),
+                Suggestions.Shelf(id: "b", title: "More Like “Glass Rooms”", detail: "Cassia Rowe", songs: songs(2))]
+    }
+
     private static func firstDownload(_ model: AppModel, dir: String) async {
         model.sidebar = .home
         for run in 1...3 {

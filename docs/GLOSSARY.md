@@ -4,7 +4,9 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 
 | Term | Means | Not |
 | --- | --- | --- |
-| Get Music | The page that searches YouTube Music, takes links, and shows the Queue | Downloads, Home |
+| Get Music | The page that searches YouTube Music, takes links, and suggests songs | Home |
+| For You | The part of Get Music with suggested songs, in shelves | feed, home feed, recommendations |
+| Downloads | The part of Get Music with the Queue and what just finished | queue page |
 | Link | The web address the user pastes | URL, address, source |
 | Download | One song Segue fetches from one link | job, task, item (except inside a Playlist) |
 | Audio | A download that keeps only sound (MP3 or M4A) | music, sound, MP3 as a general word |

@@ -11,7 +11,7 @@ struct SongSearchView: View {
     let downloads: [Download]
 
     var body: some View {
-        let latest = latestDownloads
+        let latest = downloads.latest(of: songs, since: model.composer.foundAt)
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
                 Text("Songs for “\(query)”").font(.headline).lineLimit(1).help(query)
@@ -30,14 +30,15 @@ struct SongSearchView: View {
             .environment(\.defaultMinListRowHeight, DownloadRow.minHeight)
         }
     }
+}
 
-    /// The newest download of each song: one that is running, or one made from these results.
-    private var latestDownloads: [String: Download] {
+extension [Download] {
+    /// The newest download of each song: one that is running, or one made since the songs came up. The list comes newest first.
+    func latest(of songs: [FoundSong], since start: Date) -> [String: Download] {
         let links = Set(songs.map(\.link.absoluteString))
         var latest: [String: Download] = [:]
-        // The list comes newest first.
-        for item in downloads where links.contains(item.urlString) && !item.isOldVideo && latest[item.urlString] == nil
-            && (item.state.isActive || item.createdAt >= model.composer.foundAt) {
+        for item in self where links.contains(item.urlString) && !item.isOldVideo && latest[item.urlString] == nil
+            && (item.state.isActive || item.createdAt >= start) {
             latest[item.urlString] = item
         }
         return latest
@@ -49,10 +50,9 @@ private struct SongRow: View {
     let song: FoundSong
     let download: Download?
 
-    private var finished: Download? { download.flatMap { $0.state == .done && $0.fileExists ? $0 : nil } }
 
     var body: some View {
-        let has = finished != nil
+        let has = download?.isHere == true
         let free = !has && download?.state.isActive != true
         HStack(spacing: Space.md) {
             Button { model.composer.toggleSong(song.id) } label: {
@@ -79,19 +79,10 @@ private struct SongRow: View {
             .allowsHitTesting(free)
             .help([song.title, details].filter { !$0.isEmpty }.joined(separator: "\n"))
             .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
-            action.frame(width: 112, alignment: .trailing)
+            SongAction(song: song, download: download).frame(width: 112, alignment: .trailing)
         }
         .padding(.vertical, Space.xs)
-        .contextMenu {
-            if let finished { Button("Show in Crate") { Task { await model.showInCrate(finished) } } }
-            Button(has ? "Download Again" : "Download") { model.download(song) }.disabled(download?.state.isActive == true)
-            Divider()
-            Button("Open in YouTube Music") { NSWorkspace.shared.open(song.musicLink) }
-            Button("Copy Link") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(song.musicLink.absoluteString, forType: .string)
-            }
-        }
+        .contextMenu { SongMenu(song: song, download: download) }
     }
 
     private var details: String { [song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -106,15 +97,22 @@ private struct SongRow: View {
                 .opacity(download?.state.isActive == true ? 0 : 1)
         }
     }
+}
 
-    @ViewBuilder private var action: some View {
+/// Download, its progress, or the way to the finished song. Search rows and suggestion cards share it.
+struct SongAction: View {
+    @Environment(AppModel.self) private var model
+    let song: FoundSong
+    let download: Download?
+
+    var body: some View {
         if let download, download.state.isActive {
             HStack(spacing: Space.sm) {
                 Text(progress(download)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 if download.state.isRunning { ProgressView().controlSize(.small) }
             }
-        } else if let finished {
-            Button("Show in Crate") { Task { await model.showInCrate(finished) } }
+        } else if let download, download.isHere {
+            Button("Show in Crate") { Task { await model.showInCrate(download) } }
                 .controlSize(.small).help("Select this track in the Crate and see what mixes with it")
         } else if let download, download.state == .failed {
             Button("Retry", systemImage: "exclamationmark.triangle") { model.retry(download) }
@@ -133,4 +131,26 @@ private struct SongRow: View {
         default: download.progress.formatted(.percent.precision(.fractionLength(0)))
         }
     }
+}
+
+struct SongMenu: View {
+    @Environment(AppModel.self) private var model
+    let song: FoundSong
+    let download: Download?
+
+    var body: some View {
+        if let download, download.isHere { Button("Show in Crate") { Task { await model.showInCrate(download) } } }
+        Button(download?.isHere == true ? "Download Again" : "Download") { model.download(song) }.disabled(download?.state.isActive == true)
+        Divider()
+        Button("Open in YouTube Music") { NSWorkspace.shared.open(song.musicLink) }
+        Button("Copy Link") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(song.musicLink.absoluteString, forType: .string)
+        }
+    }
+}
+
+private extension Download {
+    /// Finished, and the file is still there.
+    var isHere: Bool { state == .done && fileExists }
 }

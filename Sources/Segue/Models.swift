@@ -143,6 +143,12 @@ nonisolated final class Track {
 }
 
 /// The sidebar pages. Snapshot mode walks through every case.
+/// The two parts of Get Music.
+enum MusicTab: String, CaseIterable, Identifiable {
+    case forYou = "For You", downloads = "Downloads"
+    var id: String { rawValue }
+}
+
 enum SidebarItem: String, CaseIterable, Identifiable {
     case studio, practice, review
     case home
@@ -237,6 +243,10 @@ final class AppModel {
         Preferences.chooseSaveFolder(url)
         saveFolder = url
     }
+
+    /// Which part of Get Music is open, below the search field.
+    var musicTab: MusicTab = .forYou
+    let suggestions = Suggestions()
 
     // MARK: Crate state (the logic is in Crate.swift)
 
@@ -428,7 +438,7 @@ final class AppModel {
     private var pending: PendingStart?
 
     /// What is on this Mac already: finished downloads and every song in the Crate.
-    private func owned(in downloads: [Download]) -> OwnedSongs {
+    func owned(in downloads: [Download]) -> OwnedSongs {
         var owned = OwnedSongs()
         for item in downloads where item.state == .done && !item.isOldVideo {
             if let url = item.fileURL, FileManager.default.fileExists(atPath: url.path) { owned.add(link: item.urlString) }
@@ -556,7 +566,7 @@ final class AppModel {
             made.append(item)
         }
         try? context.save()
-        if start.keepsField { composer.untickSongs() } else { composer.clear() }
+        if start.keepsField { composer.untickSongs() } else { composer.clear(); musicTab = .downloads }
         pump()
         return made
     }

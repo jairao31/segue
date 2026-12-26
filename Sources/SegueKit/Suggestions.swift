@@ -1,0 +1,58 @@
+import Foundation
+
+/// Makes one list of suggestions from several radios.
+public enum SuggestionMix {
+    /// Takes the first song of each radio, then the second, and so on. No song comes twice, and none in `leaving` comes at all.
+    public static func mix(_ radios: [[FoundSong]], leaving: Set<String> = [], limit: Int) -> [FoundSong] {
+        var seen = leaving
+        var mixed: [FoundSong] = []
+        for place in 0..<(radios.map(\.count).max() ?? 0) {
+            for radio in radios where place < radio.count && seen.insert(radio[place].id).inserted {
+                mixed.append(radio[place])
+                if mixed.count == limit { return mixed }
+            }
+        }
+        return mixed
+    }
+}
+
+/// A song in the Crate that suggestions are made from.
+public struct SuggestionSeed: Equatable, Sendable {
+    public var title: String
+    public var artist: String
+    /// The video id, when the song came from YouTube.
+    public var videoID: String?
+
+    public init(title: String, artist: String, videoID: String? = nil) {
+        self.title = title
+        self.artist = artist
+        self.videoID = videoID
+    }
+
+    /// The words that find this song.
+    public var query: String { artist.isEmpty ? title : "\(artist) \(title)" }
+
+    /// Whether a search result is this song and not just something near it.
+    public func matches(_ song: FoundSong) -> Bool {
+        let mine = DuplicateFinder.normalize(title), found = DuplicateFinder.normalize(song.title)
+        guard !mine.isEmpty, !found.isEmpty else { return false }
+        return mine.contains(found) || found.contains(mine)
+    }
+
+    /// Takes turns between the pools (played lately, added lately, everything), with one song for each main artist.
+    public static func pick(from pools: [[SuggestionSeed]], count: Int) -> [SuggestionSeed] {
+        var used = Set<String>(), picked: [SuggestionSeed] = []
+        var left = pools.map { $0[...] }
+        while picked.count < count, left.contains(where: { !$0.isEmpty }) {
+            for index in left.indices where picked.count < count {
+                while let seed = left[index].popFirst() {
+                    let main = seed.artist.split(separator: ",").first.map(String.init) ?? seed.title
+                    guard !seed.title.isEmpty, used.insert(DuplicateFinder.normalize(main)).inserted else { continue }
+                    picked.append(seed)
+                    break
+                }
+            }
+        }
+        return picked
+    }
+}

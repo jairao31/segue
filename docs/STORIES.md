@@ -693,6 +693,21 @@ Acceptance:
 - [snap] Get Music, the playlist window and Settings show one Format menu.
 Status: done
 
+### S-066 Get suggestions from my Crate
+As the user, I open Get Music and see songs that go with the music I have, ready to download. No account.
+Screens: home-light.png, home-dark.png, downloads-light.png, suggestions-offline-light.png
+Acceptance:
+- [unit] Suggestions take turns between the songs they come from, and no song comes twice. Seeds come from different artists.
+- [self] Songs in the Crate are not suggested. A refresh without internet keeps the shelves and says why.
+- [self] A card downloads its song and For You stays open.
+- [snap] Shelves, the Downloads tab and the offline page show in light and dark.
+UX:
+- Flow: Command-1 -> For You -> Download on a card -> progress on the card -> Show in Crate. Refresh (Control-Command-R) uses other tracks
+- Surface: For You and Downloads are two parts of the page, below the search field. A link or playlist download opens Downloads (Option-Command-L)
+- States: "Finding songs that go with your Crate…"; "No Suggestions Yet" with Add Music to Crate…; "Unable to reach YouTube Music. Check your internet connection and try again." with Try Again
+- Words: "Picked for You", "More Like “x”"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
@@ -703,16 +718,6 @@ DJ direction, in the order Jai chose after M6: Learning (glossary and practice e
 - Audio extras: normalize loudness, cover art, tags.
 - iCloud sync of history.
 
-### Next build: Home, then YouTube sign-in
+### Maybe: sign in with YouTube
 
-Noted 26 December 2026. Not started. Build in this order.
-
-1. **Home screen with suggestions from the Crate.** No sign-in.
-   - YouTube Music gives a list of similar songs ("radio") for any song. Tested without an account: 50 songs in about 0.6 s.
-   - Show suggestions for songs in the Crate, with the same rows as search in Get Music: Download, or Show in Crate for a song already here.
-2. **Sign in with YouTube for playlists, liked songs and subscriptions.** See, create, edit and delete playlists.
-   - Uses Google's official YouTube Data API. Sign-in opens in the normal browser: Google does not allow it inside an app's own web view.
-   - Needs a one-time setup of a free Google Cloud project. The free limit is about 200 playlist changes a day (check the current numbers before building).
-   - Downloads stay signed out, so they are not tied to the Google account.
-
-Not planned: the personal YouTube home feed. Google's API no longer gives it. The only other way is to reuse the browser's login, which can break and puts the account at risk.
+Left out on 26 December 2026. Google's API does not give the personal home feed to other apps, so an account would only add playlists, liked songs and subscriptions. It needs a Google Cloud project made by the user, and a sign-in in the normal browser. If it comes back, it is optional and lives in Settings.

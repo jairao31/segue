@@ -55,7 +55,7 @@ struct Cover: View {
             if let image = image ?? Artwork.cached(track.path, large: large) {
                 Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill)
             } else {
-                Pattern(title: track.title, size: size)
+                DrawnCover(title: track.title, size: size)
             }
         }
         .frame(width: size, height: size)
@@ -64,21 +64,23 @@ struct Cover: View {
         .task(id: track.path) { image = await Artwork.load(track.path, large: large) }
     }
 
-    private struct Pattern: View {
-        let title: String
-        let size: CGFloat
-        var body: some View {
-            let n = title.utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 }
-            let colors = [StudioStyle.rose, StudioStyle.sky, StudioStyle.gold, StudioStyle.aqua, StudioStyle.lilac]
-            Canvas { ctx, s in
-                let gradient = Gradient(colors: [colors[n % 5], colors[(n + 1) % 5]])
-                ctx.fill(Path(CGRect(origin: .zero, size: s)), with: .linearGradient(gradient, startPoint: .zero, endPoint: CGPoint(x: s.width, y: s.height)))
-                ctx.translateBy(x: size * CGFloat(n % 7) / 7, y: size * 0.65)
-                ctx.rotate(by: .degrees(Double(n % 180)))
-                for i in 1...10 {
-                    let d = size * CGFloat(i) * 0.15
-                    ctx.stroke(Path(ellipseIn: CGRect(x: -d / 2, y: -d / 3, width: d, height: d * 0.66)), with: .color(StudioStyle.ink.opacity(0.85)), lineWidth: size * 0.035)
-                }
+}
+
+/// A picture made from a title, for a song without a cover.
+struct DrawnCover: View {
+    let title: String
+    let size: CGFloat
+    var body: some View {
+        let n = title.utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 }
+        let colors = [StudioStyle.rose, StudioStyle.sky, StudioStyle.gold, StudioStyle.aqua, StudioStyle.lilac]
+        Canvas { ctx, s in
+            let gradient = Gradient(colors: [colors[n % 5], colors[(n + 1) % 5]])
+            ctx.fill(Path(CGRect(origin: .zero, size: s)), with: .linearGradient(gradient, startPoint: .zero, endPoint: CGPoint(x: s.width, y: s.height)))
+            ctx.translateBy(x: size * CGFloat(n % 7) / 7, y: size * 0.65)
+            ctx.rotate(by: .degrees(Double(n % 180)))
+            for i in 1...10 {
+                let d = size * CGFloat(i) * 0.15
+                ctx.stroke(Path(ellipseIn: CGRect(x: -d / 2, y: -d / 3, width: d, height: d * 0.66)), with: .color(StudioStyle.ink.opacity(0.85)), lineWidth: size * 0.035)
             }
         }
     }

@@ -78,13 +78,53 @@ public enum MusicSearch {
     }
 
     /// Finds the rows wherever the page puts them, so a new frame around the list does no harm.
-    private static func collect(_ value: Any, into rows: inout [[String: Any]]) {
+    private static func collect(_ value: Any, key wanted: String = "musicResponsiveListItemRenderer", into rows: inout [[String: Any]]) {
         if let object = value as? [String: Any] {
-            if let row = object["musicResponsiveListItemRenderer"] as? [String: Any] { rows.append(row); return }
-            for key in object.keys.sorted() { collect(object[key]!, into: &rows) }
+            if let row = object[wanted] as? [String: Any] { rows.append(row); return }
+            for key in object.keys.sorted() { collect(object[key]!, key: wanted, into: &rows) }
         } else if let list = value as? [Any] {
-            for item in list { collect(item, into: &rows) }
+            for item in list { collect(item, key: wanted, into: &rows) }
         }
+    }
+
+    /// The question YouTube Music's page sends to fill its radio: songs that go with one song.
+    public static func radioRequest(for id: String) -> URLRequest {
+        var request = request(for: "")
+        request.url = URL(string: "https://music.youtube.com/youtubei/v1/next?prettyPrint=false")!
+        let body: [String: Any] = [
+            "context": ["client": ["clientName": "WEB_REMIX", "clientVersion": "1.20250101.01.00", "hl": "en"]],
+            "videoId": id, "playlistId": "RDAMVM\(id)", "isAudioOnly": true,
+        ]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    /// The songs of a radio, without the song it was made from.
+    public static func parseRadio(_ data: Data, from id: String) -> [FoundSong] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) else { return [] }
+        var rows: [[String: Any]] = []
+        collect(root, key: "playlistPanelVideoRenderer", into: &rows)
+        var seen: Set<String> = [id]
+        return rows.compactMap { row -> FoundSong? in
+            func words(_ key: String) -> [String] {
+                ((row[key] as? [String: Any])?["runs"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+            }
+            let title = words("title").joined()
+            guard let id = row["videoId"] as? String, !title.isEmpty,
+                  LinkParser.parse("https://www.youtube.com/watch?v=\(id)")?.videoID == id else { return nil }
+            var song = FoundSong(id: id, title: title, seconds: length(words("lengthText").joined()))
+            // "Artist & Artist • Album • 2021", or "Artist • 210M views • 1.2M likes" for a video.
+            let parts = words("longBylineText").split { $0.trimmingCharacters(in: .whitespaces) == "•" }.map(Array.init)
+            if let names = parts.first { song.artist = artists(names) }
+            if parts.count > 1, !parts[1].joined().hasSuffix(" views") { song.album = parts[1].joined() }
+            let pictures = (row["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
+            song.cover = (pictures?.last?["url"] as? String).flatMap(URL.init(string:))
+            return song
+        }.filter { seen.insert($0.id).inserted }
+    }
+
+    private static func artists(_ names: [String]) -> String {
+        names.filter { ![",", "&"].contains($0.trimmingCharacters(in: .whitespaces)) }.joined(separator: ", ")
     }
 
     private static func song(_ row: [String: Any]) -> FoundSong? {
@@ -101,7 +141,7 @@ public enum MusicSearch {
             var parts = columns[1].split { $0.trimmingCharacters(in: .whitespaces) == "•" }.map(Array.init)
             if let last = parts.last, let seconds = length(last.joined()) { song.seconds = seconds; parts.removeLast() }
             if let names = parts.first {
-                song.artist = names.filter { ![",", "&"].contains($0.trimmingCharacters(in: .whitespaces)) }.joined(separator: ", ")
+                song.artist = artists(names)
             }
             if parts.count > 1 { song.album = parts[1].joined() }
         }

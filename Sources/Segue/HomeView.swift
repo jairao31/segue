@@ -66,6 +66,29 @@ struct HomeView: View {
         }
     }
 
+    /// What waits for something: running, queued, or stopped when Segue quit.
+    private var unfinished: Int { interrupted + downloads.filter { $0.state.isActive }.count }
+
+    private var tabs: some View {
+        @Bindable var model = model
+        return HStack(spacing: Space.md) {
+            Picker("Show", selection: $model.musicTab) {
+                ForEach(MusicTab.allCases) { tab in
+                    Text(tab == .downloads && unfinished > 0 ? "\(tab.rawValue) (\(unfinished))" : tab.rawValue).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .help("Songs that go with your Crate (⌥⌘Y), or your downloads (⌥⌘L)")
+            Spacer()
+            if model.musicTab == .forYou, !model.suggestions.shelves.isEmpty {
+                Button("Refresh", systemImage: "arrow.clockwise") { model.refreshSuggestions() }
+                    .disabled(model.suggestions.isLoading)
+                    .help("Suggest songs from other tracks in your Crate (⌃⌘R)")
+            }
+        }
+        .padding(.horizontal, Space.margin).padding(.bottom, Space.md)
+    }
+
     /// What is downloading, waiting, or finished since launch.
     @ViewBuilder private var queueList: some View {
         @Bindable var model = model
@@ -84,7 +107,7 @@ struct HomeView: View {
             ContentUnavailableView(
                 "No Downloads",
                 systemImage: "arrow.down.circle",
-                description: Text("Search for a song above, or paste a link. A DJ set that lists its songs can be split into tracks.")
+                description: Text("Search for a song above, choose one in For You, or paste a link. A DJ set that lists its songs can be split into tracks.")
             )
             .frame(maxHeight: .infinity)
         } else {
@@ -130,7 +153,11 @@ struct HomeView: View {
             if case .songs(let query, let songs) = model.composer.lookup {
                 SongSearchView(query: query, songs: songs, downloads: downloads)
             } else {
-                queueList
+                tabs
+                switch model.musicTab {
+                case .forYou: SuggestionsView(downloads: downloads)
+                case .downloads: queueList
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

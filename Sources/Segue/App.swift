@@ -113,6 +113,13 @@ struct SegueApp: App {
             CommandGroup(after: .pasteboard) {
                 Button("Search YouTube Music") { model.beginSongSearch() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("Show Suggestions") { model.showMusic(.forYou) }
+                    .keyboardShortcut("y", modifiers: [.command, .option])
+                Button("Show Downloads") { model.showMusic(.downloads) }
+                    .keyboardShortcut("l", modifiers: [.command, .option])
+                Button("Refresh Suggestions") { model.showMusic(.forYou); model.refreshSuggestions() }
+                    .keyboardShortcut("r", modifiers: [.command, .control])
+                    .disabled(!model.hasTracks)
                 Button("Paste Link") { model.pasteLink() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
             }

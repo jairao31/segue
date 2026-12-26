@@ -546,6 +546,42 @@ enum SelfTest {
             for item in fresh() { model.remove(item, trashFile: false) }
         }
 
+        // S-066 suggestions from the Crate
+        do {
+            func found(_ id: String, _ title: String, _ artist: String) -> String {
+                #"{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"\#(id)"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(title)"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(artist)"}]}}}]}}"#
+            }
+            func radio(_ id: String, _ title: String, _ time: String = "3:00") -> String {
+                #"{"playlistPanelVideoRenderer":{"videoId":"\#(id)","title":{"runs":[{"text":"\#(title)"}]},"longBylineText":{"runs":[{"text":"New Artist"}]},"lengthText":{"runs":[{"text":"\#(time)"}]}}}"#
+            }
+            let suggestions = model.suggestions, here = tracks().first { $0.durationSeconds > 0 }
+            let search = Data("[\(tracks().prefix(5).enumerated().map { found("stubseed00\($0.offset)", $0.element.title, $0.element.artist) }.joined(separator: ","))]".utf8)
+            let rows = (1...9).map { radio("stubradio0\($0)", "Suggested \($0)") } + [radio("stubowned01", here?.title ?? "", StatusText.duration(here?.durationSeconds ?? 0))]
+            let list = Data("[\(rows.joined(separator: ","))]".utf8)
+            suggestions.answer = { request in request.url?.path().hasSuffix("/next") == true ? list : search }
+            await model.loadSuggestions()
+            let songs = suggestions.shelves.flatMap(\.songs)
+            check("For You suggests songs that go with the Crate", suggestions.shelves.first?.id == "picked" && songs.count >= 9 && suggestions.problem == nil, "\(suggestions.shelves.map(\.title)) \(suggestions.problem ?? "")")
+            check("a song in the Crate is not suggested, and none comes twice", here != nil && !songs.contains { $0.id == "stubowned01" } && Set(songs.map(\.id)).count == songs.count)
+            suggestions.answer = { _ in nil }
+            await model.loadSuggestions()
+            check("a refresh without internet keeps the shelves and says why", suggestions.shelves.flatMap(\.songs) == songs && suggestions.problem?.hasPrefix("Unable to reach YouTube Music") == true)
+            let had = Set(((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).map(\.uuid)), kept = model.composer.options
+            model.composer.options = DownloadOptions(audioFormat: .mp3High)
+            model.musicTab = .forYou
+            if let first = songs.first { model.download(first) }
+            func fresh() -> [Download] { ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { !had.contains($0.uuid) } }
+            check("a suggestion downloads from its card and For You stays open", fresh().count == 1 && model.musicTab == .forYou && fresh().latest(of: songs, since: suggestions.loadedAt).count == 1)
+            _ = await waitUntil(20) { fresh().allSatisfy { $0.state == .done } }
+            let links = Set(fresh().map(\.urlString))
+            _ = await waitUntil(10) { tracks().contains { links.contains($0.source) } }
+            for track in tracks() where links.contains(track.source) { model.removeFromCrate(track) }
+            for item in fresh() { model.remove(item, trashFile: false) }
+            model.composer.options = kept
+            suggestions.answer = nil
+            suggestions.setForTesting([])
+        }
+
         // S-031 and S-032 filters and wheel
         let all = tracks()
         model.resetCrateFilter()

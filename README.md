@@ -26,6 +26,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 ## What it does
 
 **Get Music**
+- Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
 - Search YouTube Music by song or artist, and download one or several from the results. Segue asks first when you already have a song, and says which folder it is in.
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
@@ -67,7 +68,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 | Get Music | Crate and Mix Finder |
 | --- | --- |
-| ![Songs found on YouTube Music, each with a Download button](docs/images/get-music.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
+| ![Get Music with shelves of suggested songs, each with a Download button](docs/images/get-music.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
 
 | Change a deck's track | Edit several tracks |
 | --- | --- |
@@ -144,7 +145,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in or refuse a download, more often on some networks.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
-- Song search uses the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Only the words you search are sent, without an account.
+- Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 
 ## Fair use
