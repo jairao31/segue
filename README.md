@@ -8,7 +8,7 @@ A native Mac app for practising DJing. Download music you are allowed to keep, f
 
 Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. It was called Grab until December 2026.
 
-![Segue Studio with a practice shortcut, library counts and recently added tracks](docs/images/studio.png)
+![Segue Studio with the next pair to practise, recently added tracks and shelves by energy](docs/images/studio.png)
 
 ## Highlights
 
