@@ -52,7 +52,7 @@ struct SideRail: View {
                 .frame(height: Shell.barHeight).background { WindowHandle() }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
-                Wordmark(letters: Space.xl).padding(.leading, Space.md)
+                LiveWordmark(letters: Space.xl).padding(.leading, Space.md)
                 group("Workspace", [.studio, .home, .crate], due)
                 group("On the decks", [.practice, .playlists, .sets, .review, .learn], due)
                 VStack(alignment: .leading, spacing: 0) {
@@ -142,11 +142,12 @@ struct StudioView: View {
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Space.lg) {
-                        hero.frame(minWidth: 520)
+                        // A set width to ask for: with long titles it would ask for more, and the progress card would go below.
+                        hero.frame(minWidth: 520, idealWidth: 520, maxWidth: .infinity)
                         ProgressCard(progress: model.journal.progress).frame(width: 316)
-                    }.frame(height: 292)
+                    }.frame(height: 320)
                     VStack(spacing: Space.lg) {
-                        hero.frame(height: 292)
+                        hero.frame(height: 320)
                         ProgressCard(progress: model.journal.progress).frame(height: 292)
                     }
                 }.gridProbe("studio-hero", area: "studio", edge: nil)
@@ -220,6 +221,9 @@ struct StudioView: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(.secondary)
                     Text(title).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.72)
+                    if ready, let next {
+                        JoinNote(join: SetPlanner.join(from: next.a.setItem, to: next.b.setItem)).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
                 Button {
@@ -233,11 +237,7 @@ struct StudioView: View {
                 .help(ready ? "Open the Practice page (⌘J)" : "Add music files or a folder (⇧⌘O)")
             }
             if ready, let next {
-                HeroSeam(a: next.a, b: next.b)
-                ViewThatFits(in: .horizontal) {
-                    pair(next.a, next.b, hasVerdict: true)
-                    pair(next.a, next.b, hasVerdict: false)
-                }
+                NextMix(a: next.a, b: next.b)
             } else {
                 Text(ready ? "Match the beat. Swap the bass. Rate the blend." : "Start with audio files or a playlist link.").foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -254,61 +254,6 @@ struct StudioView: View {
         }
         .clipShape(.rect(cornerRadius: Space.xl))
         .surface()
-    }
-
-    private func pair(_ a: Track, _ b: Track, hasVerdict: Bool) -> some View {
-        HStack(spacing: Space.lg) {
-            deck(a, isA: true)
-            Spacer(minLength: 0)
-            if hasVerdict {
-                JoinNote(join: SetPlanner.join(from: a.setItem, to: b.setItem)).font(.callout).foregroundStyle(.secondary).fixedSize()
-                Spacer(minLength: 0)
-            }
-            deck(b, isA: false)
-        }
-    }
-
-    /// Deck A on the left, Deck B on the right, as in the player.
-    private func deck(_ track: Track, isA: Bool) -> some View {
-        HStack(spacing: Space.md) {
-            if isA { Cover(track: track, size: 56) }
-            VStack(alignment: isA ? .leading : .trailing, spacing: Space.xs) {
-                Text(track.title).font(.headline).help(track.title)
-                HStack(spacing: Space.sm) {
-                    KeyBadge(key: track.key, unsure: track.keyIsUnsure)
-                    if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").font(.callout).foregroundStyle(.secondary).monospacedDigit() }
-                }
-            }.lineLimit(1)
-            if !isA { Cover(track: track, size: 56) }
-        }.frame(maxWidth: 240, alignment: isA ? .leading : .trailing)
-    }
-}
-
-/// The real blend of the pair, once both waveforms are read.
-private struct HeroSeam: View {
-    @Environment(AppModel.self) private var model
-    let a: Track
-    let b: Track
-    @State private var waves: (Envelope, Envelope)?
-
-    var body: some View {
-        ZStack {
-            if let waves {
-                SeamDrawing(blend: Decks.blend(a.setItem, b.setItem, waves.0, waves.1, bars: 16), a: waves.0, b: waves.1, keyA: a.key, keyB: b.key)
-                    .transition(.opacity)
-            } else {
-                Capsule().fill(Light.line).frame(height: 2)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: [a.uuid, b.uuid]) {
-            waves = nil
-            // The page comes first. This also makes Practice open with its waveforms ready.
-            try? await Task.sleep(for: .milliseconds(600))
-            guard !Task.isCancelled, let first = await model.waves.envelope(for: a), !Task.isCancelled,
-                  let second = await model.waves.envelope(for: b), !Task.isCancelled else { return }
-            withAnimation(Light.fade) { waves = (first, second) }
-        }
     }
 }
 

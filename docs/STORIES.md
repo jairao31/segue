@@ -832,7 +832,7 @@ Acceptance:
 - [self] Songs in the folders inside a folder count.
 - [snap] A long folder name is cut on the button. In a small window nothing overlaps.
 - [snap] The song in the Mix Finder has one row of actions: Listen in words, then favourite, playlist, Good With and edit as icons with tooltips. With more tracks selected, one button edits them together.
-- [snap] Studio's Up next card looks like the other cards, with both songs under their blend.
+- [snap] Studio's Up next card looks like the other cards. It zooms in on the mix, where one song's bars turn into the other's, and says when to start it, where the next song starts, and how long both play. Your progress stays beside it, with long titles too (`studio-long-titles`).
 UX:
 - Flow: Crate > All folders -> pick a folder -> All folders or Reset Filters
 - Surface: menu (changes one value on screen). "Watched Folders…" at its end changes which folders are listed
@@ -849,7 +849,11 @@ Acceptance:
 - [snap] The icon is a flat wheel with an orange dot on black. It reads at 16 pt, tinted and clear (`tools/icon_review.sh`).
 - [snap] The sidebar shows the wheel and "segue" in one weight, in light and dark.
 - [snap] The wheel's dot has the key color of the song that plays.
+- [snap] While a song plays the wheel turns, bars ring it on the beat, and the next seconds of the song come in faintly behind the name (`name-live`). Paused or closed, they go away.
+- [snap] The live name takes under 10% of one processor core (`APP_SNAPSHOT_PAGES=name-cost tools/snap.sh`), and nothing while no song plays.
+- [manual] With Reduce Motion the name stays still. A song played from YouTube before download turns the wheel, without bars: Segue has no waveform of it.
 UX:
+- States: rest, playing, playing from YouTube (wheel only), Reduce Motion (rest)
 - Access: VoiceOver "Segue"
 Status: done
 

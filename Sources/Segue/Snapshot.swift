@@ -50,6 +50,8 @@ enum Snapshot {
             if only?.contains("crate-search") == true {
                 await crateSearch(model, dir: dir)
             }
+            // What the live name costs: the same page and song, with and without the sidebar.
+            if only?.contains("name-cost") == true { await nameCost(model) }
             if model.hasTracks { model.suggestions.setForTesting(sampleShelves) }
             // Takes the whole screen for a few seconds, so only when asked for by name.
             if only?.contains("full-screen") == true { await fullScreen(model, dir: dir) }
@@ -170,6 +172,11 @@ enum Snapshot {
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
+                // Long titles must not push Your progress below the mix.
+                ("studio-long-titles", .studio, { renameNext(model, "Kaz James - Sun Is Shining on the Longest Day of the Year (Extended Mix)", "Me Roar All Night Long (Format:B Remix, 2026 Remaster)") },
+                 { renameNext(model, nil, nil) }),
+                // The name moves only while a song plays, so this one really plays, without sound.
+                ("name-live", .studio, { playMuted(model) }, { model.player.close(); model.player.volume = 0.7 }),
                 // A long folder name, and a list that Show in Crate made.
                 ("crate-folder", .crate, {
                     let root = model.suggestedMusicFolder ?? ""
@@ -392,6 +399,52 @@ enum Snapshot {
             model.player.close()
         }
         stuck.cancel()
+    }
+
+    private static var titles: [(Track, String)] = []
+
+    /// Gives Studio's next pair other titles, and puts the old ones back with nil.
+    private static func renameNext(_ model: AppModel, _ a: String?, _ b: String?) {
+        guard let a, let b else { titles.forEach { $0.title = $1 }; titles = []; return }
+        guard let due = model.duePairs.first, let first = model.track(due.a), let second = model.track(due.b) else { return }
+        titles = [(first, first.title), (second, second.title)]
+        first.title = a
+        second.title = b
+    }
+
+    private static func playMuted(_ model: AppModel) {
+        guard let song = model.tracks.first(where: { $0.title == "Midnight Drive" }) else { return }
+        model.player.volume = 0
+        try? model.player.load(song, at: 20)
+    }
+
+    private static func nameCost(_ model: AppModel) async {
+        func used() -> Double {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
+        }
+        func measure(_ name: String) async -> Double {
+            try? await Task.sleep(for: .seconds(2))
+            let clock = ContinuousClock(), start = clock.now, before = used()
+            try? await Task.sleep(for: .seconds(6))
+            let percent = (used() - before) / ((clock.now - start) / .seconds(1)) * 100
+            print("name-cost \(name): \(percent.formatted(.number.precision(.fractionLength(1))))% of one processor core")
+            return percent
+        }
+        model.sidebar = .crate
+        _ = await measure("nothing plays")
+        playMuted(model)
+        let shown = await measure("plays, name shown")
+        model.showsSidebar = false
+        let hidden = await measure("plays, name hidden")
+        model.showsSidebar = true
+        print("\(shown - hidden < 10 ? "PASS" : "FAIL") name-cost: the live name takes \((shown - hidden).formatted(.number.precision(.fractionLength(1))))%")
+        model.player.toggle()
+        _ = await measure("paused")
+        model.player.close()
+        model.player.volume = 0.7
+        fflush(stdout)
     }
 
     /// The pages in full screen. They must look as they do in a window, and be one window: macOS shows a toolbar there in a second one.

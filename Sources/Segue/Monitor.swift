@@ -108,6 +108,8 @@ nonisolated struct Envelope: Sendable {
     var id: UUID? { track?.uuid }
     private(set) var time = 0.0
     private(set) var duration = 0.0
+    /// The exact moment you hear, for a drawing with its own clock. Reading it does not draw a view again.
+    var now: Double { playing ? audio?.currentTime ?? time : time }
     private(set) var playing = false
     private(set) var wave: Envelope?
     private(set) var loop = 0

@@ -11,7 +11,7 @@ struct Wordmark: View {
     var body: some View {
         ZStack {
             if showsWheel {
-                WordmarkShape(part: .wheel).fill(.primary, style: FillStyle(eoFill: true))
+                WordmarkShape(part: .wheel).fill(.primary)
                 WordmarkShape(part: .dot).fill(Palette.accentOnInk)
             }
             WordmarkShape(part: .name).fill(.primary)
@@ -30,7 +30,7 @@ struct WordmarkShape: Shape {
     static let size = CGSize(width: 680, height: 160)
     /// Where the name begins, after the wheel.
     static let nameStart: CGFloat = 166
-    private static let top: CGFloat = 10
+    static let top: CGFloat = 10
     private static let weight: CGFloat = 13.5
 
     func path(in rect: CGRect) -> Path {
@@ -40,13 +40,14 @@ struct WordmarkShape: Shape {
 
     private var shape: Path {
         switch part {
-        case .wheel: Path { $0.addEllipse(in: Self.circle(60, 50, 60)); $0.addEllipse(in: Self.dot) }
+        case .wheel: Path(ellipseIn: Self.wheel)
         case .dot: Path(ellipseIn: Self.dot)
         case .name: Self.name
         }
     }
 
-    private static let dot = circle(84, 26, 12)
+    static let wheel = circle(60, 50, 60)
+    static let dot = circle(84, 26, 12)
 
     private static func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) -> CGRect {
         CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
