@@ -9,8 +9,9 @@ public struct SongStream: Equatable, Sendable {
     private static let template = "%(duration)s\t%(url)s"
 
     /// Asks for a stream the Mac can play. The link goes last.
+    /// The ones cut into parts (m3u8) come first: YouTube often refuses the others after the first megabyte, and long ones start late.
     public static func arguments() -> [String] {
-        ["--no-playlist", "--no-warnings", "--no-colors", "-f", "ba[ext=m4a]/b[ext=mp4]", "--print", template]
+        ["--no-playlist", "--no-warnings", "--no-colors", "-f", "ba[protocol^=m3u8]/ba[ext=m4a]/b[protocol^=m3u8]/b[ext=mp4]", "--print", template]
     }
 
     public init(url: URL, seconds: Double? = nil) { self.url = url; self.seconds = seconds }

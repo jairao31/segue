@@ -69,7 +69,7 @@ final class SongPreview {
         duration = 0
     }
 
-    private func play(_ song: FoundSong) {
+    private func play(_ song: FoundSong, retries: Bool = true) {
         stop()
         onStart?()
         self.song = song
@@ -77,7 +77,6 @@ final class SongPreview {
         duration = Double(song.seconds ?? 0)
         let mine = generation
         Task {
-            let wasKnown = known[song.id] != nil
             guard let stream = await stream(for: song, generation: mine), mine == generation else { return }
             let item = AVPlayerItem(url: stream.url)
             if let seconds = stream.seconds {
@@ -88,7 +87,7 @@ final class SongPreview {
             player.volume = Float(volume)
             audio = player
             player.play()
-            watch(retries: wasKnown)
+            watch(retries: retries)
         }
     }
 
@@ -113,14 +112,15 @@ final class SongPreview {
             while !Task.isCancelled, let self, let audio, let item = audio.currentItem {
                 if item.status == .failed {
                     guard let song else { return }
-                    // An old address stops working. Ask for a new one, once.
+                    // An address can be too old, or refused. Ask for a new one, once.
                     known[song.id] = nil
-                    if retries { play(song) } else { state = .failed("Unable to play this song. Check your internet connection and try again.") }
+                    if retries { play(song, retries: false) } else { state = .failed("Unable to play this song. Check your internet connection and try again.") }
                     return
                 }
                 let now = audio.currentTime().seconds
                 if now.isFinite, now > 0 { time = now }
-                if duration == 0, item.duration.isNumeric { duration = item.duration.seconds }
+                // YouTube rounds its length up, and the end would never come.
+                if item.duration.isNumeric, item.duration.seconds > 0, duration == 0 || item.duration.seconds < duration { duration = item.duration.seconds }
                 if state == .loading, audio.timeControlStatus == .playing { state = .playing }
                 if state == .paused { return }
                 if duration > 0, time >= duration - 0.15 {
@@ -151,22 +151,11 @@ struct PreviewBar: View {
         @State private var dragged: Double?
 
         var body: some View {
-            HStack(spacing: Space.md) {
-                SongArt(song: song, size: 40)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(song.title).font(.headline).help(song.title)
-                    Text(song.artist.isEmpty ? "Not downloaded" : song.artist).font(.callout).foregroundStyle(.secondary)
-                }.lineLimit(1).frame(minWidth: 88, maxWidth: 200, alignment: .leading)
-                Button { preview.toggle() } label: {
-                    PlayMark(state: preview.state)
-                        .font(.title3).foregroundStyle(Palette.onAccent)
-                        .frame(width: 36, height: 36).background(Palette.accent, in: .circle).contentShape(.circle)
-                }.help("Play or pause (Space)")
-                middle.frame(maxWidth: .infinity)
-                ViewThatFits(in: .horizontal) { volume; EmptyView() }
-                SongAction(song: song, download: downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString])
-                    .buttonStyle(.bordered).fixedSize()
-                Button("Close player", systemImage: "xmark") { preview.close() }.labelStyle(.iconOnly).help("Stop and close the player (⌥⌘.)")
+            // A small window leaves out the volume, and then the seek bar.
+            ViewThatFits(in: .horizontal) {
+                controls(hasVolume: true, hasSeek: true)
+                controls(hasVolume: false, hasSeek: true)
+                controls(hasVolume: false, hasSeek: false)
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
@@ -175,19 +164,40 @@ struct PreviewBar: View {
             .frame(maxWidth: 1040)
         }
 
+        private func controls(hasVolume: Bool, hasSeek: Bool) -> some View {
+            HStack(spacing: Space.md) {
+                SongArt(song: song, size: 40)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(song.title).font(.headline).help(song.title)
+                    Text(song.artist.isEmpty ? "Not downloaded" : song.artist).font(.callout).foregroundStyle(.secondary)
+                }.lineLimit(1).frame(minWidth: 88, idealWidth: 88, maxWidth: hasVolume ? 200 : 88, alignment: .leading)
+                Button { preview.toggle() } label: {
+                    PlayMark(state: preview.state)
+                        .font(.title3).foregroundStyle(Palette.onAccent)
+                        .frame(width: 36, height: 36).background(Palette.accent, in: .circle).contentShape(.circle)
+                }.help("Play or pause (Space)")
+                if hasSeek { middle.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
+                if hasVolume { volume }
+                SongAction(song: song, download: downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString])
+                    .buttonStyle(.bordered).fixedSize()
+                Button("Close player", systemImage: "xmark") { preview.close() }.labelStyle(.iconOnly).help("Stop and close the player (⌥⌘.)")
+            }
+        }
+
         @ViewBuilder private var middle: some View {
             if case .failed(let message) = preview.state {
                 Label(message, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary).lineLimit(2).help(message)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minWidth: 120, idealWidth: 160, maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: Space.sm) {
-                    Text(StatusText.duration(Int(dragged ?? preview.time)))
+                    Text(StatusText.duration(Int(dragged ?? preview.time))).fixedSize()
                     Slider(value: Binding(get: { min(dragged ?? preview.time, max(preview.duration, 1)) }, set: { dragged = $0 }), in: 0...max(preview.duration, 1)) { editing in
                         if !editing, let dragged { preview.seek(dragged); self.dragged = nil }
                     }
                     .controlSize(.small).disabled(preview.state == .loading || preview.duration == 0).accessibilityLabel("Seek")
-                    Text(StatusText.duration(Int(preview.duration)))
-                }.font(.callout).monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 120)
+                    .frame(minWidth: 64, idealWidth: 64)
+                    Text(StatusText.duration(Int(preview.duration))).fixedSize()
+                }.font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
         }
 

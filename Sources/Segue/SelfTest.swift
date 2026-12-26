@@ -647,13 +647,16 @@ enum SelfTest {
             check("a song that is on its way says so", preview.state(of: song) == .loading)
             _ = await waitUntil(10) { preview.state != .loading }
             check("a song that cannot play says why", { if case .failed = preview.state { true } else { false } }(), "\(preview.state)")
-            let file = URL(fileURLWithPath: "/tmp/Segue-preview-test.wav")
+            let file = URL(fileURLWithPath: "/tmp/Segue-preview-test.wav"), shortFile = URL(fileURLWithPath: "/tmp/Segue-preview-short.wav")
             do {
                 let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
                 let audio = try AVAudioFile(forWriting: file, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
                 let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100 * 4)!
                 silence.frameLength = silence.frameCapacity
                 try audio.write(from: silence)
+                let short = try AVAudioFile(forWriting: shortFile, settings: audio.fileFormat.settings)
+                silence.frameLength = 44_100 * 3 / 2
+                try short.write(from: silence)
             } catch { check("the test sound is made", false, "\(error)") }
             setenv("SEGUE_STUB_STREAM", file.absoluteString, 1)
             preview.toggle(song)
@@ -664,10 +667,16 @@ enum SelfTest {
             preview.toggle()
             _ = await waitUntil(8) { preview.state == .paused }
             check("a song stops at its end and can start again", preview.state == .paused && preview.time == 0, "\(preview.state) \(preview.time)")
+            setenv("SEGUE_STUB_STREAM", shortFile.absoluteString, 1)
+            preview.toggle(FoundSong(id: "stubplay002", title: "Ends Early", seconds: 2))
+            _ = await waitUntil(10) { preview.state == .playing }
+            _ = await waitUntil(8) { preview.state == .paused }
+            check("a song shorter than YouTube says still ends", preview.state == .paused && preview.time == 0 && preview.duration < 1.6, "\(preview.state) \(preview.duration)")
             preview.close()
             check("playing saves nothing", preview.song == nil && tracks().count == before && ((try? model.context.fetchCount(FetchDescriptor<Download>())) ?? 0) == rows)
             unsetenv("SEGUE_STUB_STREAM")
             try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: shortFile)
         }
 
         // S-031 and S-032 filters and wheel
