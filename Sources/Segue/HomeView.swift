@@ -150,8 +150,8 @@ struct HomeView: View {
                 Button("Multiple Links", systemImage: "square.stack") { model.showsBatch = true }.help("Paste several links at once (⇧⌘B)")
             }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
             ComposerView().padding(Space.margin)
-            if case .songs(let query, let songs) = model.composer.lookup {
-                SongSearchView(query: query, songs: songs, downloads: downloads)
+            if model.composer.showsSearch {
+                SearchResultsView(downloads: downloads)
             } else {
                 tabs
                 switch model.musicTab {
@@ -242,7 +242,7 @@ struct ComposerView: View {
                     .accessibilityLabel("Song or link")
                     .focused($fieldFocused)
                     .onSubmit { submit() }
-                    .onExitCommand { composer.clear() }
+                    .onExitCommand { if !composer.pages.isEmpty { composer.closePage() } else { composer.clear() } }
                 if !composer.text.isEmpty {
                     Button("Clear", systemImage: "xmark.circle.fill") { composer.clear() }
                         .labelStyle(.iconOnly)
@@ -270,7 +270,7 @@ struct ComposerView: View {
     @ViewBuilder
     private var lookup: some View {
         switch model.composer.lookup {
-        case .idle, .songs:
+        case .idle, .songs, .collections:
             EmptyView()
         case .searching:
             HStack(spacing: Space.sm) {
@@ -363,14 +363,14 @@ struct ComposerView: View {
     }
 
     private var downloadHelp: String {
-        if case .songs = model.composer.lookup { return "Save the ticked songs to your Save folder (⌘↩)" }
+        if model.composer.hasResults { return "Save the ticked songs to your Save folder (⌘↩)" }
         return "Save this link to your Save folder (↩)"
     }
 
     /// Return downloads when the link is ready, and looks the link up when it is not.
     private func submit() {
         // With results up, Return searches. Downloading the ticked songs takes the button or Command-Return.
-        if case .songs = model.composer.lookup { model.composer.lookUpNow(); return }
+        if model.composer.hasResults { model.composer.lookUpNow(); return }
         if model.composer.canDownload {
             model.startFromComposer()
         } else {

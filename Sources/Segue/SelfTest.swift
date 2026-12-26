@@ -493,7 +493,7 @@ enum SelfTest {
             let owned = tracks().first { $0.durationSeconds > 0 }
             let time = StatusText.duration(owned?.durationSeconds ?? 0)
             let page = Data("[\(row("stubsearch1", "New Song", "New Artist", "3:20")),\(row("stubsearch2", owned?.title ?? "", owned?.artist ?? "", time)),\(row("stubsearch3", "Third Song", "New Artist", "3:30"))]".utf8)
-            composer.searchPage = { _ in page }
+            composer.answer = { _ in page }
             composer.text = "new song"
             try? await Task.sleep(for: .milliseconds(800))
             check("words are not searched until Return", composer.lookup == .idle && composer.needsSearch)
@@ -529,7 +529,7 @@ enum SelfTest {
             composer.text = "another song"
             check("results stay while the next search is typed", results().count == 3 && composer.needsSearch)
 
-            composer.searchPage = { _ in nil }
+            composer.answer = { _ in nil }
             composer.lookUpNow()
             _ = await waitUntil(10) { results().count == 2 }
             check("the Downloader searches when the page does not answer", results().map(\.title) == ["Found One", "Found Two"], "\(composer.lookup)")
@@ -537,12 +537,68 @@ enum SelfTest {
             composer.lookUpNow()
             _ = await waitUntil(10) { if case .failed = composer.lookup { true } else { false } }
             check("a search without results says so", composer.lookup == .failed("No songs found for “nothing here”. Check the spelling, or paste a link."), "\(composer.lookup)")
-            composer.searchPage = nil
+            composer.answer = nil
             composer.clear()
             composer.options = kept
             let links = Set(fresh().map(\.urlString))
             _ = await waitUntil(10) { tracks().contains { links.contains($0.source) } }
             try? await Task.sleep(for: .milliseconds(500))
+            for track in tracks() where links.contains(track.source) { model.removeFromCrate(track) }
+            for item in fresh() { model.remove(item, trashFile: false) }
+        }
+
+        // S-068 more results, and albums, artists, and playlists
+        do {
+            let composer = model.composer, kept = composer.options
+            composer.options = DownloadOptions(audioFormat: .mp3High)
+            func song(_ id: String, _ title: String) -> String {
+                #"{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"\#(id)"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(title)"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"New Artist"}]}}}]}}"#
+            }
+            func shelf(_ rows: [String], next: String? = nil) -> Data {
+                let rest = next.map { #","continuations":[{"nextContinuationData":{"continuation":"\#($0)"}}]"# } ?? ""
+                return Data(#"{"musicShelfRenderer":{"contents":[\#(rows.joined(separator: ","))]\#(rest)}}"#.utf8)
+            }
+            let first = shelf([song("stubmore001", "More One"), song("stubmore002", "More Two")], next: "page2")
+            let second = shelf([song("stubmore002", "More Two"), song("stubmore003", "More Three")])
+            let albums = shelf([#"{"musicResponsiveListItemRenderer":{"navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_stub"}},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Stub Album"}]}}}]}}"#])
+            let album = shelf([song("stubalbum01", "Album One")], next: "page2"), rest = shelf([song("stubalbum02", "Album Two")])
+            let albumCode = String(decoding: MusicSearch.request(for: "x", kind: .albums).httpBody ?? Data(), as: UTF8.self).contains("EgWKAQIYAWoMEA4QChADEAQQCRAF")
+            composer.answer = { request in
+                let address = request.url?.absoluteString ?? "", body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+                if address.contains("/browse") { return address.contains("ctoken") ? rest : album }
+                if address.contains("ctoken") { return second }
+                return body.contains("EgWKAQIYAWoMEA4QChADEAQQCRAF") ? albums : first
+            }
+            composer.text = "more"
+            composer.lookUpNow()
+            // The page may be on screen, and then its last row asks for more by itself.
+            _ = await waitUntil(10) { composer.shownSongs.count >= 2 }
+            composer.toggleSong("stubmore001")
+            await composer.loadMore()
+            _ = await waitUntil(5) { composer.shownSongs.count == 3 }
+            check("scrolling adds songs, none twice, and keeps the ticks", composer.shownSongs.map(\.title) == ["More One", "More Two", "More Three"] && composer.chosenSongs == ["stubmore001"] && composer.more == nil, "\(composer.shownSongs.map(\.title)) \(composer.chosenSongs)")
+            composer.show(.albums)
+            _ = await waitUntil(10) { if case .collections = composer.lookup { true } else { false } }
+            var found: [FoundCollection] = []
+            if case .collections(_, let list) = composer.lookup { found = list }
+            check("another kind searches with the same words", albumCode && found.map(\.title) == ["Stub Album"] && composer.chosenSongs.isEmpty, "\(composer.lookup)")
+            if let one = found.first { composer.open(one) }
+            _ = await waitUntil(10) { composer.shownSongs.count >= 1 }
+            let every = await composer.allSongsOfPage()
+            check("an album opens into all its songs", every?.map(\.title) == ["Album One", "Album Two"] && every?.first?.album == "Stub Album", "\(every?.map(\.title) ?? [])")
+            func fresh() -> [Download] { ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchTitle == "Stub Album" } }
+            model.downloadFound(every ?? [], batchTitle: "Stub Album")
+            check("Download All makes one group and the album stays open", fresh().count == 2 && composer.pages.count == 1)
+            _ = await waitUntil(20) { fresh().allSatisfy { $0.state == .done } }
+            composer.closePage()
+            check("Back returns to the results", composer.pages.isEmpty && composer.hasResults)
+            composer.answer = nil
+            composer.clear()
+            composer.searchKind = .songs
+            composer.options = kept
+            await letDownloadsJoin(model)
+            let links = Set(fresh().map(\.urlString))
+            _ = await waitUntil(10) { tracks().filter { links.contains($0.source) }.count == 2 }
             for track in tracks() where links.contains(track.source) { model.removeFromCrate(track) }
             for item in fresh() { model.remove(item, trashFile: false) }
         }

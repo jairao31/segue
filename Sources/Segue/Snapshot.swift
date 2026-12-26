@@ -172,6 +172,21 @@ enum Snapshot {
                     model.composer.toggleSong("seedfound3")
                     model.composer.toggleSong("seedfound4")
                 }, { model.composer.clear() }),
+                ("album-search", .home, {
+                    model.composer.searchKind = .albums
+                    model.composer.setLookupForTesting(.collections("nova lane", sampleAlbums), text: "nova lane")
+                }, { model.composer.clear(); model.composer.searchKind = .songs }),
+                ("artist-page", .home, {
+                    model.composer.searchKind = .artists
+                    let artist = FoundCollection(id: "UCseed", title: "Nova Lane", detail: "Artist • 38M monthly audience")
+                    model.composer.setLookupForTesting(.collections("nova lane", [artist]), text: "nova lane")
+                    var page = OpenPage(collection: artist)
+                    page.songs = sampleShelves[0].songs
+                    page.albums = sampleAlbums
+                    page.more = MoreResults(token: "seed", place: .browse)
+                    page.isLoading = false
+                    model.composer.pages = [page]
+                }, { model.composer.clear(); model.composer.searchKind = .songs }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"
                     model.composer.lookUpNow()
@@ -232,6 +247,12 @@ enum Snapshot {
     }
 
     /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
+    private static var sampleAlbums: [FoundCollection] {
+        [("Glass", "Album • Nova Lane • 2026"), ("Midnight Drive (Remixes)", "EP • Nova Lane & Pier 9 • 2025"), ("Slow Orbit", "Single • Tala Wren & Nova Lane • 2025"),
+         ("An Album Title That Also Goes On for Quite Some Time", "Album • The Long Name Orchestra • 2024"), ("Low Tide", "Album • Cassia Rowe • 2023")]
+            .enumerated().map { FoundCollection(id: "MPREb_seed\($0.offset)", title: $0.element.0, detail: $0.element.1) }
+    }
+
     private static var sampleShelves: [Suggestions.Shelf] {
         let names = [("Soft Signal", "Mira Vale"), ("Night Ferry", "Tala Wren"), ("Every Window Lit on the Long Way Home", "The Long Name Orchestra, Cassia Rowe"), ("Undertow", "Kestrel"),
                      ("Low Season", "Pier 9"), ("Copper Sky", "Juno Hart"), ("Afterlight", "Cassia Rowe"), ("Two Rivers", "Ode North"), ("Static Bloom", "Nova Lane"), ("Slow Orbit", "Tala Wren")]

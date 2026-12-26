@@ -623,12 +623,12 @@ final class AppModel {
 
     /// Downloads songs from the search results. The results stay up.
     @discardableResult
-    func downloadFound(_ songs: [FoundSong]) -> [Download] {
+    func downloadFound(_ songs: [FoundSong], batchTitle: String? = nil) -> [Download] {
         let candidates = songs.enumerated().map {
             Candidate(url: $0.element.link, title: $0.element.fullName, thumbnail: $0.element.cover,
                       duration: $0.element.seconds, position: $0.offset, shortTitle: $0.element.title)
         }
-        return begin(candidates, options: composer.options, square: true, batchTitle: nil, keepsField: true)
+        return begin(candidates, options: composer.options, square: true, batchTitle: batchTitle, keepsField: true)
     }
 
     /// Opens the page with the cursor in the search field.
@@ -640,7 +640,7 @@ final class AppModel {
     /// The Download command: one song, the chosen items of a playlist, or the ticked songs. Words that are not searched yet are searched.
     func startFromComposer() {
         if composer.needsSearch { composer.lookUpNow(); return }
-        if case .songs = composer.lookup { if composer.canDownload { downloadFound(composer.songsToDownload) }; return }
+        if composer.hasResults { if composer.canDownload { downloadFound(composer.songsToDownload) }; return }
         if case .playlist = composer.lookup {
             // Nothing ticked yet: open the list so the person can choose.
             if composer.selection.count == 0 { composer.showsItems = true } else { startBatchFromComposer() }

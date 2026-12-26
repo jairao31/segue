@@ -39,8 +39,8 @@ public enum MusicSearch {
         return trimmed.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    /// The question YouTube Music's page sends when a person searches and picks "Songs".
-    public static func request(for query: String) -> URLRequest {
+    /// The question YouTube Music's page sends when a person searches and picks a kind, like "Songs".
+    public static func request(for query: String, kind: SearchKind = .songs) -> URLRequest {
         var request = URLRequest(url: URL(string: "https://music.youtube.com/youtubei/v1/search?prettyPrint=false")!, timeoutInterval: 10)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -48,7 +48,7 @@ public enum MusicSearch {
         let body: [String: Any] = [
             "context": ["client": ["clientName": "WEB_REMIX", "clientVersion": "1.20250101.01.00", "hl": "en"]],
             "query": query,
-            "params": "EgWKAQIIAWoMEA4QChADEAQQCRAF",
+            "params": kind.code,
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         return request
@@ -78,7 +78,7 @@ public enum MusicSearch {
     }
 
     /// Finds the rows wherever the page puts them, so a new frame around the list does no harm.
-    private static func collect(_ value: Any, key wanted: String = "musicResponsiveListItemRenderer", into rows: inout [[String: Any]]) {
+    static func collect(_ value: Any, key wanted: String = "musicResponsiveListItemRenderer", into rows: inout [[String: Any]]) {
         if let object = value as? [String: Any] {
             if let row = object[wanted] as? [String: Any] { rows.append(row); return }
             for key in object.keys.sorted() { collect(object[key]!, key: wanted, into: &rows) }
@@ -127,7 +127,7 @@ public enum MusicSearch {
         names.filter { ![",", "&"].contains($0.trimmingCharacters(in: .whitespaces)) }.joined(separator: ", ")
     }
 
-    private static func song(_ row: [String: Any]) -> FoundSong? {
+    static func song(_ row: [String: Any]) -> FoundSong? {
         guard let id = (row["playlistItemData"] as? [String: Any])?["videoId"] as? String,
               LinkParser.parse("https://www.youtube.com/watch?v=\(id)")?.videoID == id else { return nil }
         let columns = (row["flexColumns"] as? [[String: Any]] ?? []).map { column -> [String] in
@@ -143,7 +143,16 @@ public enum MusicSearch {
             if let names = parts.first {
                 song.artist = artists(names)
             }
-            if parts.count > 1 { song.album = parts[1].joined() }
+            // A video has its number of views where a song has its album.
+            if parts.count > 1, !parts[1].joined().hasSuffix(" views") { song.album = parts[1].joined() }
+        }
+        if song.seconds == nil {
+            // Albums and playlists have the length in a column of its own.
+            var fixed: [[String: Any]] = []
+            collect(row["fixedColumns"] ?? [], key: "musicResponsiveListItemFixedColumnRenderer", into: &fixed)
+            song.seconds = fixed.lazy.compactMap { column in
+                length((((column["text"] as? [String: Any])?["runs"] as? [[String: Any]])?.first?["text"] as? String) ?? "")
+            }.first
         }
         let thumbnail = ((row["thumbnail"] as? [String: Any])?["musicThumbnailRenderer"] as? [String: Any])?["thumbnail"] as? [String: Any]
         song.cover = ((thumbnail?["thumbnails"] as? [[String: Any]])?.last?["url"] as? String).flatMap(URL.init(string:))

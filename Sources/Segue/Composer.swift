@@ -66,17 +66,24 @@ final class Composer {
         case searching
         /// The words that were searched, and the songs YouTube Music found.
         case songs(String, [FoundSong])
+        /// The words that were searched, and the albums, artists, or playlists YouTube Music found.
+        case collections(String, [FoundCollection])
         case failed(String)
     }
 
     var text = "" {
         didSet { if text != oldValue { scheduleLookup() } }
     }
-    private(set) var lookup: Lookup = .idle {
+    /// Only this class and its search part (MusicBrowser.swift) change it.
+    var lookup: Lookup = .idle {
         didSet {
             if case .playlist(_, let info) = lookup { selection = ItemSelection(entries: info.entries) }
+            // More songs of the same search leave the ticks alone.
+            guard !isAddingMore else { return }
             if case .songs = lookup { foundAt = .now }
             chosenSongs = []
+            more = nil
+            pages = []
         }
     }
     /// Which playlist items are ticked.
@@ -84,11 +91,19 @@ final class Composer {
     var showsItems = false
 
     /// Which found songs are ticked, by `FoundSong.id`.
-    private(set) var chosenSongs: Set<String> = []
+    var chosenSongs: Set<String> = []
     /// When the results came. Rows show downloads made since then, and nothing about older ones.
-    private(set) var foundAt = Date.distantPast
-    /// Answers a search with YouTube Music's own JSON. Nil goes to the internet; the self-test swaps in a fake.
-    @ObservationIgnored var searchPage: (@Sendable (String) async -> Data?)?
+    var foundAt = Date.distantPast
+    /// What the search looks for: songs, albums, and so on.
+    var searchKind = SearchKind.songs
+    /// Where the rest of the results is. Nil when everything is here.
+    var more: MoreResults?
+    var isLoadingMore = false
+    @ObservationIgnored var isAddingMore = false
+    /// The album, artist, or playlist that is open, and the ones it was opened from.
+    var pages: [OpenPage] = []
+    /// Answers a question to YouTube Music. Nil goes to the internet; the self-test swaps in a fake.
+    @ObservationIgnored var answer: (@Sendable (URLRequest) async -> Data?)?
     /// Bumps when the Search command wants the field focused.
     var focusRequests = 0
 
@@ -100,8 +115,7 @@ final class Composer {
 
     /// The ticked songs, in the order they are listed.
     var songsToDownload: [FoundSong] {
-        guard case .songs(_, let songs) = lookup else { return [] }
-        return songs.filter { chosenSongs.contains($0.id) }
+        shownSongs.filter { chosenSongs.contains($0.id) }
     }
 
     /// The field holds words that have not been searched yet.
@@ -109,7 +123,7 @@ final class Composer {
         guard let query = MusicSearch.query(from: text) else { return false }
         switch lookup {
         case .searching: return false
-        case .songs(let shown, _): return shown != query
+        case .songs(let shown, _), .collections(let shown, _): return shown != query
         default: return true
         }
     }
@@ -125,7 +139,7 @@ final class Composer {
     }
     weak var tools: ToolsManager?
 
-    private var generation = 0
+    private(set) var generation = 0
 
     init() {
         if !Store.isOverridden,
@@ -146,7 +160,7 @@ final class Composer {
         switch lookup {
         case .loaded: true
         case .playlist: true
-        case .songs: !chosenSongs.isEmpty
+        case .songs, .collections: !chosenSongs.isEmpty
         default: false
         }
     }
@@ -203,7 +217,7 @@ final class Composer {
             if delay == .zero {
                 lookup = .searching
                 Task { await search(query, generation: mine) }
-            } else if case .songs = lookup {} else { lookup = .idle }
+            } else if !hasResults { lookup = .idle }
             return
         }
         guard let link = LinkParser.parse(trimmed) else {
@@ -226,15 +240,19 @@ final class Composer {
     }
 
     private func search(_ query: String, generation mine: Int) async {
+        guard searchKind.givesSongs else { await searchCollections(query, generation: mine); return }
         var found: [FoundSong] = []
+        var rest: MoreResults?
         var reached = false
-        if let data = await (searchPage ?? Self.fetchSearchPage)(query) {
+        let kind = searchKind
+        if let data = await ask(MusicSearch.request(for: query, kind: kind)) {
             reached = true
             found = MusicSearch.parse(data)
+            rest = MusicSearch.more(in: data, from: .search)
         }
         guard mine == generation else { return }
         // The page may have changed: ask the Downloader, which is kept up to date.
-        if found.isEmpty, let tools, tools.isInstalled {
+        if found.isEmpty, kind == .songs, let tools, tools.isInstalled {
             let result = await ProcessRunner.run(
                 tools.ytDlp,
                 arguments: DownloadOptions.playlistLookupArguments() + ["--playlist-end", "20", MusicSearch.fallbackLink(for: query)],
@@ -247,19 +265,9 @@ final class Composer {
             }
         }
         lookup = !found.isEmpty ? .songs(query, found)
-            : .failed(reached ? "No songs found for “\(query)”. Check the spelling, or paste a link."
+            : .failed(reached ? "No \(kind.noun) found for “\(query)”. Check the spelling, or paste a link."
                               : "Unable to search YouTube Music. Check your internet connection and try again.")
-    }
-
-    /// Test and snapshot runs never touch the network.
-    private nonisolated static func fetchSearchPage(_ query: String) async -> Data? {
-        guard await !StubTools.requested else { return nil }
-        // Without cookies, so searches are not tied together.
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        guard let (data, response) = try? await session.data(for: MusicSearch.request(for: query)),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return data
+        more = rest
     }
 
     private func fetchPreview(for link: ParsedLink, generation mine: Int) async {

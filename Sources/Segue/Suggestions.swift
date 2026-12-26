@@ -28,7 +28,7 @@ final class Suggestions {
     /// Asks for songs like each seed. `isOwned` leaves out what the Crate holds. Old shelves stay until the new ones are here.
     func load(from seeds: [SuggestionSeed], isOwned: (FoundSong) -> Bool) async {
         generation += 1
-        let mine = generation, ask = answer ?? Self.fetch
+        let mine = generation, ask = answer ?? YouTubeMusic.fetch
         isLoading = true
         problem = nil
         let radios = await withTaskGroup(of: (Int, Radio).self) { group in
@@ -81,16 +81,6 @@ final class Suggestions {
         guard let data = await ask(MusicSearch.radioRequest(for: id)) else { return .unreachable }
         let songs = MusicSearch.parseRadio(data, from: id)
         return songs.isEmpty ? .unknown : .songs(songs)
-    }
-
-    /// Test and snapshot runs never touch the network.
-    private nonisolated static func fetch(_ request: URLRequest) async -> Data? {
-        guard await !StubTools.requested else { return nil }
-        // Without cookies, so questions are not tied together.
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return data
     }
 }
 

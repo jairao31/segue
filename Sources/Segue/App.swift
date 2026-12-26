@@ -116,6 +116,14 @@ struct SegueApp: App {
             CommandGroup(after: .pasteboard) {
                 Button("Search YouTube Music") { model.beginSongSearch() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
+                Menu("Search For") {
+                    ForEach(Array(SearchKind.allCases.enumerated()), id: \.element) { index, kind in
+                        Button(kind.title) { model.sidebar = .home; model.composer.show(kind) }
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 4)")), modifiers: [.command, .option])
+                    }
+                }
+                Button("Back to Results") { model.composer.closePage() }
+                    .keyboardShortcut("[", modifiers: .command).disabled(model.composer.pages.isEmpty)
                 Button("Show Suggestions") { model.showMusic(.forYou) }
                     .keyboardShortcut("y", modifiers: [.command, .option])
                 Button("Show Downloads") { model.showMusic(.downloads) }

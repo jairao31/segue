@@ -2,36 +2,6 @@ import AppKit
 import SwiftUI
 import SegueKit
 
-/// The songs YouTube Music found, as it lists them. Each row downloads its song and then leads to it in the Crate.
-/// Songs that are on this Mac already look like any other: Download asks about them.
-struct SongSearchView: View {
-    @Environment(AppModel.self) private var model
-    let query: String
-    let songs: [FoundSong]
-    let downloads: [Download]
-
-    var body: some View {
-        let latest = downloads.latest(of: songs, since: model.composer.foundAt)
-        VStack(spacing: 0) {
-            HStack(spacing: Space.md) {
-                Text("Songs for “\(query)”").font(.headline).lineLimit(1).help(query)
-                Text("\(songs.count)").foregroundStyle(.tertiary).monospacedDigit()
-                Spacer(minLength: Space.md)
-                Button("Done") { model.composer.clear() }
-                    .controlSize(.small)
-                    .help("Close the results and show your downloads (⎋)")
-            }
-            .padding(.horizontal, Space.margin)
-            .padding(.bottom, Space.sm)
-            List(songs) { song in
-                SongRow(song: song, download: latest[song.link.absoluteString])
-            }
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, DownloadRow.minHeight)
-        }
-    }
-}
-
 extension [Download] {
     /// The newest download of each song: one that is running, or one made since the songs came up. The list comes newest first.
     func latest(of songs: [FoundSong], since start: Date) -> [String: Download] {
@@ -45,7 +15,7 @@ extension [Download] {
     }
 }
 
-private struct SongRow: View {
+struct SongRow: View {
     @Environment(AppModel.self) private var model
     let song: FoundSong
     let download: Download?

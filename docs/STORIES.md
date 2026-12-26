@@ -723,6 +723,22 @@ UX:
 - Access: every cover is a button named "Play <title>"
 Status: done
 
+### S-068 See everything a search finds
+As the user, I search once and go through songs, videos, albums, artists and playlists, with more of each as I scroll.
+Screens: song-search-light.png, album-search-light.png, artist-page-light.png, artist-page-dark.png
+Depends: S-064
+Acceptance:
+- [unit] Albums, artists and playlists are read from the answer. The rest of a list is told apart from the rest of the page.
+- [self] More songs join the list, none twice, and ticks stay. Another kind searches with the same words.
+- [self] An album opens into all its songs. Download All makes one group. Back returns to the results.
+- [snap] Long names are cut short. An artist shows albums above the songs.
+UX:
+- Flow: type -> Return -> Songs, Videos, Albums, Artists, Playlists (Option-Command-4 to 8) -> scroll for more -> open a row -> Download on a song, or Download All… -> Back (Command-[) or Escape
+- Surface: the same list on the page. An opened album takes its place, with Back
+- States: "Loading more…"; "No albums found for “x”. Check the spelling, or look for something else."; "Unable to open this. Check your internet connection and try again." with Try Again
+- Words: "Download All…" asks "Download all 14 songs?"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
