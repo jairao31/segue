@@ -876,6 +876,15 @@ Acceptance:
 - [manual] View > Appearance has the same three, with ⌃⌥⌘1, 2 and 3. The choice stays after a restart.
 Status: done
 
+### S-078 See who made Segue
+As someone who uses Segue, I see who made it and can find them online.
+Screens: settings-about-light.png, settings-about-dark.png
+Acceptance:
+- [snap] Settings > About says "Made with ♥ by Jaiganesh Rao", with GitHub and Instagram buttons.
+- [self] The heart grows with the loud parts of the song that plays.
+- [manual] The buttons open the browser. About Segue in the app menu opens this page. With Reduce Motion the heart stays still.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

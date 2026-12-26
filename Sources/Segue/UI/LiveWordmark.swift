@@ -193,13 +193,7 @@ private final class LiveWheelView: NSView {
         return heard.time + min(1, now - heard.at)
     }
 
-    /// Against the song's full parts, not its one loudest beat, so most of a song moves well. Steep, so the beat shows at this size.
-    private func level(_ wave: Envelope, _ time: Double) -> CGFloat {
-        guard time >= 0, time < length, wave.fullest > 0 else { return 0 }
-        let place = time / length * Double(wave.loudness.count - 1), low = Int(place), part = Float(place - Double(low))
-        let loud = wave.loudness[low] * (1 - part) + wave.loudness[min(low + 1, wave.loudness.count - 1)] * part
-        return min(1, pow(CGFloat(loud / wave.fullest) * 0.8, 1.6))
-    }
+    private func level(_ wave: Envelope, _ time: Double) -> CGFloat { wave.pulse(at: time, of: length) }
 
     /// The beat starts at the top of the wheel and runs down both sides.
     private func beat(_ wave: Envelope, _ time: Double) -> CGPath {
@@ -221,5 +215,16 @@ private final class LiveWheelView: NSView {
             path.addRoundedRect(in: CGRect(x: CGFloat(i) * Self.step, y: Self.hub.y - height / 2, width: 8, height: height), cornerWidth: 4, cornerHeight: 4)
         }
         return path
+    }
+}
+
+extension Envelope {
+    /// How hard the song hits at a moment, from 0 to 1.
+    /// Against the song's full parts, not its one loudest beat, so most of a song moves well. Steep, so the beat shows at a small size.
+    func pulse(at time: Double, of length: Double) -> CGFloat {
+        guard time >= 0, time < length, fullest > 0, !loudness.isEmpty else { return 0 }
+        let place = time / length * Double(loudness.count - 1), low = Int(place), part = Float(place - Double(low))
+        let loud = loudness[low] * (1 - part) + loudness[min(low + 1, loudness.count - 1)] * part
+        return min(1, pow(CGFloat(loud / fullest) * 0.8, 1.6))
     }
 }

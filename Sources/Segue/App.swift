@@ -51,6 +51,7 @@ struct SegueApp: App {
         .defaultSize(width: 1220, height: 820)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(replacing: .appInfo) { AboutCommand(model: model) }
             CommandGroup(after: .sidebar) {
                 Button(model.showsSidebar ? "Hide Sidebar" : "Show Sidebar") { model.showsSidebar.toggle() }
                     .keyboardShortcut("s", modifiers: [.command, .control])

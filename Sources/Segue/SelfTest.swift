@@ -810,6 +810,12 @@ enum SelfTest {
             check("a quiet part is drawn lower than a loud one, even with a loud click in it", loud > 0.9 && quiet < 0.3, "\(loud) \(quiet)")
             try? FileManager.default.removeItem(at: shape)
 
+            // S-078 the heart beats with the song
+            if let wave {
+                let high = wave.pulse(at: 0.1, of: 1), low = wave.pulse(at: 0.6, of: 1)
+                check("the heart grows with a loud part and rests outside the song", high > low && high <= 1 && wave.pulse(at: 2, of: 1) == 0 && wave.pulse(at: -1, of: 1) == 0, "\(high) \(low)")
+            }
+
             // S-077 light or dark mode for Segue alone
             check("Segue follows the Mac at first", ThemeStore.shared.mode == .system && NSApp.appearance == nil)
             ThemeStore.shared.mode = .light
@@ -1234,8 +1240,13 @@ enum SelfTest {
                 return hit.map { !$0.isDescendant(of: content) } ?? true
             }
             check("clicks in the top bar reach the page", blocked.isEmpty)
-            let close = window.standardWindowButton(.closeButton)
-            check("the close button is in the middle of the top bar", close.map { abs($0.convert($0.bounds, to: nil).midY - (frame.bounds.height - Shell.barHeight / 2)) < 2 } == true)
+            // macOS can lay out its bar at any moment, and Segue puts the buttons back right after.
+            func off() -> CGFloat? {
+                window.standardWindowButton(.closeButton).map { abs($0.convert($0.bounds, to: nil).midY - (frame.bounds.height - Shell.barHeight / 2)) }
+            }
+            let first = off()
+            for _ in 0..<20 where (off() ?? 99) >= 2 { try? await Task.sleep(for: .milliseconds(50)) }
+            check("the close button is in the middle of the top bar", (off() ?? 99) < 2, "off by \(first ?? -1), then \(off() ?? -1)")
         }
     }
 

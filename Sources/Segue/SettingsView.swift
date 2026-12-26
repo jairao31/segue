@@ -166,6 +166,7 @@ struct AboutSettings: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            MakerCredit()
         }
         Section("Built on") {
             LabeledContent("yt-dlp", value: model.tools.ytDlpVersion ?? "Not installed")
