@@ -83,6 +83,13 @@ struct SegueApp: App {
                     .keyboardShortcut("2", modifiers: [.command, .option])
                 Button("Glossary") { model.sidebar = .learn; model.learnSection = .glossary }
                     .keyboardShortcut("3", modifiers: [.command, .option])
+                Divider()
+                Menu("Appearance") {
+                    ForEach(Array(AppearanceMode.allCases.enumerated()), id: \.element) { index, mode in
+                        Toggle(mode.title, isOn: Binding { ThemeStore.shared.mode == mode } set: { _ in ThemeStore.shared.mode = mode })
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option, .control])
+                    }
+                }
             }
             CommandMenu("Studio") {
                 Button("Play or Pause") {
@@ -261,6 +268,10 @@ struct SegueApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        ThemeStore.shared.applyMode()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(.regular)

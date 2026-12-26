@@ -39,7 +39,7 @@ SwiftData database and no server.
 - Color means the musical key and nothing else: `UI/KeyColor.swift`, `CamelotColor`. Energy is the height or length of a bar, in the key's color.
 - Titles and big numbers are in Outfit: `.pageTitle`, `.cardTitle`, `.sectionTitle`, `.partTitle` (`UI/Type.swift`). Song names, lists, buttons and all small text stay in the system's font. Never use `.title` styles for words other than song names.
 - The name is drawn, not typed: `Wordmark` (`UI/Wordmark.swift`), the jog wheel of the app icon and "segue". Its dot takes the accent. `LiveWordmark` moves it while a song plays, in Core Animation layers (a SwiftUI Canvas took ten times the work); measure a change with `APP_SNAPSHOT_PAGES=name-cost tools/snap.sh`. Change the wheel in the icon and there together.
-- The accent is the key color of the song that plays, or of Deck A on the Practice page ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light and dark mode follow the Mac.
+- The accent is the key color of the song that plays, or of Deck A on the Practice page ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light or dark mode is a choice there too (`AppearanceMode`); System follows the Mac.
 - `Decks.swift` decides what is on the decks. A view that does heavy work must not read `Palette` in its body: the accent changes with each song. Use `.tint` there.
 - The player's drawing stays still while a song plays. Only small views read `player.time` (`Clock`, the playheads).
 - Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.

@@ -82,7 +82,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 | --- | --- |
 | ![Waveform and levels of a recorded set, with a field for notes](docs/images/review.png) | ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) |
 
-These show the real app in dark mode. Song titles and cover art belong to their owners. Segue also has a light mode and a choice of accent colors, and fits half a screen beside rekordbox.
+These show the real app in dark mode. Song titles and cover art belong to their owners. Segue also has a light mode, which can follow the Mac or stay as you set it, and a choice of accent colors, and fits half a screen beside rekordbox.
 
 ## Requirements
 

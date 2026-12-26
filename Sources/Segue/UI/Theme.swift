@@ -5,7 +5,7 @@ import SegueKit
 
 /// One accent color in three shades. By default it is the key color of the song on Deck A.
 /// People pick the accent in Settings > Appearance (AppearanceSettings.swift).
-/// Light and dark mode follow the Mac: there is no app-specific mode setting.
+/// Light and dark mode are a separate choice: `AppearanceMode`.
 ///   APP_ACCENT=mint Segue     run with another accent, to compare
 struct Theme: Identifiable, Hashable {
     struct Shades: Hashable {
@@ -50,6 +50,30 @@ struct Theme: Identifiable, Hashable {
     ]
 }
 
+/// Light, dark, or whatever the Mac uses. It covers every window, menu and sheet of the app.
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    /// nil follows the Mac.
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 /// The chosen accent, saved in UserDefaults. Views that read `theme` redraw
 /// when it changes.
 @Observable
@@ -77,6 +101,16 @@ final class ThemeStore {
     var themeID: String {
         didSet { UserDefaults.standard.set(themeID, forKey: Self.key) }
     }
+
+    /// The app delegate applies the saved mode before the first window shows.
+    var mode: AppearanceMode = Store.isOverridden ? .system : (UserDefaults.standard.string(forKey: "appearance.mode").flatMap(AppearanceMode.init) ?? .system) {
+        didSet {
+            if !Store.isOverridden { UserDefaults.standard.set(mode.rawValue, forKey: "appearance.mode") }
+            applyMode()
+        }
+    }
+
+    func applyMode() { NSApp.appearance = mode.appearance }
 
     /// The glass look has its own choice, so everyone sees the song colors first.
     private static let key = "appearance.glassAccent"

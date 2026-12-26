@@ -1,7 +1,7 @@
 import SwiftUI
 import SegueKit
 
-/// Settings > Appearance: the accent color. Light and dark mode follow the Mac.
+/// Settings > Appearance: light or dark mode, and the accent color.
 struct AppearanceSettings: View {
     @Bindable private var store = ThemeStore.shared
 
@@ -9,6 +9,10 @@ struct AppearanceSettings: View {
         Section {
             AccentPreview()
                 .padding(.vertical, Space.xs)
+            LabeledContent("Mode") {
+                Segments(title: "Mode", selection: $store.mode, options: AppearanceMode.allCases.map { ($0, $0.title) })
+                    .help("System follows light and dark mode on your Mac")
+            }
             LabeledContent("Accent color") {
                 VStack(alignment: .trailing, spacing: Space.xs) {
                     HStack(spacing: Space.sm) {

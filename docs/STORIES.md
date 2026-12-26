@@ -867,6 +867,15 @@ Acceptance:
 - [self] Titles in other alphabets show in the system's font, with no empty boxes.
 Status: done
 
+### S-077 Choose light or dark mode for Segue
+As the user, I pick System, Light or Dark in Settings > Appearance, so Segue can be dark while my Mac is light.
+Screens: settings-appearance-light.png, settings-appearance-dark.png
+Acceptance:
+- [self] System follows the Mac, and is the choice until I pick another. Light and Dark change every window at once.
+- [snap] The choice sits above the accent color, in Segue's own control.
+- [manual] View > Appearance has the same three, with ⌃⌥⌘1, 2 and 3. The choice stays after a restart.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

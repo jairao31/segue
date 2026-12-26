@@ -810,6 +810,15 @@ enum SelfTest {
             check("a quiet part is drawn lower than a loud one, even with a loud click in it", loud > 0.9 && quiet < 0.3, "\(loud) \(quiet)")
             try? FileManager.default.removeItem(at: shape)
 
+            // S-077 light or dark mode for Segue alone
+            check("Segue follows the Mac at first", ThemeStore.shared.mode == .system && NSApp.appearance == nil)
+            ThemeStore.shared.mode = .light
+            let light = NSApp.effectiveAppearance.name
+            ThemeStore.shared.mode = .dark
+            check("light and dark change the whole app", light == .aqua && NSApp.effectiveAppearance.name == .darkAqua, "\(light.rawValue) \(NSApp.effectiveAppearance.name.rawValue)")
+            ThemeStore.shared.mode = .system
+            check("System follows the Mac again", NSApp.appearance == nil)
+
             // S-076 the font of titles is in the app, with its license
             let fonts = Bundle.main.resourceURL?.appending(path: "Fonts")
             check("the font for titles loads from the app", NSFont(name: Font.titleFamily, size: 20)?.familyName == Font.titleFamily)
