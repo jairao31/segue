@@ -33,10 +33,9 @@ public struct OwnedSongs: Sendable {
         find(link: link, title: title, seconds: seconds) != nil
     }
 
-    /// The Crate's track for a song from a search.
-    public func track(for song: FoundSong) -> UUID? {
-        (find(link: song.link.absoluteString, title: song.fullName, seconds: song.seconds)
-            ?? find(link: "", title: song.title, seconds: song.seconds))?.track
+    /// The Crate's track that makes `contains` true, when the Crate has one.
+    public func track(link: String, title: String, seconds: Int?) -> UUID? {
+        find(link: link, title: title, seconds: seconds)?.track
     }
 
     private func find(link: String, title: String, seconds: Int?) -> Copy? {

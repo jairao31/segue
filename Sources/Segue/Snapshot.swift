@@ -97,12 +97,14 @@ enum Snapshot {
                 model.sidebar = .home
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                    model.duplicatePrompt = AppModel.DuplicatePrompt(total: 1, duplicates: 1, firstTitle: "Neon Harbour", folder: "Segue")
-                    try? await Task.sleep(for: .seconds(1))
-                    let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-                    capture(to: "\(dir)/duplicate-alert-\(mode).png", window: main)
-                    model.duplicatePrompt = nil
-                    try? await Task.sleep(for: .seconds(0.6))
+                    for (name, place) in [("duplicate-alert", nil), ("duplicate-elsewhere", "House")] as [(String, String?)] {
+                        model.duplicatePrompt = AppModel.DuplicatePrompt(total: 1, duplicates: 1, firstTitle: "Neon Harbour", folder: "Segue", place: place)
+                        try? await Task.sleep(for: .seconds(1))
+                        let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                        capture(to: "\(dir)/\(name)-\(mode).png", window: main?.attachedSheet ?? main)
+                        model.duplicatePrompt = nil
+                        try? await Task.sleep(for: .seconds(0.6))
+                    }
                 }
             }
             if only == nil || only?.contains("tidy-sheet") == true {

@@ -75,7 +75,7 @@ final class Composer {
     private(set) var lookup: Lookup = .idle {
         didSet {
             if case .playlist(_, let info) = lookup { selection = ItemSelection(entries: info.entries) }
-            if case .songs(_, let songs) = lookup { ownedSongs = findOwned?(songs) ?? [:] } else { ownedSongs = [:] }
+            if case .songs = lookup { foundAt = .now }
             chosenSongs = []
         }
     }
@@ -85,9 +85,8 @@ final class Composer {
 
     /// Which found songs are ticked, by `FoundSong.id`.
     private(set) var chosenSongs: Set<String> = []
-    /// Found songs that are in the Crate: `FoundSong.id` to `Track.uuid`.
-    private(set) var ownedSongs: [String: UUID] = [:]
-    @ObservationIgnored var findOwned: (([FoundSong]) -> [String: UUID])?
+    /// When the results came. Rows show downloads made since then, and nothing about older ones.
+    private(set) var foundAt = Date.distantPast
     /// Answers a search with YouTube Music's own JSON. Nil goes to the internet; the self-test swaps in a fake.
     @ObservationIgnored var searchPage: (@Sendable (String) async -> Data?)?
     /// Bumps when the Search command wants the field focused.

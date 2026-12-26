@@ -500,7 +500,6 @@ enum SelfTest {
             func results() -> [FoundSong] { if case .songs(_, let songs) = composer.lookup { songs } else { [] } }
             _ = await waitUntil(10) { !results().isEmpty }
             check("a search lists songs with artist, album and length", results().count == 3 && results().first?.artist == "New Artist" && results().first?.album == "Album" && results().first?.seconds == 200)
-            check("a found song that is in the Crate is marked", composer.ownedSongs == ["stubsearch2": owned?.uuid ?? UUID()], "\(composer.ownedSongs)")
             check("Download waits for a tick", !composer.canDownload)
             let had = Set(((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).map(\.uuid))
             func fresh() -> [Download] { ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { !had.contains($0.uuid) } }
@@ -517,6 +516,14 @@ enum SelfTest {
             model.download(results()[0])
             check("a song that is here already asks first", fresh().count == 2 && model.duplicatePrompt?.isSingle == true)
             model.cancelDuplicates()
+            model.download(results()[1])
+            let place = owned.map { URL(fileURLWithPath: $0.path).deletingLastPathComponent().lastPathComponent }
+            check("a song in another folder asks first and names the folder", fresh().count == 2 && place != nil && model.duplicatePrompt?.place == place && model.duplicatePrompt?.track == owned?.uuid, "\(String(describing: model.duplicatePrompt))")
+            model.showDuplicateInCrate()
+            check("Show in Crate downloads nothing and selects the copy", fresh().count == 2 && model.duplicatePrompt == nil && model.crateSelection == owned?.uuid && results().count == 3)
+            model.download(results()[1])
+            model.resolveDuplicates(.skip)
+            check("Skip downloads nothing and the results stay", fresh().count == 2 && results().count == 3)
             model.asksAboutDuplicates = asks
             composer.text = "another song"
             check("results stay while the next search is typed", results().count == 3 && composer.needsSearch)

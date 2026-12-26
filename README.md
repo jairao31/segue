@@ -26,7 +26,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 ## What it does
 
 **Get Music**
-- Search YouTube Music by song or artist, see which songs you already have, and download one or several from the results.
+- Search YouTube Music by song or artist, and download one or several from the results. Segue asks first when you already have a song, and says which folder it is in.
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
@@ -67,7 +67,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 | Get Music | Crate and Mix Finder |
 | --- | --- |
-| ![Songs found on YouTube Music, each with a Download button, and one that is in the Crate already](docs/images/get-music.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
+| ![Songs found on YouTube Music, each with a Download button](docs/images/get-music.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
 
 | Change a deck's track | Edit several tracks |
 | --- | --- |

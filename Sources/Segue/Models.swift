@@ -329,7 +329,6 @@ final class AppModel {
         self.container = container
         self.tools = tools
         composer.tools = tools
-        composer.findOwned = { [weak self] in self?.crateTracks(for: $0) ?? [:] }
         player.waves = waves
         engine.onChange = { [weak self] in self?.pump() }
         engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
@@ -392,7 +391,11 @@ final class AppModel {
         /// A name to show when only one item is involved.
         let firstTitle: String
         var isSingle: Bool { total == 1 }
+        /// The Save folder's name.
         var folder: String
+        /// The Crate's copy of a single song in another folder, and that folder's name.
+        var track: UUID?
+        var place: String?
     }
 
     enum DuplicateChoice { case replace, keepBoth, skip }
@@ -408,6 +411,8 @@ final class AppModel {
         let thumbnail: URL?
         let duration: Int?
         let position: Int
+        /// The title without the artist, when a search told them apart.
+        var shortTitle: String?
     }
 
     private struct PendingStart {
@@ -433,12 +438,6 @@ final class AppModel {
             owned.add(artist: track.artist, title: track.title, seconds: track.durationSeconds, track: track.uuid)
         }
         return owned
-    }
-
-    /// The Crate's tracks for songs from a search, by `FoundSong.id`.
-    private func crateTracks(for songs: [FoundSong]) -> [String: UUID] {
-        let owned = owned(in: [])
-        return songs.reduce(into: [:]) { $0[$1.id] = owned.track(for: $1) }
     }
 
     /// Takes waiting songs off the list when they are on this Mac already, or are waiting twice. Returns how many.
@@ -479,6 +478,7 @@ final class AppModel {
         for (index, candidate) in candidates.enumerated() {
             let link = candidate.url.absoluteString
             if !seen.insert(link).inserted || owned.contains(link: link, title: candidate.title, seconds: candidate.duration)
+                || candidate.shortTitle.map({ owned.contains(link: link, title: $0, seconds: candidate.duration) }) == true
                 || onDisk.existing(title: candidate.title) != nil {
                 found.insert(index)
             }
@@ -493,12 +493,33 @@ final class AppModel {
         let start = PendingStart(candidates: candidates, duplicates: duplicates, options: options, square: square, batchTitle: batchTitle, keepsField: keepsField)
         guard !duplicates.isEmpty else { return queue(start, choice: .keepBoth) }
         pending = start
-        duplicatePrompt = DuplicatePrompt(
+        var prompt = DuplicatePrompt(
             total: candidates.count, duplicates: duplicates.count,
             firstTitle: candidates[duplicates.min()!].title,
             folder: Preferences.saveFolder.lastPathComponent
         )
+        if candidates.count == 1, let copy = crateCopy(of: candidates[0]) {
+            let folder = URL(fileURLWithPath: copy.path).deletingLastPathComponent()
+            if folder.standardizedFileURL.path != Preferences.saveFolder.standardizedFileURL.path {
+                prompt.track = copy.uuid
+                prompt.place = folder.lastPathComponent
+            }
+        }
+        duplicatePrompt = prompt
         return []
+    }
+
+    private func crateCopy(of candidate: Candidate) -> Track? {
+        let owned = owned(in: []), link = candidate.url.absoluteString
+        return [candidate.title, candidate.shortTitle].lazy.compactMap { $0 }
+            .compactMap { owned.track(link: link, title: $0, seconds: candidate.duration) }.first.flatMap { track($0) }
+    }
+
+    /// Leaves the download and shows the copy that is here already.
+    func showDuplicateInCrate() {
+        let copy = duplicatePrompt?.track.flatMap { track($0) }
+        cancelDuplicates()
+        if let copy { showInCrate(copy) }
     }
 
     /// The person's answer to the duplicate alert. Cancel is `cancelDuplicates()`.
@@ -590,7 +611,7 @@ final class AppModel {
     func downloadFound(_ songs: [FoundSong]) -> [Download] {
         let candidates = songs.enumerated().map {
             Candidate(url: $0.element.link, title: $0.element.fullName, thumbnail: $0.element.cover,
-                      duration: $0.element.seconds, position: $0.offset)
+                      duration: $0.element.seconds, position: $0.offset, shortTitle: $0.element.title)
         }
         return begin(candidates, options: composer.options, square: true, batchTitle: nil, keepsField: true)
     }

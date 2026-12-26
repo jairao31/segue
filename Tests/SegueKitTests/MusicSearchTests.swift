@@ -52,9 +52,9 @@ struct MusicSearchTests {
         var owned = OwnedSongs()
         owned.add(link: "https://www.youtube.com/watch?v=abcdef1", track: byLink)
         owned.add(artist: "Nova", title: "Drive", seconds: 200, track: byName)
-        #expect(owned.track(for: FoundSong(id: "abcdef1", title: "Other")) == byLink)
-        #expect(owned.track(for: FoundSong(id: "abcdef2", title: "Drive", artist: "Nova", seconds: 201)) == byName)
-        #expect(owned.track(for: FoundSong(id: "abcdef3", title: "Drive", artist: "Nova", seconds: 380)) == nil)
-        #expect(owned.track(for: FoundSong(id: "abcdef4", title: "Drive")) == nil)
+        #expect(owned.track(link: "https://www.youtube.com/watch?v=abcdef1", title: "Other", seconds: nil) == byLink)
+        #expect(owned.track(link: "https://www.youtube.com/watch?v=abcdef2", title: "Nova - Drive", seconds: 201) == byName)
+        #expect(owned.track(link: "https://www.youtube.com/watch?v=abcdef3", title: "Nova - Drive", seconds: 380) == nil)
+        #expect(owned.track(link: "https://www.youtube.com/watch?v=abcdef4", title: "Drive", seconds: nil) == nil)
     }
 }

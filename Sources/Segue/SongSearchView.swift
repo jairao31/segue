@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 import SegueKit
 
-/// The songs YouTube Music found. Each row downloads its song and then leads to it in the Crate.
+/// The songs YouTube Music found, as it lists them. Each row downloads its song and then leads to it in the Crate.
+/// Songs that are on this Mac already look like any other: Download asks about them.
 struct SongSearchView: View {
     @Environment(AppModel.self) private var model
     let query: String
@@ -30,12 +31,13 @@ struct SongSearchView: View {
         }
     }
 
-    /// The newest download of each song.
+    /// The newest download of each song: one that is running, or one made from these results.
     private var latestDownloads: [String: Download] {
         let links = Set(songs.map(\.link.absoluteString))
         var latest: [String: Download] = [:]
         // The list comes newest first.
-        for item in downloads where links.contains(item.urlString) && !item.isOldVideo && latest[item.urlString] == nil {
+        for item in downloads where links.contains(item.urlString) && !item.isOldVideo && latest[item.urlString] == nil
+            && (item.state.isActive || item.createdAt >= model.composer.foundAt) {
             latest[item.urlString] = item
         }
         return latest
@@ -48,12 +50,9 @@ private struct SongRow: View {
     let download: Download?
 
     private var finished: Download? { download.flatMap { $0.state == .done && $0.fileExists ? $0 : nil } }
-    /// The Crate holds this song already.
-    private var ownedTrack: Track? { model.composer.ownedSongs[song.id].flatMap { model.track($0) } }
 
     var body: some View {
-        let track = ownedTrack
-        let has = finished != nil || track != nil
+        let has = finished != nil
         let free = !has && download?.state.isActive != true
         HStack(spacing: Space.md) {
             Button { model.composer.toggleSong(song.id) } label: {
@@ -80,11 +79,11 @@ private struct SongRow: View {
             .allowsHitTesting(free)
             .help([song.title, details].filter { !$0.isEmpty }.joined(separator: "\n"))
             .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
-            action(track).frame(width: 112, alignment: .trailing)
+            action.frame(width: 112, alignment: .trailing)
         }
         .padding(.vertical, Space.xs)
         .contextMenu {
-            if let track { Button("Show in Crate") { model.showInCrate(track) } }
+            if let finished { Button("Show in Crate") { Task { await model.showInCrate(finished) } } }
             Button(has ? "Download Again" : "Download") { model.download(song) }.disabled(download?.state.isActive == true)
             Divider()
             Button("Open in YouTube Music") { NSWorkspace.shared.open(song.musicLink) }
@@ -100,7 +99,7 @@ private struct SongRow: View {
     @ViewBuilder private func mark(has: Bool) -> some View {
         let on = model.composer.chosenSongs.contains(song.id)
         if has {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("On this Mac")
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Downloaded")
         } else {
             Image(systemName: on ? "checkmark.square.fill" : "square")
                 .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
@@ -108,7 +107,7 @@ private struct SongRow: View {
         }
     }
 
-    @ViewBuilder private func action(_ track: Track?) -> some View {
+    @ViewBuilder private var action: some View {
         if let download, download.state.isActive {
             HStack(spacing: Space.sm) {
                 Text(progress(download)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
@@ -117,9 +116,6 @@ private struct SongRow: View {
         } else if let finished {
             Button("Show in Crate") { Task { await model.showInCrate(finished) } }
                 .controlSize(.small).help("Select this track in the Crate and see what mixes with it")
-        } else if let track {
-            Button("Show in Crate") { model.showInCrate(track) }
-                .controlSize(.small).help("You have this song. Select it in the Crate and see what mixes with it")
         } else if let download, download.state == .failed {
             Button("Retry", systemImage: "exclamationmark.triangle") { model.retry(download) }
                 .controlSize(.small).help(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)

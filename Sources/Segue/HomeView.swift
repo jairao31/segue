@@ -165,8 +165,13 @@ struct HomeView: View {
             isPresented: Binding(get: { model.duplicatePrompt != nil }, set: { if !$0 { model.cancelDuplicates() } }),
             presenting: model.duplicatePrompt
         ) { prompt in
-            Button("Keep Both") { model.resolveDuplicates(.keepBoth) }
-            Button("Replace", role: .destructive) { model.resolveDuplicates(.replace) }
+            if prompt.place != nil {
+                Button("Download Again") { model.resolveDuplicates(.keepBoth) }
+                Button("Show in Crate") { model.showDuplicateInCrate() }
+            } else {
+                Button("Keep Both") { model.resolveDuplicates(.keepBoth) }
+                Button("Replace", role: .destructive) { model.resolveDuplicates(.replace) }
+            }
             if prompt.isSingle {
                 Button("Skip", role: .cancel) { model.resolveDuplicates(.skip) }
             } else {
@@ -174,9 +179,9 @@ struct HomeView: View {
                 Button("Cancel", role: .cancel) { model.cancelDuplicates() }
             }
         } message: { prompt in
-            Text(prompt.isSingle
+            Text(prompt.place.map { "It is in your “\($0)” folder. Download it again to save another copy in “\(prompt.folder)”." } ?? (prompt.isSingle
                  ? "Keep Both: download it again.\nReplace: a file with the same name in “\(prompt.folder)” goes to the Trash.\nSkip: download nothing."
-                 : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash.")
+                 : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash."))
         }
         .sheet(isPresented: $model.showsBatch) { BatchImport() }
         .navigationTitle("Get Music")
