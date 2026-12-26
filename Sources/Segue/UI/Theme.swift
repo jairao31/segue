@@ -29,6 +29,8 @@ struct Theme: Identifiable, Hashable {
     /// Accent-colored text and symbols on a plain or tinted background: the
     /// deep shade in light mode, the light shade in dark mode, so both read.
     var accentText: Color { shades.map { Color(light: $0.deep, dark: $0.light) } ?? .accentColor }
+    /// A small mark on a shape in the text color, which is dark in light mode and light in dark mode.
+    var accentOnInk: Color { shades.map { Color(light: $0.base, dark: $0.deep) } ?? .accentColor }
     /// Text and symbols on an accent fill.
     var onAccent: Color { darkText ? Color(hex: 0x16161C) : .white }
 
@@ -114,6 +116,7 @@ final class ThemeStore {
 enum Palette {
     static var accent: Color { ThemeStore.shared.theme.accent }
     static var accentText: Color { ThemeStore.shared.theme.accentText }
+    static var accentOnInk: Color { ThemeStore.shared.theme.accentOnInk }
     static var onAccent: Color { ThemeStore.shared.theme.onAccent }
 }
 

@@ -841,6 +841,18 @@ UX:
 - Access: VoiceOver "Folder, House Music"
 Status: done
 
+### S-075 Recognize Segue in the Dock and in its window
+As the user, I find Segue by its jog wheel: in the Dock, in the sidebar and in Settings > About.
+Screens: studio-dark.png, settings-about-dark.png
+Depends: none
+Acceptance:
+- [snap] The icon is a flat wheel with an orange dot on black. It reads at 16 pt, tinted and clear (`tools/icon_review.sh`).
+- [snap] The sidebar shows the wheel and "segue" in one weight, in light and dark.
+- [snap] The wheel's dot has the key color of the song that plays.
+UX:
+- Access: VoiceOver "Segue"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

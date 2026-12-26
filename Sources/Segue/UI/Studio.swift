@@ -52,10 +52,7 @@ struct SideRail: View {
                 .frame(height: Shell.barHeight).background { WindowHandle() }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
-                HStack(spacing: Space.sm) {
-                    Image(systemName: "waveform").font(.title.bold()).foregroundStyle(Palette.accentText)
-                    Text("segue").font(.system(size: 28, weight: .black, design: .rounded)).tracking(-1.4)
-                }.padding(.leading, Space.md)
+                Wordmark(letters: Space.xl).padding(.leading, Space.md)
                 group("Workspace", [.studio, .home, .crate], due)
                 group("On the decks", [.practice, .playlists, .sets, .review, .learn], due)
                 VStack(alignment: .leading, spacing: 0) {

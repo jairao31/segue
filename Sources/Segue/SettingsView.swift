@@ -161,7 +161,7 @@ struct AboutSettings: View {
             HStack(spacing: Space.md) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("Segue").font(.title2.bold())
+                    Wordmark(letters: Space.lg, showsWheel: false)
                     Text("Version \(info?["CFBundleShortVersionString"] as? String ?? "0.1")")
                         .foregroundStyle(.secondary)
                 }
