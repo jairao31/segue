@@ -73,6 +73,14 @@ enum Snapshot {
                         try? await Task.sleep(for: .seconds(0.8))
                         capture(to: "\(dir)/suggestions-offline-\(mode).png")
                         model.suggestions.setForTesting(sampleShelves)
+                        if let song = sampleShelves.first?.songs[1] {
+                            for (name, state) in [("song-playing", SongPreview.State.playing), ("song-unplayable", .failed("Unable to play this song. Check your internet connection and try again."))] {
+                                model.songPreview.setForTesting(song, state, time: 74)
+                                try? await Task.sleep(for: .seconds(0.8))
+                                capture(to: "\(dir)/\(name)-\(mode).png")
+                            }
+                            model.songPreview.close()
+                        }
                     }
                     if page == .learn {
                         for section in [LearnSection.drills, .glossary] {

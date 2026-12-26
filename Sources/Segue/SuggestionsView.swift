@@ -75,21 +75,15 @@ private struct SongCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            AsyncImage(url: song.cover) { image in
-                image.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                DrawnCover(title: song.title, size: Self.width)
-            }
-            .frame(width: Self.width, height: Self.width)
-            .clipShape(.rect(cornerRadius: Space.md))
+            PlayableCover(song: song, size: Self.width)
             .overlay(alignment: .bottomTrailing) {
                 if let seconds = song.seconds {
                     Text(StatusText.duration(seconds)).font(.caption.monospacedDigit())
                         .padding(.horizontal, Space.sm).padding(.vertical, Space.xs)
                         .background(.regularMaterial, in: .capsule).padding(Space.sm)
+                        .allowsHitTesting(false)
                 }
             }
-            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(song.title).fontWeight(.medium).lineLimit(1)
                 Text(song.artist.isEmpty ? " " : song.artist).font(.callout).foregroundStyle(.secondary).lineLimit(1)

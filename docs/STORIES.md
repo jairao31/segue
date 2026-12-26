@@ -708,6 +708,21 @@ UX:
 - Words: "Picked for You", "More Like “x”"
 Status: done
 
+### S-067 Play a song before I download it
+As the user, I click the cover of a suggested or found song to hear it, so I only download what I like.
+Screens: song-playing-light.png, song-playing-dark.png, song-unplayable-light.png, song-search-light.png
+Depends: S-064, S-066
+Acceptance:
+- [unit] The stream's address and length are read from the Downloader's answer.
+- [self] A click plays, a second click pauses, the end stops. Nothing is saved. A song that cannot play says why.
+- [snap] The cover shows play, pause or a spinner. The bar has the position, volume and Download.
+UX:
+- Flow: click a cover -> spinner -> song plays, bar at the bottom -> drag to a drop -> Download, or click another cover. Space pauses, Option-Command-Period closes
+- Surface: the bar where the Crate's player sits. Only one song plays at a time
+- States: spinner while it loads; "Unable to play this song. Check your internet connection and try again."
+- Access: every cover is a button named "Play <title>"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

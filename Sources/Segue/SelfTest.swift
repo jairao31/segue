@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import SwiftData
 import SegueKit
@@ -580,6 +581,37 @@ enum SelfTest {
             model.composer.options = kept
             suggestions.answer = nil
             suggestions.setForTesting([])
+        }
+
+        // S-067 play a song before downloading it
+        do {
+            let preview = model.songPreview, song = FoundSong(id: "stubplay001", title: "Heard First", artist: "New Artist", seconds: 2)
+            let before = tracks().count, rows = (try? model.context.fetchCount(FetchDescriptor<Download>())) ?? 0
+            preview.toggle(song)
+            check("a song that is on its way says so", preview.state(of: song) == .loading)
+            _ = await waitUntil(10) { preview.state != .loading }
+            check("a song that cannot play says why", { if case .failed = preview.state { true } else { false } }(), "\(preview.state)")
+            let file = URL(fileURLWithPath: "/tmp/Segue-preview-test.wav")
+            do {
+                let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+                let audio = try AVAudioFile(forWriting: file, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+                let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100 * 4)!
+                silence.frameLength = silence.frameCapacity
+                try audio.write(from: silence)
+            } catch { check("the test sound is made", false, "\(error)") }
+            setenv("SEGUE_STUB_STREAM", file.absoluteString, 1)
+            preview.toggle(song)
+            _ = await waitUntil(10) { preview.state == .playing }
+            check("a song plays before it is downloaded, with YouTube's length", preview.state == .playing && preview.duration == 2, "\(preview.state) \(preview.duration)")
+            preview.toggle(song)
+            check("a second click pauses", preview.state == .paused && preview.song == song)
+            preview.toggle()
+            _ = await waitUntil(8) { preview.state == .paused }
+            check("a song stops at its end and can start again", preview.state == .paused && preview.time == 0, "\(preview.state) \(preview.time)")
+            preview.close()
+            check("playing saves nothing", preview.song == nil && tracks().count == before && ((try? model.context.fetchCount(FetchDescriptor<Download>())) ?? 0) == rows)
+            unsetenv("SEGUE_STUB_STREAM")
+            try? FileManager.default.removeItem(at: file)
         }
 
         // S-031 and S-032 filters and wheel

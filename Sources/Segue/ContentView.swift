@@ -29,7 +29,7 @@ struct ContentView: View {
                         case .playlists: PlaylistsView()
                         }
                     }
-                    .safeAreaInset(edge: .bottom, spacing: 0) { MonitorBar(player: model.player) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { MonitorBar(player: model.player); PreviewBar() } }
                     .background(StudioStyle.floor.ignoresSafeArea())
                     // Pages are narrower than the window, so the toolbar's own background would show as a band.
                     .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)

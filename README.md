@@ -26,6 +26,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 ## What it does
 
 **Get Music**
+- Click a cover to hear a song before you download it, in For You and in search results.
 - Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
 - Search YouTube Music by song or artist, and download one or several from the results. Segue asks first when you already have a song, and says which folder it is in.
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).

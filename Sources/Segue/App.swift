@@ -84,9 +84,12 @@ struct SegueApp: App {
             CommandMenu("Studio") {
                 Button("Play or Pause") {
                     if let field = NSApp.keyWindow?.firstResponder as? NSTextView, field.isEditable { field.insertText(" ", replacementRange: field.selectedRange()); return }
-                    if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
+                    if model.songPreview.song != nil { model.songPreview.toggle() }
+                    else if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
                     else { model.player.toggle() }
                 }.keyboardShortcut(.space, modifiers: [])
+                Button("Stop Playing Before Download") { model.songPreview.close() }
+                    .keyboardShortcut(".", modifiers: [.command, .option]).disabled(model.songPreview.song == nil)
                 Button("Previous Phrase") { model.player.skipPhrase(-1) }
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
                 Button("Next Phrase") { model.player.skipPhrase(1) }

@@ -247,6 +247,8 @@ final class AppModel {
     /// Which part of Get Music is open, below the search field.
     var musicTab: MusicTab = .forYou
     let suggestions = Suggestions()
+    /// Plays found songs before they are downloaded.
+    let songPreview = SongPreview()
 
     // MARK: Crate state (the logic is in Crate.swift)
 
@@ -340,6 +342,9 @@ final class AppModel {
         self.tools = tools
         composer.tools = tools
         player.waves = waves
+        songPreview.tools = tools
+        songPreview.onStart = { [weak self] in self?.player.close() }
+        player.onStart = { [weak self] in self?.songPreview.close() }
         engine.onChange = { [weak self] in self?.pump() }
         engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
         engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }

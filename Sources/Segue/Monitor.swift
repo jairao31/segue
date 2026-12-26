@@ -90,6 +90,8 @@ nonisolated struct Envelope: Sendable {
     private var audio: AVAudioPlayer?
     private var clock: Task<Void, Never>?
     var waves = Waves()
+    /// Runs when a track is loaded, so two songs never play together.
+    @ObservationIgnored var onStart: (() -> Void)?
     private(set) var track: Track?
     var id: UUID? { track?.uuid }
     private(set) var time = 0.0
@@ -106,6 +108,7 @@ nonisolated struct Envelope: Sendable {
         let next = try AVAudioPlayer(contentsOf: url)
         guard next.duration > 0, next.prepareToPlay() else { throw CocoaError(.fileReadCorruptFile) }
         close()
+        onStart?()
         next.enableRate = true
         next.volume = Float(volume)
         audio = next; track = t; duration = next.duration

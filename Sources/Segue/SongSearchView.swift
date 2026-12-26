@@ -56,9 +56,14 @@ private struct SongRow: View {
         let free = !has && download?.state.isActive != true
         HStack(spacing: Space.md) {
             Button { model.composer.toggleSong(song.id) } label: {
+                mark(has: has).frame(width: Space.lg, height: 48).contentShape(.rect)
+            }
+            .buttonStyle(.plain).allowsHitTesting(free)
+            .accessibilityLabel(has ? "Downloaded" : "Choose \(song.title)")
+            .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
+            PlayableCover(song: song, size: 48)
+            Button { model.composer.toggleSong(song.id) } label: {
                 HStack(spacing: Space.md) {
-                    mark(has: has)
-                    Thumbnail(url: song.cover, square: true)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         HStack(spacing: Space.xs) {
                             Text(song.title).fontWeight(.medium).lineLimit(1)
@@ -139,6 +144,7 @@ struct SongMenu: View {
     let download: Download?
 
     var body: some View {
+        Button(model.songPreview.state(of: song) == .playing ? "Pause" : "Play") { model.songPreview.toggle(song) }
         if let download, download.isHere { Button("Show in Crate") { Task { await model.showInCrate(download) } } }
         Button(download?.isHere == true ? "Download Again" : "Download") { model.download(song) }.disabled(download?.state.isActive == true)
         Divider()

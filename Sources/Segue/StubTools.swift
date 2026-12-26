@@ -62,6 +62,12 @@ enum StubTools {
         exit 0;;
       esac
     done
+    for a in "$@"; do
+      case "$a" in *"%(url)s"*)
+        if [ -z "$SEGUE_STUB_STREAM" ]; then echo "ERROR: [youtube] abc: Private video. Sign in if you've been granted access" >&2; exit 1; fi
+        printf '2\t%s\n' "$SEGUE_STUB_STREAM"; exit 0;;
+      esac
+    done
     case "${@: -1}" in https://music.youtube.com/search*)
       if [[ "${@: -1}" == *nothing* ]]; then echo '{"title":"x","entries":[]}'; exit 0; fi
       echo '{"title":"x - songs","entries":[{"id":"stubfound1","title":"Found One","url":"https://music.youtube.com/watch?v=stubfound1"},{"id":"stubfound2","title":"Found Two","url":"https://music.youtube.com/watch?v=stubfound2"}]}'
