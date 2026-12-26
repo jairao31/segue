@@ -86,6 +86,7 @@ struct SegueApp: App {
                     if let field = NSApp.keyWindow?.firstResponder as? NSTextView, field.isEditable { field.insertText(" ", replacementRange: field.selectedRange()); return }
                     if model.songPreview.song != nil { model.songPreview.toggle() }
                     else if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
+                    else if model.player.track == nil { model.playDeck(.a) }
                     else { model.player.toggle() }
                 }.keyboardShortcut(.space, modifiers: [])
                 Button("Stop Playing Before Download") { model.songPreview.close() }
@@ -107,6 +108,12 @@ struct SegueApp: App {
                     .keyboardShortcut("1", modifiers: [.command, .control]).disabled(model.practicePair == nil)
                 Button("Change Deck B…") { model.sidebar = .practice; model.pickingDeck = .b }
                     .keyboardShortcut("2", modifiers: [.command, .control]).disabled(model.practicePair == nil)
+                Button("Put on Deck A") { if let t = model.selectedTrack { model.load(t, on: .a) } }
+                    .keyboardShortcut("a", modifiers: [.command, .control]).disabled(model.selectedTrack == nil)
+                Button("Put on Deck B") { if let t = model.selectedTrack { model.load(t, on: .b) } }
+                    .keyboardShortcut("b", modifiers: [.command, .control]).disabled(model.selectedTrack == nil)
+                Button("Swap Decks") { model.swapDecks() }
+                    .keyboardShortcut("x", modifiers: [.command, .control]).disabled(model.decks.b == nil)
                 Divider()
                 Button("Find Songs in Set…") { model.sidebar = .home; model.findSetSongs() }
                     .keyboardShortcut("f", modifiers: [.command, .option]).disabled(model.setInField == nil)
@@ -275,6 +282,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
+        Self.model?.notePlayed()
+        try? Self.model?.context.save()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
 }

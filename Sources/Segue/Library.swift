@@ -59,7 +59,16 @@ enum MixMode: String, CaseIterable {
 }
 
 extension AppModel {
+    /// Writes down when tracks were played. The database saves it by itself a little later.
+    func notePlayed() {
+        let waiting = played
+        played = [:]
+        for (id, time) in waiting { track(id)?.lastPlayed = time }
+    }
+
     func saveChanges() {
+        notePlayed()
+        refreshDecks()
         do { try context.save() } catch { problem = "Couldn’t save your changes. \(error.localizedDescription)" }
     }
 
@@ -72,9 +81,10 @@ extension AppModel {
     func preview(_ t: Track, at seconds: Double = 0) {
         do {
             try player.load(t, at: seconds)
-            // No save here: saving redraws every list of tracks, which froze the app on a big Crate.
-            // The database saves this by itself a little later.
-            t.lastPlayed = .now
+            // A changed track makes the whole Crate load again, which stops the app for half a second.
+            // So while the Crate is open, the time waits until its page closes or something else is saved.
+            played[t.uuid] = .now
+            if sidebar != .crate { notePlayed() }
         } catch { problem = "Can’t play \(t.title). Check its location and audio format. \(error.localizedDescription)" }
     }
 

@@ -3,13 +3,12 @@ import SwiftUI
 import SegueKit
 
 enum StudioStyle {
-    static let floor = Color(light: 0xF2F2F7, dark: 0x101016)
+    static let floor = Color(light: 0xE9ECF1, dark: 0x0D0E12)
     static let panel = Color(light: 0xFFFFFF, dark: 0x1B1B24)
-    static let rail = Color(light: 0xE9E9F1, dark: 0x15151D)
     static let line = Color.primary.opacity(0.08)
     static let hover = Color.primary.opacity(0.06)
     /// The empty part of a bar.
-    static let track = Color.primary.opacity(0.16)
+    static let track = Light.well
     static let night = [ink, Color(hex: 0x282051), Color(hex: 0x432D83)]
     static let ink = Color(hex: 0x141122)
     static let lilac = Color(hex: 0xB39BFF)
@@ -20,10 +19,6 @@ enum StudioStyle {
 }
 
 extension View {
-    func surface() -> some View {
-        background(StudioStyle.panel, in: .rect(cornerRadius: Space.lg))
-            .overlay { RoundedRectangle(cornerRadius: Space.lg).stroke(StudioStyle.line) }
-    }
     func eyebrow() -> some View {
         font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.6).textCase(.uppercase)
     }
@@ -53,6 +48,7 @@ struct SideRail: View {
     let count: Int
     var body: some View {
         let due = model.duePairs.count
+        VStack(spacing: 0) {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 HStack(spacing: Space.sm) {
@@ -69,7 +65,6 @@ struct SideRail: View {
                 }.padding(.horizontal, Space.md)
             }.padding(Space.md)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 if StubTools.requested && ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil {
                     Text("Preview · Temporary library").font(.caption).foregroundStyle(.secondary)
@@ -77,11 +72,15 @@ struct SideRail: View {
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(Space.xxl)
-            .background(StudioStyle.rail)
-            .overlay(alignment: .top) { Divider() }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xxl).padding(.vertical, Space.lg)
         }
-        .background(StudioStyle.rail.ignoresSafeArea())
+        // A pane of glass that floats in the room, with the window's buttons on it.
+        .background {
+            ZStack {
+                Room()
+                Color.clear.glassEffect(.regular, in: .rect(cornerRadius: Space.xl)).padding(Space.sm)
+            }.ignoresSafeArea()
+        }
         .navigationSplitViewColumnWidth(min: 172, ideal: 200, max: 248)
     }
 
@@ -94,7 +93,7 @@ struct SideRail: View {
                     if page == .crate { model.showCrate() } else { model.sidebar = page }
                 } label: {
                     HStack(spacing: Space.md) {
-                        Image(systemName: page.symbol).frame(width: 16)
+                        Image(systemName: page.symbol).frame(width: 16).foregroundStyle(active ? Palette.accentText : Color.primary)
                         Text(page.title).fontWeight(.semibold)
                         Spacer()
                         let badge = page == .home ? count : page == .practice ? due : 0
@@ -104,8 +103,7 @@ struct SideRail: View {
                         }
                     }
                     .padding(.horizontal, Space.md).frame(height: 36)
-                    .foregroundStyle(active ? Palette.accentText : Color.primary)
-                    .background(active ? Palette.accent.opacity(0.16) : .clear, in: .rect(cornerRadius: Space.sm))
+                    .gel(RoundedRectangle(cornerRadius: Space.md), isShown: active)
                     .contentShape(.rect)
                 }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
             }
@@ -212,12 +210,17 @@ struct StudioView: View {
         let ready = tracks.count > 1, next = next
         let title = !ready ? "Build your Crate" : next?.isDue == true ? "Play this pair again" : "Mix two tracks"
         return ZStack(alignment: .leading) {
-            LinearGradient(colors: StudioStyle.night, startPoint: .leading, endPoint: .trailing)
-            GeometryReader { bounds in
-                RecordArt().frame(width: bounds.size.width * 0.48).frame(maxWidth: .infinity, alignment: .trailing)
-            }.opacity(next == nil ? 1 : 0.5)
+            if let next {
+                LinearGradient(colors: [CamelotColor.rich(next.a.key), CamelotColor.rich(next.b.key)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                HeroSeam(a: next.a, b: next.b)
+            } else {
+                LinearGradient(colors: StudioStyle.night, startPoint: .leading, endPoint: .trailing)
+                GeometryReader { bounds in
+                    RecordArt().frame(width: bounds.size.width * 0.48).frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
             VStack(alignment: .leading, spacing: Space.md) {
-                Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(StudioStyle.aqua)
+                Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(.white.opacity(0.85))
                 Text(title).font(.system(size: 32, weight: .bold)).lineLimit(1).minimumScaleFactor(0.72)
                 if let next, ready {
                     HStack(spacing: Space.lg) {
@@ -235,11 +238,13 @@ struct StudioView: View {
                 } label: {
                     Label(ready ? "Start Practice" : "Add Music", systemImage: ready ? "play.fill" : "plus")
                         .font(.headline).padding(.horizontal, Space.xl).frame(height: 40)
-                        .background(StudioStyle.aqua, in: .capsule).foregroundStyle(StudioStyle.ink)
+                        .foregroundStyle(StudioStyle.ink).gel(tint: .white)
                         .contentShape(.capsule)
                 }.buttonStyle(.plain).padding(.top, Space.xs).help("Open the Practice page (⌘J)")
             }.foregroundStyle(.white).padding(Space.section)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: Space.xl))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: Space.xxl))
+        .overlay { RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
+        .shadow(color: Light.shadow, radius: 16, y: 8)
     }
 
     private func deck(_ track: Track) -> some View {
@@ -254,6 +259,34 @@ struct StudioView: View {
     }
 }
 
+/// The real blend of the pair, once both waveforms are read. It fades out under the words.
+private struct HeroSeam: View {
+    @Environment(AppModel.self) private var model
+    let a: Track
+    let b: Track
+    @State private var waves: (Envelope, Envelope)?
+
+    var body: some View {
+        GeometryReader { bounds in
+            if let waves {
+                SeamDrawing(blend: Decks.blend(a.setItem, b.setItem, waves.0, waves.1, bars: 16), a: waves.0, b: waves.1, keyA: a.key, keyB: b.key, isPlain: true)
+                    .frame(width: bounds.size.width * 0.52, height: bounds.size.height * 0.62)
+                    .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)], startPoint: .leading, endPoint: .trailing) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .opacity(0.72).transition(.opacity)
+            }
+        }
+        .task(id: [a.uuid, b.uuid]) {
+            waves = nil
+            // The page comes first. This also makes Practice open with its waveforms ready.
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, let first = await model.waves.envelope(for: a), !Task.isCancelled,
+                  let second = await model.waves.envelope(for: b), !Task.isCancelled else { return }
+            withAnimation(Light.fade) { waves = (first, second) }
+        }
+    }
+}
+
 /// A track as a large cover. A click shows it in the Crate; the round button plays it.
 private struct TrackCard: View {
     @Environment(AppModel.self) private var model
@@ -264,17 +297,21 @@ private struct TrackCard: View {
         VStack(alignment: .leading, spacing: Space.sm) {
             Cover(track: track, size: 152)
                 .overlay(alignment: .bottomTrailing) {
-                    Button("Play \(track.title)", systemImage: "play.fill") { model.preview(track) }
-                        .buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(Palette.onAccent)
-                        .frame(width: 36, height: 36).background(Palette.accent, in: .circle).contentShape(.circle)
+                    Button { model.preview(track) } label: { PlayDisc { Label("Play \(track.title)", systemImage: "play.fill") } }
+                        .buttonStyle(.plain).labelStyle(.iconOnly)
                         .padding(Space.sm).opacity(hovering ? 1 : 0)
                 }
+                .tilts(size: 152)
             VStack(alignment: .leading, spacing: 0) {
                 Text(track.title).fontWeight(.semibold).help(track.title)
                 Text(track.artist.isEmpty ? "Unknown artist" : track.artist).font(.callout).foregroundStyle(.secondary)
             }.lineLimit(1)
-            Text([track.key?.code, track.bpmValue.map { "\($0.formatted(.number.precision(.fractionLength(0)))) BPM" }].compactMap { $0 }.joined(separator: " · "))
-                .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            HStack(spacing: Space.sm) {
+                if track.key != nil { KeyBadge(key: track.key, unsure: track.keyIsUnsure) }
+                if let bpm = track.bpmValue {
+                    Text("\(bpm.formatted(.number.precision(.fractionLength(0)))) BPM").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }.lineLimit(1)
         }
         .frame(width: 152, alignment: .leading)
         .contentShape(.rect)

@@ -44,24 +44,30 @@ enum Artwork {
 
 /// A track's cover: the picture in the file, or a drawing made from its title when there is none.
 struct Cover: View {
-    let track: Track
-    var size: CGFloat = 40
+    let path: String
+    let title: String
+    let size: CGFloat
     @State private var image: CGImage?
 
+    init(track: Track, size: CGFloat = 40) { self.init(path: track.path, title: track.title, size: size) }
+    init(path: String, title: String, size: CGFloat) { self.path = path; self.title = title; self.size = size }
+
     private var large: Bool { size > 64 }
+    private var radius: CGFloat { large ? Space.md : size > 44 ? Space.sm : Space.sm * 0.75 }
 
     var body: some View {
         ZStack {
-            if let image = image ?? Artwork.cached(track.path, large: large) {
+            if let image = image ?? Artwork.cached(path, large: large) {
                 Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill)
             } else {
-                DrawnCover(title: track.title, size: size)
+                DrawnCover(title: title, size: size)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: large ? Space.md : size > 44 ? Space.sm : Space.sm * 0.75))
+        .clipShape(.rect(cornerRadius: radius))
+        .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.18), lineWidth: 1) }
         .accessibilityHidden(true)
-        .task(id: track.path) { image = await Artwork.load(track.path, large: large) }
+        .task(id: path) { image = await Artwork.load(path, large: large) }
     }
 
 }

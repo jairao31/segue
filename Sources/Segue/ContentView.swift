@@ -5,8 +5,14 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
 
+    @State private var room = CGSize.zero
     @Query private var all: [Download]
     var activeCount: Int { all.filter { $0.state.isActive }.count }
+
+    /// On the Crate the player sits under the list, not over the Mix Finder.
+    private var besideMixFinder: CGFloat {
+        model.sidebar == .crate && model.showsMixFinder && !model.lacksMixFinderRoom ? CrateView.mixFinderWidth : 0
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -29,8 +35,8 @@ struct ContentView: View {
                         case .playlists: PlaylistsView()
                         }
                     }
-                    .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { SaveNoticeBar(); MonitorBar(player: model.player); PreviewBar() } }
-                    .background(StudioStyle.floor.ignoresSafeArea())
+                    .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { SaveNoticeBar(); MonitorBar(); PreviewBar() }.padding(.trailing, besideMixFinder) }
+                    .background { Room().ignoresSafeArea() }
                     // Pages are narrower than the window, so the toolbar's own background would show as a band.
                     .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                     .scrollEdgeEffectStyle(.soft, for: .top)
@@ -40,6 +46,7 @@ struct ContentView: View {
                 .sheet(isPresented: $model.showsBatchEditor) { BatchEditor() }
                 .sheet(item: $model.pickingDeck) { TrackPicker(job: .deck($0)) }
                 .sheet(item: $model.goodMixFor) { TrackPicker(job: .goodMix($0)) }
+                .background { DeckWatcher() }
                 .modifier(PlaylistNamePrompt())
                 .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet() }
                 .alert("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
@@ -49,6 +56,8 @@ struct ContentView: View {
                 }
             }
         }
+        .environment(\.roomSize, room)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 980 } action: { model.isNarrow = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { model.lacksMixFinderRoom = $0 }
         .task {
@@ -62,6 +71,15 @@ struct ContentView: View {
             RealCheck.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
+    }
+}
+
+/// Keeps the decks up to date. On its own, so a new song does not draw the whole window again.
+private struct DeckWatcher: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Color.clear.accessibilityHidden(true)
+            .onChange(of: [model.player.id, model.practicePair?.0, model.practicePair?.1], initial: true) { model.refreshDecks() }
     }
 }
 
@@ -109,7 +127,7 @@ struct SetupView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
             Button("Retry") { Task { await model.tools.retry() } }
-                .buttonStyle(.borderedProminent)
+                .mainAction()
                 .keyboardShortcut(.defaultAction)
         }
     }

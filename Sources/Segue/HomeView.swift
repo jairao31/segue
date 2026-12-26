@@ -254,7 +254,7 @@ struct ComposerView: View {
             }
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.md)
-            .background(.background, in: .rect(cornerRadius: Space.md))
+            .background(StudioStyle.track, in: .rect(cornerRadius: Space.md))
             .gridProbe("link-field", area: "home", edge: nil)
             lookup
             controls
@@ -342,11 +342,11 @@ struct ComposerView: View {
     @ViewBuilder private var actions: some View {
         if model.composer.needsSearch {
             Button("Search", systemImage: "magnifyingglass") { model.composer.lookUpNow() }
-                .buttonStyle(.borderedProminent)
+                .mainAction()
                 .help("Find songs on YouTube Music (↩)")
         } else {
             Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
-                .buttonStyle(.borderedProminent)
+                .mainAction()
                 .disabled(!model.composer.canDownload)
                 .help(downloadHelp)
         }
@@ -576,7 +576,7 @@ struct PlaylistSheet: View {
                 }
                 .help("Queue every song in the playlist")
                 Button("Download Selected (\(composer.selection.count))") { start(all: false) }
-                    .buttonStyle(.borderedProminent)
+                    .mainAction()
                     .keyboardShortcut(.defaultAction)
                     .disabled(composer.selection.count == 0)
                     .help("Queue only the ticked \(noun()) (↩)")

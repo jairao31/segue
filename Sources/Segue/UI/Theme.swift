@@ -1,8 +1,9 @@
 import AppKit
 import Observation
 import SwiftUI
+import SegueKit
 
-/// One accent color in three shades. Everything else is Apple's look.
+/// One accent color in three shades. By default it is the key color of the song on Deck A.
 /// People pick the accent in Settings > Appearance (AppearanceSettings.swift).
 /// Light and dark mode follow the Mac: there is no app-specific mode setting.
 ///   APP_ACCENT=mint Segue     run with another accent, to compare
@@ -20,10 +21,11 @@ struct Theme: Identifiable, Hashable {
     /// Text on the accent: white, or dark ink for bright accents like yellow.
     var darkText = false
 
-    /// For `.tint`. nil keeps the system accent.
-    var tint: Color? { shades.map { Color(hex: $0.base) } }
+    /// For `.tint`. nil keeps the system accent. Song colors are pale, so light mode takes the deep shade:
+    /// the system writes button titles in the tint.
+    var tint: Color? { shades.map { id == "song" ? Color(light: $0.deep, dark: $0.base) : Color(hex: $0.base) } }
     /// The flat accent color.
-    var accent: Color { tint ?? .accentColor }
+    var accent: Color { shades.map { Color(hex: $0.base) } ?? .accentColor }
     /// Accent-colored text and symbols on a plain or tinted background: the
     /// deep shade in light mode, the light shade in dark mode, so both read.
     var accentText: Color { shades.map { Color(light: $0.deep, dark: $0.light) } ?? .accentColor }
@@ -31,6 +33,7 @@ struct Theme: Identifiable, Hashable {
     var onAccent: Color { darkText ? Color(hex: 0x16161C) : .white }
 
     static let all: [Theme] = [
+        Theme(id: "song", name: "Song", shades: nil),
         Theme(id: "system", name: "System", shades: nil),
         Theme(id: "blue", name: "Blue", shades: .init(light: 0x7CC0FF, base: 0x0A84FF, deep: 0x0064D2)),
         Theme(id: "indigo", name: "Indigo", shades: .init(light: 0xA5ADFF, base: 0x5E6AD2, deep: 0x4650B8)),
@@ -51,9 +54,17 @@ struct Theme: Identifiable, Hashable {
 final class ThemeStore {
     static let shared = ThemeStore()
 
-    /// The accent the app ships with. Keep "system", so the app follows the
-    /// accent people chose for their Mac.
-    static let defaultID = "system"
+    /// The accent the app ships with: the color of the song on Deck A.
+    static let defaultID = "song"
+
+    /// The keys on the decks. They light the window, and Deck A gives "Song" its accent.
+    private(set) var deckA: CamelotKey?
+    private(set) var deckB: CamelotKey?
+
+    func setDecks(_ a: CamelotKey?, _ b: CamelotKey?) {
+        if a != deckA { deckA = a }
+        if b != deckB { deckB = b }
+    }
 
     /// The app's brand color, or nil. Like Apple's own apps, the brand shows
     /// only while the Mac's accent is Multicolor (System Settings >
@@ -62,14 +73,22 @@ final class ThemeStore {
     static let brand: Theme? = Theme.all.first { $0.id == "violet" }
 
     var themeID: String {
-        didSet { UserDefaults.standard.set(themeID, forKey: "appearance.accent") }
+        didSet { UserDefaults.standard.set(themeID, forKey: Self.key) }
     }
+
+    /// The glass look has its own choice, so everyone sees the song colors first.
+    private static let key = "appearance.glassAccent"
 
     /// True while the Mac's accent is Multicolor.
     private(set) var macIsMulticolor = ThemeStore.readMulticolor()
 
     var theme: Theme {
         let chosen = Theme.all.first { $0.id == themeID } ?? Theme.all[0]
+        if chosen.id == "song" {
+            guard let deckA else { return Theme(id: "song", name: "Song", shades: Self.brand?.shades) }
+            let color = KeyColor.of(deckA)
+            return Theme(id: "song", name: "Song", shades: .init(light: color.light, base: color.base, deep: color.deep), darkText: true)
+        }
         if chosen.id == "system", macIsMulticolor, let brand = Self.brand {
             return Theme(id: "system", name: "System", shades: brand.shades, darkText: brand.darkText)
         }
@@ -78,7 +97,7 @@ final class ThemeStore {
 
     private init() {
         themeID = ProcessInfo.processInfo.environment["APP_ACCENT"]
-            ?? UserDefaults.standard.string(forKey: "appearance.accent") ?? Self.defaultID
+            ?? UserDefaults.standard.string(forKey: Self.key) ?? Self.defaultID
         NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.macIsMulticolor = ThemeStore.readMulticolor() }
@@ -130,6 +149,17 @@ extension Color {
             case .accessibilityHighContrastDarkAqua: NSColor(hex: highContrastDark ?? dark)
             default: NSColor(hex: light)
             }
+        })
+    }
+}
+
+extension Color {
+    /// Black or white at some strength, for light that falls on glass. The first pair is for light mode.
+    init(lightMode: (white: CGFloat, alpha: CGFloat), darkMode: (white: CGFloat, alpha: CGFloat)) {
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let pick = dark ? darkMode : lightMode
+            return NSColor(white: pick.white, alpha: pick.alpha)
         })
     }
 }

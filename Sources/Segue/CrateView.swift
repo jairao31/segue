@@ -40,7 +40,7 @@ struct CrateView: View {
         })
     }
 
-    private static let mixFinderWidth = Space.margin * 20
+    static let mixFinderWidth = Space.margin * 20
 
     var body: some View {
         @Bindable var model = model
@@ -230,7 +230,7 @@ struct CrateView: View {
                     .monospacedDigit()
             }
             .width(min: 56, ideal: 60, max: 72).customizationID("bpm")
-            TableColumn("Energy", value: \.energy) { EnergyMeter(value: $0.energy) }
+            TableColumn("Energy", value: \.energy) { EnergyMeter(value: $0.energy, key: $0.key) }
                 .width(min: 72, ideal: 76, max: 88).customizationID("energy")
             TableColumn("Time", value: \.durationSeconds) { track in
                 Text(Duration.seconds(track.durationSeconds).formatted(.time(pattern: .minuteSecond)))
@@ -263,6 +263,8 @@ struct CrateView: View {
                 }
             } else if let track = chosen.first {
                 Button("Play") { model.preview(track) }
+                Button("Put on Deck A") { model.load(track, on: .a) }
+                Button("Put on Deck B") { model.load(track, on: .b) }
                 Button("Review audio") { model.openReview(track) }
                 Button("Edit Track…") { model.editingTrack = track }
                 Button(track.favourite ? "Unfavourite" : "Favourite") { track.favourite.toggle(); model.saveChanges() }
@@ -290,6 +292,7 @@ struct CrateView: View {
         .onChange(of: model.crateSelection) { if model.crateSelection != nil { multi = []; model.crateMulti = [] } }
         .onDisappear { multi = []; model.crateMulti = [] }
         .scrollContentBackground(.hidden)
+        .alternatingRowBackgrounds(.disabled)
         .overlay {
             if shown.isEmpty {
                 ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
@@ -314,7 +317,15 @@ private struct TitleCell: View {
                         Image(systemName: "play.fill").foregroundStyle(.white).frame(width: 36, height: 36)
                             .background(.black.opacity(0.5), in: .rect(cornerRadius: Space.sm))
                     }
-                }.contentShape(.rect)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if let deck {
+                        Text(deck == .a ? "A" : "B").font(.caption2.bold()).foregroundStyle(StudioStyle.ink)
+                            .frame(width: 16, height: 16).gel(Circle(), tint: CamelotColor.tint(track.key)).offset(x: Space.xs, y: Space.xs) // grid: ok a badge on the cover's corner
+                            .accessibilityLabel("On Deck \(deck == .a ? "A" : "B")")
+                    }
+                }
+                .contentShape(.rect)
             }.buttonStyle(.plain).accessibilityLabel("Play \(track.title)")
             VStack(alignment: .leading, spacing: 0) {
                 Text(track.title).fontWeight(.medium).help(track.title)
@@ -326,8 +337,33 @@ private struct TitleCell: View {
             Spacer(minLength: 0)
             if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText).accessibilityLabel("Favourite") }
         }
+        .overlay(alignment: .trailing) { if hovering { deckButtons } }
         .padding(.vertical, Space.xs)
         .onHover { hovering = $0 }
+    }
+
+    private var deck: DeckSide? {
+        guard let pair = model.practicePair else { return nil }
+        return pair.0 == track.uuid ? .a : pair.1 == track.uuid ? .b : nil
+    }
+
+    /// Over the end of the title while the pointer is on it, so the title keeps its space.
+    private var deckButtons: some View {
+        HStack(spacing: Space.xs) {
+            ForEach([DeckSide.a, .b], id: \.self) { side in
+                let isOn = deck == side, name = side == .a ? "A" : "B"
+                Button { model.load(track, on: side) } label: {
+                    Text(name).font(.callout.bold()).foregroundStyle(isOn ? StudioStyle.ink : .primary)
+                        .frame(width: Space.xxl, height: Space.xxl)
+                        .gel(Circle(), tint: isOn ? CamelotColor.tint(track.key) : nil)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .help(isOn ? "On Deck \(name)" : "Put on Deck \(name) (\(side == .a ? "⌃⌘A" : "⌃⌘B"))")
+                .accessibilityLabel(isOn ? "On Deck \(name)" : "Put on Deck \(name)")
+            }
+        }
+        .padding(Space.xs).background(.regularMaterial, in: .capsule)
     }
 }
 
@@ -379,11 +415,12 @@ struct MixFinderPanel: View {
                         CamelotWheel(base: model.wheelKey ?? selected?.key, chosen: model.wheelKey) { model.chooseWheelKey($0) }
                             .frame(maxWidth: .infinity)
                             .padding(.top, Space.sm)
-                            .gridProbe("wheel", area: "crate", edge: nil)
+                            // Measured only while the panel shows: in a small window it is hidden but still laid out.
+                            .background { if !model.lacksMixFinderRoom { Color.clear.gridProbe("wheel", area: "crate", edge: nil) } }
                     }
                     .font(.headline)
                     Divider()
-                    practice
+                    PracticeCorner()
                 }
                 .padding(Space.lg)
             }
@@ -394,7 +431,8 @@ struct MixFinderPanel: View {
 
     private func header(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Mix Finder").eyebrow().foregroundStyle(Palette.accentText)
+            // `.tint`, not Palette: reading the accent here would search the Crate again for every new song.
+            Text("Mix Finder").eyebrow().foregroundStyle(.tint)
             HStack(spacing: Space.md) {
                 Cover(track: track, size: 64)
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -413,7 +451,7 @@ struct MixFinderPanel: View {
     private func headerActions(_ track: Track) -> some View {
         @Bindable var model = model
         return HStack {
-            Button("Listen", systemImage: "play.fill") { model.preview(track) }.buttonStyle(.borderedProminent)
+            Button("Listen", systemImage: "play.fill") { model.preview(track) }.mainAction()
             Button("Edit") { model.editingTrack = track }
             Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
                 track.favourite.toggle(); model.saveChanges()
@@ -510,8 +548,13 @@ struct MixFinderPanel: View {
             if shown.count > 40 { Text("and \(shown.count - 40) more").foregroundStyle(.secondary) }
         }
     }
+}
 
-    private var practice: some View {
+/// On its own, so another pair does not search the whole Crate again.
+private struct PracticeCorner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             Text("Practice").font(.headline)
             Button("Pick a Practice Pair", systemImage: "dice") { model.pickPracticePair() }

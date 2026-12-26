@@ -770,6 +770,23 @@ UX:
 - States: "Queued for House", "Converting", "YouTube refused this download. Try again in a few minutes." with Retry
 Status: done
 
+### S-071 See and hear the pair, everywhere
+As the user, I always see the two songs I am mixing: Deck A and Deck B in the player, how they overlap, and their colors in the whole window.
+Screens: studio-dark.png, studio-light.png, practice-dark.png, crate-light.png, sets-dark.png, learn-dark.png
+Depends: S-034, S-070
+Acceptance:
+- [snap] Glass sidebar and player, cards with a lit rim, key colors, in light and dark, also at 760x560. Pages keep their layout.
+- [unit] The blend puts B where A lets go. A click finds the song and the moment under the pointer.
+- [self] The Practice Pair is on the decks. Swap Decks and Put on Deck change it. The window takes the key colors.
+- [snap] crate-search: with 1,800 songs, playing and swapping freeze no longer than before the new look.
+UX:
+- Flow: point at a track in the Crate -> A or B (Control-Command-A, Control-Command-B) -> the player shows both -> click a waveform to play from there -> Swap Decks (Control-Command-X), Good Mix, or Practise
+- Surface: the floating player. A song played on its own gets its best match on Deck B: a Good Mix first, else the first safe one in the Mix Finder
+- States: "Best match" under a suggested Deck B; one long waveform when nothing fits; closed with ✕ until the next song or pair
+- Words: "Put on Deck A", "Swap Decks", "Best match"
+- Access: Reduce Motion stops the tilt and the color fade; Reduce Transparency makes cards solid
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

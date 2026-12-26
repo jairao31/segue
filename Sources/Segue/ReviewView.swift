@@ -63,7 +63,7 @@ struct ReviewView: View {
                 Button("Edit notes") { model.editingTrack = track }
                 Button(player.playing ? "Pause" : "Listen", systemImage: player.playing ? "pause" : "play.fill") {
                     player.toggle()
-                }.buttonStyle(.borderedProminent)
+                }.mainAction()
             }
             WaveStrip(player: player, height: 104)
             if let w = player.wave {

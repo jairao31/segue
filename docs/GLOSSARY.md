@@ -53,3 +53,5 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Practice Pair | Two Tracks with close tempos and compatible keys, for beatmatching practice | exercise, match |
 | Tidy Crate | The window that cleans names, finds songs added twice and fills in genres. It changes what the Crate shows, never the files | organise, fix, repair |
 | Clean Names | Remove junk like [FREE DL] from track names and split "Artist - Title". The old names are kept | rename, fix names |
+| Deck A, Deck B | The two songs being mixed. A plays first, B comes in | left and right song, slot |
+| Best match | The song Segue puts on Deck B by itself when one song plays | recommendation, next song |

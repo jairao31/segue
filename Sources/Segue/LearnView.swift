@@ -93,8 +93,8 @@ struct DeckDiagram: View {
             let width = min(proxy.size.width, proxy.size.height * DeckControl.aspect)
             let height = width / DeckControl.aspect
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 12).fill(.background.secondary)
-                RoundedRectangle(cornerRadius: 12).strokeBorder(.separator)
+                RoundedRectangle(cornerRadius: Space.xxl).fill(LinearGradient(colors: [Light.cardTop, Light.cardBottom], startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(Rim.style)
                 ForEach(DeckLayout.mixerRowLabels, id: \.text) { row in
                     Text(row.text)
                         .font(.system(size: 10, weight: .medium))
@@ -176,24 +176,30 @@ private struct ControlShape: View {
 
     @ViewBuilder
     private var shape: some View {
-        let fill: Color = selected ? Palette.accent : (hovering ? Color.secondary.opacity(0.35) : Color.secondary.opacity(0.18))
+        let tint: Color? = selected ? Palette.accent : nil
+        Group { drawing(tint) }.overlay { if hovering, !selected { Color.clear.background(StudioStyle.hover, in: .rect(cornerRadius: Space.sm)) } }
+    }
+
+    @ViewBuilder
+    private func drawing(_ tint: Color?) -> some View {
         switch control.shape {
         case .wheel:
             ZStack {
-                Circle().fill(fill)
-                Circle().strokeBorder(.secondary.opacity(0.5))
-                Circle().fill(.background.secondary).padding(min(frame.width, frame.height) * 0.22)
+                Circle().fill(.clear).gel(Circle(), tint: tint)
+                // The platter carries the color of the song on its deck.
+                Circle().fill(.clear).gel(Circle(), tint: CamelotColor.tint(control.place == .right ? ThemeStore.shared.deckB : ThemeStore.shared.deckA))
+                    .padding(min(frame.width, frame.height) * 0.22)
             }
             .frame(width: min(frame.width, frame.height), height: min(frame.width, frame.height))
         case .knob:
-            Circle().fill(fill).overlay { Circle().strokeBorder(.secondary.opacity(0.5)) }
+            Circle().fill(.clear).gel(Circle(), tint: tint)
                 .frame(width: min(frame.width, frame.height), height: min(frame.width, frame.height))
         case .slider:
-            Capsule().fill(fill).overlay { Capsule().strokeBorder(.secondary.opacity(0.5)) }
+            Capsule().fill(.clear).gel(Capsule(), tint: tint)
         case .pad:
-            RoundedRectangle(cornerRadius: 4).fill(fill).overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.secondary.opacity(0.5)) }
+            Color.clear.gel(RoundedRectangle(cornerRadius: 4), tint: tint)
         case .button:
-            RoundedRectangle(cornerRadius: 8).fill(fill).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.5)) }
+            Color.clear.gel(RoundedRectangle(cornerRadius: 8), tint: tint)
         }
     }
 }
@@ -222,7 +228,6 @@ struct DrillsView: View {
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, Space.section)
             }
-            .background(StudioStyle.rail)
             .containerRelativeFrame(.horizontal) { width, _ in width < 720 ? 208 : 260 }
             Divider()
             if let drill = Drills.all.first(where: { $0.id == chosen }) {
@@ -272,7 +277,7 @@ private struct DrillDetail: View {
                             .buttonStyle(.bordered)
                     } else {
                         Button("Mark as Done", systemImage: "checkmark.circle") { model.drillsDone.insert(drill.id) }
-                            .buttonStyle(.borderedProminent)
+                            .mainAction()
                     }
                 }
                 .help("Toggle drill completion (⇧⌘Return)")

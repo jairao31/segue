@@ -67,7 +67,7 @@ struct PracticeView: View {
                     } description: {
                         Text(model.practiceMessage ?? "Start with two compatible tracks within 3% tempo.")
                     } actions: {
-                        Button("Choose for Me") { model.pickPracticePair(showCrate: false) }.buttonStyle(.borderedProminent)
+                        Button("Choose for Me") { model.pickPracticePair(showCrate: false) }.mainAction()
                         Button("Open Crate") { model.showCrate() }
                     }.padding(Space.section).surface()
                 }
@@ -104,7 +104,7 @@ struct PracticeView: View {
     private func deck(_ t: Track, side: DeckSide, mix: ClosedRange<Double>?) -> some View {
         VStack(alignment: .leading, spacing: Space.md) {
             HStack {
-                Text(side.rawValue).eyebrow().foregroundStyle(Palette.accentText)
+                Text(side.rawValue).eyebrow().foregroundStyle(.secondary)
                 Spacer()
                 Button("Change…") { model.pickingDeck = side }.controlSize(.small)
                     .help("Choose another track for this deck (\(side == .a ? "⌃⌘1" : "⌃⌘2"))")
@@ -121,8 +121,10 @@ struct PracticeView: View {
                     }
                 }.lineLimit(1)
                 Spacer(minLength: 0)
-                Button("Play \(t.title)", systemImage: "play.circle.fill") { model.preview(t) }
-                    .buttonStyle(.plain).labelStyle(.iconOnly).font(.largeTitle).foregroundStyle(Palette.accentText)
+                Button { model.preview(t) } label: {
+                    Label("Play \(t.title)", systemImage: "play.fill").labelStyle(.iconOnly).font(.title3).foregroundStyle(StudioStyle.ink)
+                        .frame(width: 36, height: 36).gel(Circle(), tint: CamelotColor.tint(t.key)).contentShape(.circle)
+                }.buttonStyle(.plain)
             }
             DeckWave(track: t, wave: waves[t.uuid], mix: mix)
             if !t.notes.isEmpty { Text(t.notes).lineLimit(2).foregroundStyle(.secondary) }
@@ -164,11 +166,16 @@ struct PracticeView: View {
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 212)
                 }
             }
-            ForEach(steps.indices, id: \.self) { i in
-                HStack(alignment: .firstTextBaseline, spacing: Space.md) {
-                    Text("\(i + 1)").font(.callout.bold().monospacedDigit()).foregroundStyle(Palette.accentText)
-                        .frame(width: Space.xxl, height: Space.xxl).background(Palette.accent.opacity(0.16), in: .circle)
-                    Text(steps[i]).fixedSize(horizontal: false, vertical: true)
+            Lanes(a: a, b: b, blend: Decks.blend(a.setItem, b.setItem, waves[a.uuid], waves[b.uuid], bars: bars), waveA: waves[a.uuid], waveB: waves[b.uuid])
+            // Under the picture, in the order they happen. A small window puts them below each other.
+            let row = model.isNarrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.md)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.lg))
+            row {
+                ForEach(steps.indices, id: \.self) { i in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                        Text("\(i + 1)").font(.callout.bold().monospacedDigit())
+                            .frame(width: Space.xxl, height: Space.xxl).gel(Circle())
+                        Text(steps[i]).fixedSize(horizontal: false, vertical: true)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Divider()
@@ -201,7 +208,7 @@ struct PracticeView: View {
                 if let rated {
                     Text(rated <= 2 ? "This pair comes back soon." : "This pair comes back later.").foregroundStyle(.secondary)
                     Button("Next Pair", systemImage: "arrow.right") { model.nextPracticePair() }
-                        .buttonStyle(.borderedProminent).help("Play a pair that is due, or a new one (⇧⌘J)")
+                        .mainAction().help("Play a pair that is due, or a new one (⇧⌘J)")
                 }
             }
             if rated == nil { TextField("What worked? What would you change?", text: $note).textFieldStyle(.roundedBorder).controlSize(.large) }

@@ -1,4 +1,5 @@
 import SwiftUI
+import SegueKit
 
 /// Settings > Appearance: the accent color. Light and dark mode follow the Mac.
 struct AppearanceSettings: View {
@@ -148,13 +149,16 @@ private struct AccentSwatch: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help(theme.name)
+        .help(theme.id == "song" ? "The key color of the song on Deck A" : theme.name)
         .accessibilityLabel(theme.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var fill: AnyShapeStyle {
-        if let tint = theme.tint {
+        if theme.id == "song" {
+            // The two decks.
+            AnyShapeStyle(LinearGradient(colors: [CamelotColor.tint(ThemeStore.shared.deckA), CamelotColor.tint(ThemeStore.shared.deckB)], startPoint: .leading, endPoint: .trailing))
+        } else if let tint = theme.tint {
             AnyShapeStyle(tint)
         } else {
             AnyShapeStyle(AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .pink, .red],

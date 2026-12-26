@@ -67,8 +67,7 @@ struct PlaylistsView: View {
                 Text("\(count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
             .padding(.horizontal, Space.md).frame(height: 36)
-            .foregroundStyle(isOn ? Palette.accentText : Color.primary)
-            .background(isOn ? Palette.accent.opacity(0.16) : .clear, in: .rect(cornerRadius: Space.sm))
+            .gel(RoundedRectangle(cornerRadius: Space.md), isShown: isOn)
             .contentShape(.rect)
         }.buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }

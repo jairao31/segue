@@ -73,7 +73,7 @@ private struct NamesTab: View {
                     Spacer()
                     if !changes.isEmpty {
                         Button("Clean \(changes.count) \(changes.count == 1 ? "Name" : "Names")") { model.cleanNames() }
-                            .buttonStyle(.borderedProminent)
+                            .mainAction()
                             .keyboardShortcut(.defaultAction)
                     }
                 }
@@ -175,7 +175,7 @@ private struct GenresTab: View {
                         Button("Stop") { model.stopFindingGenres() }
                     } else if !missing.isEmpty {
                         Button("Find Genres") { model.findGenres() }
-                            .buttonStyle(.borderedProminent)
+                            .mainAction()
                             .keyboardShortcut(.defaultAction)
                     }
                 }

@@ -781,6 +781,37 @@ enum SelfTest {
         check("a Practice Pair is two different tracks that fit", pair != nil && pair?.0 != pair?.1 && !pairTitles.contains("Three"), pairTitles.joined(separator: ", "))
         check("the Practice Pair selects its first track", model.crateSelection == pair?.0)
 
+        // S-071 the two decks
+        if let pair, let other = tracks().first(where: { $0.uuid != pair.0 && $0.uuid != pair.1 }) {
+            model.refreshDecks()
+            check("the Practice Pair is on the decks", model.decks.a?.id == pair.0 && model.decks.b?.id == pair.1 && !model.decks.isMatch)
+            check("the decks light the window in their key colors", ThemeStore.shared.deckA == model.track(pair.0)?.key && ThemeStore.shared.deckB == model.track(pair.1)?.key)
+            model.swapDecks()
+            check("Swap Decks puts each song on the other deck", model.decks.a?.id == pair.1 && model.decks.b?.id == pair.0)
+            model.load(other, on: .b)
+            check("a track goes on one deck and the other deck stays", model.decks.a?.id == pair.1 && model.decks.b?.id == other.uuid && model.practicePair?.1 == other.uuid)
+            let key = other.keyCode
+            other.keyCode = key == "3B" ? "4B" : "3B"
+            model.saveChanges()
+            check("a changed key shows on the deck", model.decks.b?.key == other.key && ThemeStore.shared.deckB == other.key)
+            other.keyCode = key
+            model.practicePair = nil
+            model.refreshDecks()
+            check("the decks are empty without a pair or a song", model.decks.a == nil && model.decks.b == nil)
+            model.practicePair = pair
+            model.refreshDecks()
+
+            // A song played on the Crate page is noted when the page closes.
+            let page = model.sidebar
+            model.sidebar = .crate
+            other.lastPlayed = nil
+            model.played[other.uuid] = .now
+            check("playing in the Crate does not change the list at once", other.lastPlayed == nil)
+            model.sidebar = .studio
+            check("the play is noted when the Crate closes", other.lastPlayed != nil && model.played.isEmpty)
+            model.sidebar = page
+        } else { check("there are tracks for the decks", false) }
+
         // S-035 a finished audio download joins the Crate
         let composer = model.composer
         composer.options = DownloadOptions(audioFormat: .mp3High)
@@ -1375,7 +1406,7 @@ enum SelfTest {
             return found
         }
         let all = titles(NSApp.mainMenu)
-        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "New Playlist…", "Show Playlists", "Watched Folders…", "Check for New Songs", "Download Again", "Update Downloader"]
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "Put on Deck A", "Put on Deck B", "Swap Decks", "New Playlist…", "Show Playlists", "Watched Folders…", "Check for New Songs", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 

@@ -159,7 +159,7 @@ struct PreviewBar: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
-            .glassEffect(.regular, in: .rect(cornerRadius: Space.xxl))
+            .floatingGlass()
             .padding(.horizontal, Space.lg).padding(.bottom, Space.lg).padding(.top, Space.sm)
             .frame(maxWidth: 1040)
         }
@@ -172,9 +172,7 @@ struct PreviewBar: View {
                     Text(song.artist.isEmpty ? "Not downloaded" : song.artist).font(.callout).foregroundStyle(.secondary)
                 }.lineLimit(1).frame(minWidth: 88, idealWidth: 88, maxWidth: hasVolume ? 200 : 88, alignment: .leading)
                 Button { preview.toggle() } label: {
-                    PlayMark(state: preview.state)
-                        .font(.title3).foregroundStyle(Palette.onAccent)
-                        .frame(width: 36, height: 36).background(Palette.accent, in: .circle).contentShape(.circle)
+                    PlayDisc { PlayMark(state: preview.state) }
                 }.help("Play or pause (Space)")
                 if hasSeek { middle.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
                 if hasVolume { volume }
@@ -260,6 +258,7 @@ struct PlayableCover: View {
                         .padding(small ? 0 : Space.sm)
                 }
                 .contentShape(.rect)
+                .modifier(TiltIfLarge(size: size))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

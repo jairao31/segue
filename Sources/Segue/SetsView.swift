@@ -1,4 +1,3 @@
-import Charts
 import SwiftData
 import SwiftUI
 import SegueKit
@@ -196,30 +195,40 @@ private struct SetDetail: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            EnergyLine(items: items)
-                .frame(height: 64)
+            Skyline(tracks: tracks)
+                .frame(height: 96)
         }
     }
 }
 
-/// The tempo of every track in order: a simple picture of how the set builds.
-private struct EnergyLine: View {
-    let items: [SetItem]
+/// The set as a skyline: height is energy, color is key. The tempo stands on top.
+private struct Skyline: View {
+    let tracks: [Track]
 
     var body: some View {
-        let points = items.enumerated().compactMap { index, item in item.bpm.map { (index + 1, $0) } }
-        if points.count >= 2 {
-            Chart(points, id: \.0) { point in
-                LineMark(x: .value("Track", point.0), y: .value("BPM", point.1))
-                    .foregroundStyle(.tint)
-                PointMark(x: .value("Track", point.0), y: .value("BPM", point.1))
-                    .foregroundStyle(.tint)
+        GeometryReader { proxy in
+            let step = min(56, proxy.size.width / CGFloat(max(1, tracks.count)))
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(tracks, id: \.uuid) { track in
+                    let energy = CGFloat(track.energy > 0 ? min(10, track.energy) : 1)
+                    VStack(spacing: Space.xs) {
+                        if step >= 32 {
+                            Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "–")
+                                .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        }
+                        UnevenRoundedRectangle(topLeadingRadius: Space.sm * 0.75, topTrailingRadius: Space.sm * 0.75)
+                            .fill(LinearGradient(colors: [CamelotColor.light(track.key), CamelotColor.tint(track.key)], startPoint: .top, endPoint: .bottom))
+                            .frame(height: (proxy.size.height - Space.xl) * energy / 10)
+                    }
+                    .padding(.horizontal, step >= 16 ? 2 : 0)
+                    .frame(width: step)
+                    .help("\(track.title)\n\(track.energy > 0 ? "Energy \(track.energy) of 10" : "Energy unknown") · \(track.key?.code ?? "No key")")
+                }
             }
-            .chartYScale(domain: .automatic(includesZero: false))
-            .chartXScale(domain: 1...max(items.count, 2))
-            .chartXAxis { AxisMarks(values: .stride(by: points.count > 12 ? 4 : 1)) }
-            .accessibilityLabel("Tempo of each track in the set")
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Energy of each track in the set: " + tracks.map { $0.energy > 0 ? "\($0.energy)" : "unknown" }.joined(separator: ", "))
     }
 }
 
@@ -242,7 +251,7 @@ private struct SetRow: View {
                     if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer()
-                EnergyMeter(value: track.energy).frame(width: 72, alignment: .leading)
+                EnergyMeter(value: track.energy, key: track.key).frame(width: 72, alignment: .leading)
                 KeyBadge(key: track.key, unsure: track.keyIsUnsure).frame(width: 104, alignment: .leading)
                 Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...2))) } ?? "–")
                     .monospacedDigit().frame(width: 64, alignment: .trailing)
@@ -329,7 +338,7 @@ struct AddTracksSheet: View {
                     add(tracks.filter { chosen.contains($0.uuid) })
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .mainAction()
                 .keyboardShortcut(.defaultAction)
                 .disabled(chosen.isEmpty)
             }
@@ -388,7 +397,7 @@ struct Generator: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
-                Button(busy ? "Building…" : "Create Set") { generate() }.buttonStyle(.borderedProminent).disabled(busy).keyboardShortcut(.defaultAction)
+                Button(busy ? "Building…" : "Create Set") { generate() }.mainAction().disabled(busy).keyboardShortcut(.defaultAction)
             }
         }.padding(Space.xxl).frame(width: 464).interactiveDismissDisabled(busy)
     }

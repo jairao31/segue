@@ -15,7 +15,7 @@ struct PageHeader<Actions: View>: View {
                 if !detail.isEmpty { Text(detail).foregroundStyle(.secondary) }
             }
             Spacer(minLength: Space.lg)
-            actions
+            GlassEffectContainer { HStack(spacing: Space.sm) { actions } }.buttonStyle(.glass).tint(nil)
         }
         .controlSize(.large)
     }
@@ -39,8 +39,8 @@ struct Chip: View {
             .lineLimit(1).fixedSize()
             .foregroundStyle(isOn ? Palette.onAccent : .primary)
             .padding(.horizontal, Space.md).frame(height: 28)
-            .background(isOn ? Palette.accent : hovering ? StudioStyle.hover : StudioStyle.panel, in: .capsule)
-            .overlay { if !isOn { Capsule().strokeBorder(StudioStyle.line) } }
+            .gel(tint: isOn ? Palette.accent : nil)
+            .overlay { if hovering, !isOn { Capsule().fill(StudioStyle.hover).allowsHitTesting(false) } }
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -52,13 +52,16 @@ struct Chip: View {
 /// Energy from 1 to 10 as a small bar with its number.
 struct EnergyMeter: View {
     let value: Int
+    /// The bar takes the color of the song's key.
+    let key: CamelotKey?
 
     var body: some View {
         if value > 0 {
             HStack(spacing: Space.sm) {
-                Capsule().fill(StudioStyle.track).frame(width: 32, height: 4)
+                Capsule().fill(StudioStyle.track).frame(width: 40, height: 8)
                     .overlay(alignment: .leading) {
-                        Capsule().fill(Palette.accent).frame(width: 32 * CGFloat(min(10, value)) / 10, height: 4)
+                        Capsule().fill(LinearGradient(colors: [CamelotColor.light(key), CamelotColor.tint(key)], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 40 * CGFloat(min(10, value)) / 10, height: 8)
                     }
                 Text("\(value)").monospacedDigit().foregroundStyle(.secondary)
             }
@@ -104,7 +107,7 @@ struct ProgressCard: View {
                     BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Attempts", week.rough), width: .ratio(0.6))
                         .foregroundStyle(by: .value("Result", "Needs work"))
                 }
-                .chartForegroundStyleScale(["Went well": Palette.accent, "Needs work": StudioStyle.track])
+                .chartForegroundStyleScale(["Went well": Palette.accent, "Needs work": Color.primary.opacity(0.18)])
                 .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 2)) { AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
                 .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
                 .chartLegend(position: .bottom, alignment: .leading)

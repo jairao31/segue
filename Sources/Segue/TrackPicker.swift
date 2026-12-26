@@ -80,7 +80,7 @@ struct TrackPicker: View {
                 } else { Spacer() }
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(button) { use(chosen) }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(chosen == nil)
+                    .mainAction().keyboardShortcut(.defaultAction).disabled(chosen == nil)
             }.padding(Space.lg)
         }
         .frame(width: 560, height: 600)
@@ -174,7 +174,7 @@ struct BatchEditor: View {
                     }
                     model.apply(TrackChanges(genre: text(genre), collection: text(collection), addTags: tags, energy: energy, stars: stars, favourite: favourite), to: targets)
                     dismiss()
-                }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(unchanged || targets.isEmpty)
+                }.mainAction().keyboardShortcut(.defaultAction).disabled(unchanged || targets.isEmpty)
             }.padding(Space.lg)
         }
         .frame(width: 460)
@@ -210,7 +210,7 @@ struct SetFinderSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(count == 1 ? "Download 1 Song" : "Download \(count) Songs") { model.downloadSetSongs() }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(count == 0)
+                    .mainAction().keyboardShortcut(.defaultAction).disabled(count == 0)
             }.padding(Space.lg)
         }
         .frame(width: 720, height: 600)

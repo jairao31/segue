@@ -1,14 +1,7 @@
 import SwiftUI
 import SegueKit
 
-/// Wheel colours come from the key's place on the wheel, not from the theme: the colour is the data.
-enum CamelotColor {
-    static func tint(_ key: CamelotKey) -> Color {
-        Color(hue: Double(key.number % 12) / 12, saturation: key.isMinor ? 0.55 : 0.45, brightness: 0.95)
-    }
-}
-
-/// The key as "Em · 9A" on a tint, or "No key".
+/// The key as "Em · 9A" on its color, or "No key".
 struct KeyBadge: View {
     let key: CamelotKey?
     /// Segue is not sure of this key.
@@ -17,10 +10,11 @@ struct KeyBadge: View {
     var body: some View {
         if let key {
             Text(unsure ? key.display + " ?" : key.display)
-                .font(.callout.monospacedDigit())
+                .font(.callout.weight(.semibold).monospacedDigit())
+                .foregroundStyle(StudioStyle.ink)
                 .padding(.horizontal, Space.sm)
                 .padding(.vertical, Space.xs)
-                .background(CamelotColor.tint(key).opacity(0.35), in: .capsule)
+                .gel(tint: CamelotColor.tint(key))
                 .accessibilityLabel("Key \(key.name), \(key.code)\(unsure ? ", check by ear" : "")")
                 .help(unsure ? "Segue is not sure of this key. Check it by ear" : key.name)
         } else {
@@ -73,13 +67,13 @@ struct CamelotWheel: View {
                 let isLit = base == nil || lit.contains(key)
                 Button { action(key) } label: {
                     ZStack {
-                        wedge.fill(CamelotColor.tint(key).opacity(isLit ? 0.85 : 0.25))
+                        wedge.fill(CamelotColor.tint(key).opacity(isLit ? 1 : 0.25))
                         if key == chosen || key == base {
                             wedge.stroke(.primary, lineWidth: key == chosen ? 3 : 2)
                         }
                         Text(key.code)
                             .font(.caption.weight(isLit ? .semibold : .regular))
-                            .foregroundStyle(isLit ? .primary : .secondary)
+                            .foregroundStyle(isLit ? AnyShapeStyle(StudioStyle.ink) : AnyShapeStyle(.secondary))
                             .offset(labelOffset(for: key, radii: radii)) // grid: ok labels sit on a circle, so they are placed by angle
                     }
                     .contentShape(wedge)

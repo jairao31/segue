@@ -30,18 +30,22 @@ SwiftData database and no server.
 
 ## Design rules
 
-- Use Apple's controls and system styles. Only the accent color is custom: `UI/Theme.swift` (`ThemeStore.defaultID`). People change it, and light or dark mode, in Settings > Appearance.
+- The look is glass, lit by the two songs on the decks. The user approved it from a sample on 26 December 2026. The pieces are in `UI/Glass.swift`: `Room` (the light behind every page), `.surface()` (cards), `.gel()` (raised parts), `.floatingGlass()` (bars over a page), `PlayDisc`, `.mainAction()` (the one main button).
+- Color means the musical key and nothing else: `UI/KeyColor.swift`, `CamelotColor`. Energy is the height or length of a bar, in the key's color.
+- The accent is the key color of the song on Deck A ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light and dark mode follow the Mac.
+- `Decks.swift` decides what is on the decks. A view that does heavy work must not read `Palette` in its body: the accent changes with each song. Use `.tint` there.
+- The player's drawing stays still while a song plays. Only small views read `player.time` (`Clock`, the playheads).
 - Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.
 - Compare accents: add `APP_ACCENT=<id>` to the snapshot command.
 - Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
 - Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
 - Settings: one tab per topic in `SettingsView.swift`, one grouped Form per tab. Add a case to `SettingsTab` for a new tab.
-- Window chrome (title bar, toolbar, sidebar, menus, sheets) stays system. Buttons use system styles, like `.borderedProminent`.
+- Window chrome (title bar, toolbar, menus, sheets) stays system. The sidebar is a pane of real glass in the room. Buttons use system styles, and `.mainAction()` in place of `.borderedProminent`, which cannot be read in a window behind others.
 - Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
 - Every action has a menu bar item and a keyboard shortcut.
 - `Label` for icon and text pairs. SF Symbols for icons.
 - `ContentUnavailableView` for empty states.
-- Liquid Glass belongs to floating controls only, never to content.
+- Real Liquid Glass (`glassEffect`) belongs to what floats: the sidebar, the bars at the bottom, header buttons. Cards and rows are drawn, so long lists stay smooth.
 
 ## Skills
 

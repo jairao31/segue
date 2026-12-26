@@ -211,8 +211,11 @@ final class AppModel {
     let tools: ToolsManager
     let engine = DownloadEngine()
     let composer = Composer()
-    var sidebar: SidebarItem? = .studio
+    var sidebar: SidebarItem? = .studio { didSet { if oldValue == .crate, sidebar != .crate { notePlayed() } } }
+    /// Tracks played on the Crate page, until they are noted in the database.
+    @ObservationIgnored var played: [UUID: Date] = [:]
     let player = Monitor()
+    let decks = Decks()
     let journal = Journal()
     let waves = Waves()
     let setFinder = SetFinder()

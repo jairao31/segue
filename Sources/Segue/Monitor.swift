@@ -173,61 +173,96 @@ nonisolated struct Envelope: Sendable {
     }
 }
 
-/// The player floats over every page while a track is loaded.
+/// The player floats over every page while a song or a pair is on the decks: Deck A, the blend, Deck B.
 struct MonitorBar: View {
+    nonisolated enum Room { case small, middle, wide }
+
     @Environment(AppModel.self) private var model
-    let player: Monitor
+    @State private var room = Room.wide
 
     var body: some View {
-        if let track = player.track {
-            VStack(spacing: Space.sm) {
-                // Volume and speed leave first when the window is narrow.
-                ViewThatFits(in: .horizontal) {
-                    controls(track, full: true)
-                    controls(track, full: false)
-                }
-                HStack(spacing: Space.md) {
-                    Text(StatusText.duration(Int(player.time)))
-                    WaveStrip(player: player)
-                    Text(StatusText.duration(Int(player.duration)))
-                }.font(.callout).monospacedDigit().foregroundStyle(.secondary)
+        let decks = model.decks
+        if let a = decks.a, !decks.isHidden, model.songPreview.song == nil {
+            HStack(spacing: Space.lg) {
+                DeckEnd(song: a, side: .a, room: room)
+                VStack(spacing: Space.sm) {
+                    controls
+                    Seam()
+                    if room != .small { Verdict() }
+                }.frame(maxWidth: .infinity)
+                if let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
             }
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
-            .glassEffect(.regular, in: .rect(cornerRadius: Space.xxl))
+            .floatingGlass()
+            .overlay(alignment: .topTrailing) {
+                Button("Close player", systemImage: "xmark") { model.player.close(); decks.isHidden = true }
+                    .buttonStyle(.plain).labelStyle(.iconOnly).font(.caption.bold()).foregroundStyle(.secondary)
+                    .frame(width: Space.xxl, height: Space.xxl).contentShape(.circle).padding(Space.xs)
+                    .help("Close the player")
+            }
             .padding(.horizontal, Space.lg).padding(.bottom, Space.lg).padding(.top, Space.sm)
-            .frame(maxWidth: 1040)
+            // The least width is 0, so the player takes the space there is and never pushes the page wider.
+            .frame(minWidth: 0, maxWidth: 1040)
+            .onGeometryChange(for: Room.self) { $0.size.width < 632 ? .small : $0.size.width < 892 ? .middle : .wide } action: { room = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Player")
         }
     }
 
-    private func controls(_ track: Track, full: Bool) -> some View {
-        @Bindable var p = player
+    private var controls: some View {
+        @Bindable var p = model.player
+        let track = p.track
         return HStack(spacing: Space.md) {
-            Cover(track: track)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(track.title).font(.headline).help(track.title)
-                Text(track.artist).font(.callout).foregroundStyle(.secondary)
-            }.lineLimit(1).frame(minWidth: 88, maxWidth: 200, alignment: .leading)
-            Spacer(minLength: 0)
-            Button("Previous phrase", systemImage: "backward.end.fill") { p.skipPhrase(-1) }.help("Go back one phrase (⌥⌘←)")
-            // The circle is part of the button's label, so a click anywhere inside it works.
-            Button { p.toggle() } label: {
-                Label(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill")
-                    .font(.title3).foregroundStyle(Palette.onAccent)
-                    .frame(width: 36, height: 36).background(Palette.accent, in: .circle)
-                    .contentShape(.circle)
-            }.help("Play or pause (Space)")
-            Button("Next phrase", systemImage: "forward.end.fill") { p.skipPhrase(1) }.help("Go to the next phrase (⌥⌘→)")
-            Spacer(minLength: 0)
-            if full, let bpm = track.bpmValue {
-                Text(String(format: "%.1f BPM", bpm * p.rate)).font(.callout.monospacedDigit()).fixedSize()
-            }
-            Menu(p.loop == 0 ? "Loop" : "\(p.loop) beats") {
-                Button("Release") { p.repeatBeats(0) }
-                ForEach([4, 8, 16, 32], id: \.self) { beats in
-                    Button("\(beats) beats") { p.repeatBeats(beats) }
+            HStack(spacing: Space.md) {
+                Menu(p.loop == 0 ? "Loop" : "\(p.loop) beats") {
+                    Button("Release") { p.repeatBeats(0) }
+                    ForEach([4, 8, 16, 32], id: \.self) { beats in
+                        Button("\(beats) beats") { p.repeatBeats(beats) }
+                    }
+                }.disabled(track?.bpmValue == nil).fixedSize().foregroundStyle(p.loop == 0 ? Color.primary : Palette.accentText)
+                CueMenu()
+                if room == .wide {
+                    Menu {
+                        ForEach([0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.25], id: \.self) { v in
+                            Button(String(format: "%.2f×", v)) { p.rate = v }
+                        }
+                    } label: { Text(String(format: "%.2f×", p.rate)).monospacedDigit() }.fixedSize().help("Playing speed").disabled(track == nil)
                 }
-            }.disabled(track.bpmValue == nil).fixedSize().foregroundStyle(p.loop == 0 ? Color.primary : Palette.accentText)
-            Menu {
+            }.frame(maxWidth: .infinity, alignment: .trailing)
+            Button("Previous phrase", systemImage: "backward.end.fill") { p.skipPhrase(-1) }.help("Go back one phrase (⌥⌘←)").disabled(track == nil)
+            // The circle is part of the button's label, so a click anywhere inside it works.
+            Button { if track == nil { model.playDeck(.a) } else { p.toggle() } } label: {
+                PlayDisc { Label(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill") }
+            }.help("Play or pause (Space)")
+            Button("Next phrase", systemImage: "forward.end.fill") { p.skipPhrase(1) }.help("Go to the next phrase (⌥⌘→)").disabled(track == nil)
+            HStack(spacing: Space.md) {
+                if model.decks.b != nil {
+                    Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.swapDecks() }.help("Put each song on the other deck (⌃⌘X)")
+                    if let a = model.decks.a.flatMap({ model.track($0.id) }), let b = model.decks.b.flatMap({ model.track($0.id) }) {
+                        GoodMixButton(a: a, b: b)
+                    }
+                    if room != .small, model.sidebar != .practice || model.decks.isMatch {
+                        Button("Practise") { if let a = model.decks.a, let b = model.decks.b { model.practicePair = (a.id, b.id); model.sidebar = .practice } }
+                            .labelStyle(.titleOnly).fixedSize().help("Open this pair on the Practice page")
+                    }
+                }
+                if room == .wide {
+                    Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Slider(value: $p.volume).controlSize(.mini).frame(width: 56).accessibilityLabel("Volume")
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.buttonStyle(.plain).labelStyle(.iconOnly)
+    }
+}
+
+/// Cue marks and levels of the song that plays.
+private struct CueMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let p = model.player
+        Menu {
+            if let track = p.track {
                 if let wave = p.wave {
                     Text(String(format: "Peak %.1f dBFS · RMS %.1f dBFS", 20 * log10(max(0.00001, Double(wave.peak))), 20 * log10(max(0.00001, wave.rms))))
                     if wave.peak >= 1 { Text("Full-scale peaks · Check for clipping") }
@@ -238,49 +273,264 @@ struct MonitorBar: View {
                     Button("Cue \(i + 1) · \(StatusText.duration(Int(track.markers[i])))") { p.seek(track.markers[i]) }
                 }
                 Button("Clear markers", role: .destructive) { track.markers = []; model.saveChanges() }
-            } label: { Image(systemName: "flag.fill") }.fixedSize().help("Cue markers")
-            if full {
-                Menu {
-                    ForEach([0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.25], id: \.self) { v in
-                        Button(String(format: "%.2f×", v)) { p.rate = v }
-                    }
-                } label: { Text(String(format: "%.2f×", p.rate)) }.fixedSize().help("Playing speed")
-                Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)
-                Slider(value: $p.volume).controlSize(.small).frame(width: 64).accessibilityLabel("Volume")
             }
-            Button("Close player", systemImage: "xmark") { p.close() }.help("Close the player")
-        }.buttonStyle(.plain).labelStyle(.iconOnly)
+        } label: { Image(systemName: "flag.fill") }.fixedSize().help("Cue markers").disabled(p.track == nil)
     }
 }
 
-/// Draws a waveform with its phrases: a thin line at each, a brighter one with a cap where the music changes.
+/// One end of the player: the cover plays its deck.
+private struct DeckEnd: View {
+    @Environment(AppModel.self) private var model
+    let song: DeckSong
+    let side: Blend.Side
+    let room: MonitorBar.Room
+    @State private var hovering = false
+
+    var body: some View {
+        let isOn = model.player.id == song.id, isA = side == .a
+        let cover: CGFloat = room == .wide ? 64 : 48
+        HStack(spacing: Space.md) {
+            if isA { art(cover, isOn) }
+            if room != .small {
+                VStack(alignment: isA ? .leading : .trailing, spacing: Space.xs) {
+                    VStack(alignment: isA ? .leading : .trailing, spacing: 0) {
+                        Text(song.title).font(.headline).help(song.title)
+                        Text(!isA && model.decks.isMatch ? "Best match" : song.artist.isEmpty ? "Unknown artist" : song.artist).font(.callout).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: Space.sm) {
+                        KeyBadge(key: song.key, unsure: song.isUnsure).fixedSize()
+                        if room == .wide, let bpm = song.bpm {
+                            Text("\((bpm * (isOn ? model.player.rate : 1)).formatted(.number.precision(.fractionLength(0...1)))) BPM")
+                                .font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        }
+                    }
+                }.lineLimit(1).frame(width: room == .wide ? 168 : 96, alignment: isA ? .leading : .trailing)
+            }
+            if !isA { art(cover, isOn) }
+        }
+    }
+
+    private func art(_ size: CGFloat, _ isOn: Bool) -> some View {
+        let playing = isOn && model.player.playing
+        return Button { model.playDeck(side) } label: {
+            Cover(path: song.path, title: song.title, size: size)
+                .overlay {
+                    if hovering {
+                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(.white)
+                            .frame(width: size, height: size).background(.black.opacity(0.45), in: .rect(cornerRadius: Space.sm))
+                    }
+                }
+                .overlay { RoundedRectangle(cornerRadius: Space.sm).strokeBorder(CamelotColor.tint(song.key), lineWidth: 2).opacity(isOn ? 1 : 0) }
+                .shadow(color: CamelotColor.tint(song.key).opacity(playing ? 0.6 : 0), radius: 12)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain).onHover { hovering = $0 }
+        .help("\(playing ? "Pause" : "Play") Deck \(side == .a ? "A" : "B")")
+        .accessibilityLabel("\(playing ? "Pause" : "Play") Deck \(side == .a ? "A" : "B"), \(song.title)")
+    }
+}
+
+/// What the two songs do together, in a few words.
+private struct Verdict: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: Space.md) {
+            Clock(player: model.player, isEnd: false)
+            Spacer(minLength: 0)
+            if let a = model.decks.a, let b = model.decks.b {
+                let join = SetPlanner.join(from: a.item, to: b.item)
+                HStack(spacing: Space.sm) {
+                    Image(systemName: join.level == .smooth ? "checkmark.circle.fill" : "exclamationmark.circle")
+                        .foregroundStyle(join.level == .smooth ? Palette.accentText : .orange).accessibilityHidden(true)
+                    Text(join.note).foregroundStyle(.primary)
+                    if let gap = join.bpmDifference {
+                        Text(abs(gap) < 0.5 ? "Same BPM" : "\(gap.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always()))) BPM").monospacedDigit()
+                    }
+                }.lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Clock(player: model.player, isEnd: true)
+        }.font(.callout).foregroundStyle(.secondary)
+    }
+}
+
+/// Reads the time by itself, so the rest of the player is not drawn again 30 times a second.
+private struct Clock: View {
+    let player: Monitor
+    let isEnd: Bool
+    var body: some View {
+        Text(StatusText.duration(Int(isEnd ? player.duration : player.time))).monospacedDigit().fixedSize()
+            .opacity(player.track == nil ? 0 : 1)
+    }
+}
+
+/// The seam: Deck A stands on the line, Deck B hangs below it, and they overlap where one hands over to the other.
+struct Seam: View {
+    @Environment(AppModel.self) private var model
+    var height: CGFloat = 48
+
+    var body: some View {
+        let decks = model.decks
+        if let a = decks.a, let b = decks.b, let blend = decks.blend {
+            GeometryReader { proxy in
+                ZStack {
+                    SeamDrawing(blend: blend, a: decks.waves[a.id], b: decks.waves[b.id], keyA: a.key, keyB: b.key)
+                    SeamHead(player: model.player, blend: blend, side: decks.side(of: model.player.id))
+                }
+                .contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onEnded { move in
+                    let place = move.location.x / max(1, proxy.size.width)
+                    if let hit = blend.hit(position: place, upper: move.location.y < proxy.size.height / 2) { model.playDeck(hit.side, at: hit.time) }
+                })
+            }
+            .frame(height: height)
+            .help("Click a song to play it from there. Deck A is above the line, Deck B is below, and they overlap where B can come in")
+            .accessibilityElement()
+            .accessibilityLabel("Seek in \(model.player.track?.title ?? a.title)")
+            .accessibilityValue(StatusText.duration(Int(model.player.time)))
+            .accessibilityAdjustableAction { model.player.seek(model.player.time + ($0 == .increment ? 5 : -5)) }
+        } else {
+            WaveStrip(player: model.player, height: height)
+        }
+    }
+}
+
+private struct SeamHead: View {
+    let player: Monitor
+    let blend: Blend
+    let side: Blend.Side?
+
+    var body: some View {
+        if let side {
+            GeometryReader { proxy in
+                let half = proxy.size.height / 2
+                Capsule().fill(.primary).frame(width: 2, height: half)
+                    .offset(x: proxy.size.width * blend.position(side, at: player.time) - 1, y: side == .a ? 0 : half) // grid: ok the playhead follows the time
+            }.allowsHitTesting(false)
+        }
+    }
+}
+
+/// Drawn once for a pair, not while it plays.
+struct SeamDrawing: View {
+    let blend: Blend
+    let a: Envelope?
+    let b: Envelope?
+    let keyA: CamelotKey?
+    let keyB: CamelotKey?
+    /// White on a colored card.
+    var isPlain = false
+
+    var body: some View {
+        Canvas { ctx, size in
+            let middle = size.height / 2
+            let zone = CGRect(x: size.width * blend.position(.a, at: blend.start), y: 0, width: size.width * blend.length / blend.total, height: size.height) // grid: ok places come from the time
+            if !isPlain { ctx.fill(Path(roundedRect: zone, cornerRadius: Space.xs), with: .color(.primary.opacity(0.10))) }
+            for (side, wave, key) in [(Blend.Side.a, a, keyA), (.b, b, keyB)] {
+                var full = Path(), faint = Path()
+                for x in stride(from: CGFloat(0), to: size.width, by: 4) {
+                    let place = Double(x / size.width)
+                    guard let time = blend.time(side, at: place) else { continue }
+                    let level = blend.level(side, at: place)
+                    let height = max(2, WaveDrawing.sample(wave, at: time, of: side == .a ? blend.aLength : blend.bLength) * (middle - 2) * (0.35 + 0.65 * level))
+                    let bar = CGRect(x: x, y: side == .a ? middle - 1 - height : middle + 1, width: 3, height: height) // grid: ok bars of a waveform
+                    if level > 0.6 { full.addRoundedRect(in: bar, cornerSize: CGSize(width: 1, height: 1)) }
+                    else { faint.addRoundedRect(in: bar, cornerSize: CGSize(width: 1, height: 1)) }
+                }
+                let color = isPlain ? Color.white : CamelotColor.bar(key)
+                ctx.fill(full, with: .color(color))
+                ctx.fill(faint, with: .color(color.opacity(0.4)))
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+/// Draws a waveform in the color of its key: a rich body with a bright core.
 enum WaveDrawing {
-    static func draw(_ ctx: GraphicsContext, size: CGSize, wave: Envelope?, duration: Double, played: Double?, cues: [Double] = [], mix: ClosedRange<Double>? = nil) {
+    /// Loudness from 0 to 1 at a moment.
+    static func sample(_ wave: Envelope?, at time: Double, of length: Double) -> CGFloat {
+        guard let wave, !wave.peaks.isEmpty else { return 0 }
+        let place = min(1, max(0, time / max(0.01, length))) * Double(wave.peaks.count - 1)
+        let low = Int(place), part = Float(place - Double(low))
+        let value = wave.peaks[low] * (1 - part) + wave.peaks[min(wave.peaks.count - 1, low + 1)] * part
+        return min(1, CGFloat(value / max(wave.peak, 0.001)))
+    }
+
+    /// The part of a song in `range`, centered on `middle`. `level` makes it louder or softer along the way.
+    static func bands(_ ctx: GraphicsContext, from: CGFloat, to: CGFloat, middle: CGFloat, reach: CGFloat, key: CamelotKey?, value: (CGFloat) -> CGFloat?) {
+        var body = Path(), core = Path()
+        for x in stride(from: from, to: to, by: 3) {
+            guard let value = value(x) else { continue }
+            let height = max(1, value * reach)
+            body.addRoundedRect(in: CGRect(x: x, y: middle - height, width: 2, height: height * 2), cornerSize: CGSize(width: 1, height: 1))
+            core.addRect(CGRect(x: x, y: middle - height * 0.42, width: 2, height: height * 0.84))
+        }
+        let color = CamelotColor.wave(key)
+        ctx.fill(body, with: .color(color.body))
+        ctx.fill(core, with: .color(color.core))
+    }
+
+    static func marks(_ ctx: GraphicsContext, size: CGSize, wave: Envelope?, duration: Double, cues: [Double], mix: ClosedRange<Double>?, key: CamelotKey?) {
         let w = size.width, h = size.height, length = max(0.01, duration)
         if let mix {
             let zone = CGRect(x: w * mix.lowerBound / length, y: 0, width: w * (mix.upperBound - mix.lowerBound) / length, height: h)
-            ctx.fill(Path(roundedRect: zone, cornerRadius: 4), with: .color(Palette.accent.opacity(0.22)))
-        }
-        for x in stride(from: CGFloat(0), to: w, by: 3) {
-            let sample = wave?.peaks[min(719, Int(720 * x / w))] ?? 0
-            let height = max(2, (h - 8) * min(1, CGFloat(sample / max(wave?.peak ?? 1, 0.001))))
-            let on = played.map { x <= w * $0 / length } ?? false
-            ctx.fill(Path(roundedRect: CGRect(x: x, y: (h - height) / 2, width: 2, height: height), cornerRadius: 1),
-                     with: .color(on ? Palette.accentText : Color.secondary.opacity(0.45)))
+            ctx.fill(Path(roundedRect: zone, cornerRadius: 4), with: .color(CamelotColor.tint(key).opacity(0.28)))
         }
         if let structure = wave?.structure {
             let changes = Set(structure.changes)
             for phrase in structure.phrases {
                 let x = w * phrase / length, strong = changes.contains(phrase)
-                ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: h)), with: .color(Color.primary.opacity(strong ? 0.55 : 0.14)))
+                ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: h)), with: .color(Color.primary.opacity(strong ? 0.55 : 0.12)))
                 if strong {
                     var cap = Path()
                     cap.move(to: CGPoint(x: x - 3, y: 0)); cap.addLine(to: CGPoint(x: x + 4, y: 0)); cap.addLine(to: CGPoint(x: x + 0.5, y: 5))
-                    ctx.fill(cap, with: .color(Palette.accentText))
+                    ctx.fill(cap, with: .color(.primary))
                 }
             }
         }
         for cue in cues { ctx.fill(Path(CGRect(x: w * cue / length, y: 0, width: 2, height: h)), with: .color(.orange)) }
+    }
+}
+
+/// A whole song's waveform. The drawing stays; only the lit part and the line move with the time.
+private struct SongWave: View {
+    let wave: Envelope?
+    let duration: Double
+    let key: CamelotKey?
+    var cues: [Double] = []
+    var mix: ClosedRange<Double>?
+    /// Nil when another song plays.
+    let player: Monitor?
+
+    var body: some View {
+        ZStack {
+            Canvas { ctx, size in WaveDrawing.marks(ctx, size: size, wave: wave, duration: duration, cues: cues, mix: mix, key: key) }
+            bars.opacity(player == nil ? 1 : 0.4)
+            if let player { bars.mask { Head(player: player, duration: duration, isMask: true) } }
+            if let player { Head(player: player, duration: duration, isMask: false) }
+        }
+    }
+
+    private var bars: some View {
+        Canvas { ctx, size in
+            WaveDrawing.bands(ctx, from: 0, to: size.width, middle: size.height / 2, reach: size.height / 2 - 4, key: key) {
+                WaveDrawing.sample(wave, at: Double($0 / size.width) * duration, of: duration)
+            }
+        }
+    }
+
+    private struct Head: View {
+        let player: Monitor
+        let duration: Double
+        let isMask: Bool
+        var body: some View {
+            GeometryReader { proxy in
+                let x = proxy.size.width * min(1, player.time / max(0.01, duration))
+                if isMask { Rectangle().frame(width: x) }
+                else { Capsule().fill(.primary).frame(width: 2).offset(x: max(0, x - 1)) } // grid: ok the playhead follows the time
+            }.allowsHitTesting(false)
+        }
     }
 }
 
@@ -289,14 +539,13 @@ struct WaveStrip: View {
     var height: CGFloat = 36
     var body: some View {
         GeometryReader { proxy in
-            Canvas { ctx, size in
-                WaveDrawing.draw(ctx, size: size, wave: player.wave, duration: player.duration, played: player.time, cues: player.track?.markers ?? [])
-            }
-            .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { player.seek($0.location.x / max(1, proxy.size.width) * player.duration) })
+            SongWave(wave: player.wave, duration: player.duration, key: player.track?.key, cues: player.track?.markers ?? [], player: player)
+                .contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onChanged { player.seek($0.location.x / max(1, proxy.size.width) * player.duration) })
         }
         .frame(height: height)
         .help("Lines mark every 8 bars. A small arrow marks a clear change, like a drop or a break")
+        .accessibilityElement()
         .accessibilityLabel("Seek")
         .accessibilityAdjustableAction { player.seek(player.time + ($0 == .increment ? 5 : -5)) }
     }
@@ -312,18 +561,108 @@ struct DeckWave: View {
     var body: some View {
         let playing = model.player.id == track.uuid
         GeometryReader { proxy in
-            Canvas { ctx, size in
-                WaveDrawing.draw(ctx, size: size, wave: wave, duration: Double(track.durationSeconds), played: playing ? model.player.time : nil, cues: track.markers, mix: mix)
-            }
-            .contentShape(.rect)
-            .onTapGesture { point in
-                let time = point.x / max(1, proxy.size.width) * Double(track.durationSeconds)
-                if playing { model.player.seek(time) } else { model.preview(track, at: time) }
-            }
+            SongWave(wave: wave, duration: Double(track.durationSeconds), key: track.key, cues: track.markers, mix: mix, player: playing ? model.player : nil)
+                .contentShape(.rect)
+                .onTapGesture { point in
+                    let time = point.x / max(1, proxy.size.width) * Double(track.durationSeconds)
+                    if playing { model.player.seek(time) } else { model.preview(track, at: time) }
+                }
         }
-        .frame(height: 56)
+        .frame(height: 64)
         .opacity(wave == nil ? 0.4 : 1)
         .help("Click to play from there. The shaded part is where the two tracks overlap")
         .accessibilityLabel("Waveform of \(track.title)")
+    }
+}
+
+/// The blend up close: Deck A on top, Deck B below, and the bars they share lit from behind.
+struct Lanes: View {
+    @Environment(AppModel.self) private var model
+    let a: Track
+    let b: Track
+    let blend: Blend
+    let waveA: Envelope?
+    let waveB: Envelope?
+
+    var body: some View {
+        let range = blend.closeUp
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                LaneDrawing(blend: blend, range: range, a: waveA, b: waveB, keyA: a.key, keyB: b.key)
+                name("A", a, at: 0)
+                name("B", b, at: proxy.size.height / 2)
+                if let side = model.player.id == a.uuid ? Blend.Side.a : model.player.id == b.uuid ? .b : nil {
+                    LaneHead(player: model.player, blend: blend, range: range, side: side)
+                }
+            }
+            .contentShape(.rect)
+            .onTapGesture { point in
+                let place = range.lowerBound + point.x / max(1, proxy.size.width) * (range.upperBound - range.lowerBound)
+                guard let hit = blend.hit(position: place, upper: point.y < proxy.size.height / 2) else { return }
+                let song = hit.side == .a ? a : b
+                if model.player.id == song.uuid { model.player.seek(hit.time) } else { model.preview(song, at: hit.time) }
+            }
+        }
+        .frame(height: 200)
+        .background(StudioStyle.track, in: .rect(cornerRadius: Space.md))
+        .clipShape(.rect(cornerRadius: Space.md))
+        .help("Click a song to play it from there. The lit part is where both play")
+        .accessibilityElement()
+        .accessibilityLabel("The blend from \(a.title) into \(b.title)")
+    }
+
+    private func name(_ deck: String, _ track: Track, at y: CGFloat) -> some View {
+        HStack(spacing: Space.sm) {
+            Text(deck).fontWeight(.bold)
+            Text(track.title).lineLimit(1)
+        }
+        .font(.callout.weight(.medium)).padding(.horizontal, Space.sm).padding(.vertical, Space.xs)
+        .frame(maxWidth: 280, alignment: .leading)
+        .offset(x: Space.xs, y: y + Space.xs) // grid: ok each name sits in its half
+        .allowsHitTesting(false)
+    }
+}
+
+private struct LaneHead: View {
+    let player: Monitor
+    let blend: Blend
+    let range: ClosedRange<Double>
+    let side: Blend.Side
+    var body: some View {
+        GeometryReader { proxy in
+            let place = (blend.position(side, at: player.time) - range.lowerBound) / (range.upperBound - range.lowerBound) // grid: ok places come from the time
+            if (0...1).contains(place) {
+                Capsule().fill(.primary).frame(width: 2).offset(x: proxy.size.width * place) // grid: ok the playhead follows the time
+            }
+        }.allowsHitTesting(false)
+    }
+}
+
+private struct LaneDrawing: View {
+    let blend: Blend
+    let range: ClosedRange<Double>
+    let a: Envelope?
+    let b: Envelope?
+    let keyA: CamelotKey?
+    let keyB: CamelotKey?
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height, span = range.upperBound - range.lowerBound
+            func x(_ seconds: Double) -> CGFloat { CGFloat((seconds / blend.total - range.lowerBound) / span) * w }
+            let zone = CGRect(x: x(blend.start), y: 0, width: x(blend.start + blend.length) - x(blend.start), height: h)
+            ctx.fill(Path(zone), with: .color(Light.zone))
+            // A line for each quarter of the blend, across the whole picture.
+            for step in -8...16 {
+                ctx.fill(Path(CGRect(x: x(blend.start + blend.length * Double(step) / 4), y: 0, width: 1, height: h)), with: .color(.primary.opacity(step == 0 || step == 4 ? 0.3 : 0.07)))
+            }
+            for (side, wave, key, middle) in [(Blend.Side.a, a, keyA, h * 0.32), (.b, b, keyB, h * 0.82)] {
+                WaveDrawing.bands(ctx, from: 0, to: w, middle: middle, reach: h * 0.16, key: key) { place in
+                    let position = range.lowerBound + Double(place / w) * span
+                    guard let time = blend.time(side, at: position) else { return nil }
+                    return WaveDrawing.sample(wave, at: time, of: side == .a ? blend.aLength : blend.bLength) * blend.level(side, at: position)
+                }
+            }
+        }
     }
 }

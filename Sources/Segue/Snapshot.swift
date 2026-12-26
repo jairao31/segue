@@ -347,6 +347,29 @@ enum Snapshot {
         }
         await step("shelf") { model.shelf = .unplayed }
         await step("all") { model.shelf = .all }
+        // Playing looks for the best match of the song, and the decks light the window.
+        if let song = model.tracks.first(where: { $0.fileExists }) {
+            await step("play") { model.preview(song) }
+            await step("playing") {}
+            await step("swap decks") { model.swapDecks() }
+            // Scrolling under the glass player, while a song plays.
+            if let list = NSApp.pageTable {
+                let clock = ContinuousClock()
+                var slow = 0, longest = Duration.zero
+                for step in 1...240 {
+                    let start = clock.now
+                    list.scroll(NSPoint(x: 0, y: CGFloat(step) * 24))
+                    list.window?.displayIfNeeded()
+                    try? await Task.sleep(for: .milliseconds(8))
+                    let took = clock.now - start
+                    longest = max(longest, took)
+                    if took > .milliseconds(33) { slow += 1 }
+                }
+                print("\(slow < 24 ? "PASS" : "FAIL") crate-search scroll: \(slow) of 240 steps over 33 ms, longest \(longest.formatted(.units(allowed: [.milliseconds])))")
+            }
+            capture(to: "\(dir)/crate-search-playing.png")
+            model.player.close()
+        }
         stuck.cancel()
     }
 

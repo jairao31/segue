@@ -62,7 +62,7 @@ struct WatchedFoldersSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(newSongs == 0 ? "Watch Folders" : "Watch and Add \(newSongs.formatted())") { save() }
-                    .buttonStyle(.borderedProminent)
+                    .mainAction()
                     .keyboardShortcut(.defaultAction)
                     .disabled(root == nil || isLoading)
             }
