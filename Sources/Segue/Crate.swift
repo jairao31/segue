@@ -185,6 +185,17 @@ extension AppModel {
         reveal(track)
     }
 
+    /// The song in the player, when the Crate has more to show about it: not on Practice, where the pair plays,
+    /// and not when the Crate shows it already.
+    var songToShowInCrate: Track? {
+        guard !playerShowsPair, let id = player.id, sidebar != .crate || crateSelection != id else { return nil }
+        return track(id)
+    }
+
+    func showPlayingInCrate() {
+        if let song = songToShowInCrate { showInCrate(song) }
+    }
+
     private func reveal(_ track: Track) {
         showsMixFinder = true
         crateSelection = track.uuid

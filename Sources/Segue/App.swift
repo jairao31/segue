@@ -106,6 +106,8 @@ struct SegueApp: App {
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
                 Button("Next Phrase") { model.player.skipPhrase(1) }
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
+                Button("Show Playing Song in Crate") { model.showPlayingInCrate() }
+                    .keyboardShortcut("l", modifiers: [.command, .control]).disabled(model.songToShowInCrate == nil)
                 Divider()
                 Button(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) Tracks…" : "Edit Track…") {
                     if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }

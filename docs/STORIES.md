@@ -885,6 +885,17 @@ Acceptance:
 - [manual] The buttons open the browser. About Segue in the app menu opens this page. With Reduce Motion the heart stays still.
 Status: done
 
+### S-079 Go from the song that plays to the songs that mix with it
+As the user, I play a song on any page and press Show in Crate in the player to see what goes well with it.
+Screens: studio-playing-dark.png, studio-playing-light.png
+Depends: S-073
+Acceptance:
+- [snap] The player has a small Show in Crate button beside its controls. In a small window it is an icon.
+- [self] It selects the song in the Crate, clears the filters and opens the Mix Finder. The song stays in the player.
+- [self] It hides when the Crate shows that song already, and on Practice, where the player shows the pair.
+- [manual] Studio > Show Playing Song in Crate does the same, with ⌃⌘L.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

@@ -264,6 +264,10 @@ struct MonitorBar: View {
                     if let a = model.decks.a.flatMap({ model.track($0.id) }), let b = model.decks.b.flatMap({ model.track($0.id) }) {
                         GoodMixButton(a: a, b: b)
                     }
+                } else if model.songToShowInCrate != nil {
+                    let button = Button("Show in Crate", systemImage: "music.note.list") { model.showPlayingInCrate() }
+                        .help("See the songs that mix well with this one (⌃⌘L)")
+                    if room == .small { button } else { button.labelStyle(.titleAndIcon).buttonStyle(QuietButton()).controlSize(.small).fixedSize() }
                 }
                 if room == .wide {
                     Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)

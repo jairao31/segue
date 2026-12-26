@@ -172,6 +172,7 @@ enum Snapshot {
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
+                ("studio-playing", .studio, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 // Long titles must not push Your progress below the mix.
                 ("studio-long-titles", .studio, { renameNext(model, "Kaz James - Sun Is Shining on the Longest Day of the Year (Extended Mix)", "Me Roar All Night Long (Format:B Remix, 2026 Remaster)") },
                  { renameNext(model, nil, nil) }),

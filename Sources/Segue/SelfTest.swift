@@ -847,8 +847,21 @@ enum SelfTest {
                     model.refreshDecks()
                     check("the player has one song on \(page.title)", !model.playerShowsPair && ThemeStore.shared.deckA == mate.key && ThemeStore.shared.deckB == nil)
                 }
+                // S-079 from the player to what mixes with the song
+                model.sidebar = .studio
+                model.crateSelection = nil
+                model.crateFilter.search = "zzz"
+                model.showsMixFinder = false
+                check("the player offers its song on Studio", model.songToShowInCrate?.uuid == mate.uuid)
+                model.showPlayingInCrate()
+                check("Show in Crate from the player selects the song and opens the Mix Finder",
+                      model.sidebar == .crate && model.crateSelection == mate.uuid && model.showsMixFinder && !model.crateFilter.isActive && model.player.id == mate.uuid)
+                check("the Crate offers it only for another song", model.songToShowInCrate == nil)
+                model.crateSelection = alone.uuid
+                check("with another song selected, the player offers its song again", model.songToShowInCrate?.uuid == mate.uuid)
                 model.sidebar = .practice
                 model.refreshDecks()
+                check("the pair on Practice has no Show in Crate", model.playerShowsPair && model.songToShowInCrate == nil)
                 check("the player has the page's pair on Practice", model.playerShowsPair && model.decks.a?.id == pair.0 && model.decks.b?.id == pair.1)
                 try? model.player.load(alone, at: 0, autoPlay: false)
                 model.refreshDecks()
