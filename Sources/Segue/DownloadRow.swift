@@ -58,13 +58,13 @@ struct DownloadRow: View {
 
     private var status: String {
         switch download.state {
-        case .queued: "Queued"
+        case .queued: "Queued for \(download.folder.lastPathComponent)"
         case .downloading: download.statusLine.isEmpty ? "Downloading…" : "Downloading · \(download.statusLine)"
         case .converting: "Converting"
         case .paused: "Paused"
         case .done:
             if !download.fileExists { "File not found" } else {
-                ["Done", download.fileSize > 0 ? StatusText.size(download.fileSize) : nil]
+                ["Done", download.fileSize > 0 ? StatusText.size(download.fileSize) : nil, download.fileURL.map { "in \($0.deletingLastPathComponent().lastPathComponent)" }]
                     .compactMap { $0 }.joined(separator: " · ")
             }
         case .failed: download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage
@@ -124,6 +124,7 @@ struct DownloadRow: View {
             }
             Button("Show in Finder") { reveal() }.disabled(!download.fileExists)
         }
+        if download.state.isActive || (download.state == .done && download.fileExists) { MoveToMenu(downloads: [download]) }
         if download.state.canRetry { Button("Retry") { model.retry(download) } }
         if download.state.isActive { Button("Cancel") { model.cancel(download) } }
         if !download.state.isActive {

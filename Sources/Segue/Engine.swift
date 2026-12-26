@@ -9,7 +9,6 @@ final class DownloadEngine {
         let process: Process
         let download: Download
         let context: ModelContext
-        let saveFolder: URL
         let temp: URL
         /// The file is made here first, then moved into the Save folder.
         let stage: URL
@@ -109,7 +108,7 @@ final class DownloadEngine {
         }
 
         running[id] = Running(
-            process: process, download: download, context: context, saveFolder: saveFolder,
+            process: process, download: download, context: context,
             temp: temp, stage: stage, startedAt: .now, errors: errors
         )
         do {
@@ -168,7 +167,7 @@ final class DownloadEngine {
             download.progress = 0
         } else if status == 0 {
             let staged = run.file ?? newestFile(in: run.stage, since: run.startedAt)
-            if let staged, let placed = place(staged, into: run.saveFolder, replace: download.replacesExisting) {
+            if let staged, let placed = place(staged, into: download.folder, replace: download.replacesExisting) {
                 download.filePath = placed
                 download.fileSize = (try? FileManager.default.attributesOfItem(atPath: placed)[.size] as? Int64) ?? 0
                 download.progress = 1
@@ -209,6 +208,8 @@ final class DownloadEngine {
         let fm = FileManager.default
         let name = (staged as NSString).lastPathComponent
         var destination = folder.appending(path: name)
+        // The folder may have changed since the download started.
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         if fm.fileExists(atPath: destination.path) {
             if replace {
                 do { try fm.trashItem(at: destination, resultingItemURL: nil) } catch { return nil }

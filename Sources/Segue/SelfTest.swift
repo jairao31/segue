@@ -603,6 +603,55 @@ enum SelfTest {
             for item in fresh() { model.remove(item, trashFile: false) }
         }
 
+        // S-069 always know where a song goes
+        do {
+            let composer = model.composer, kept = composer.options, before = model.saveFolder, recent = Preferences.recentFolders
+            composer.options = DownloadOptions(audioFormat: .mp3High)
+            let first = URL(fileURLWithPath: "/tmp/Segue-folder-first", isDirectory: true), second = URL(fileURLWithPath: "/tmp/Segue-folder-second", isDirectory: true)
+            for folder in [first, second] { try? FileManager.default.removeItem(at: folder) }
+            func inside(_ folder: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix(".") } }
+            model.useFolder(first)
+            check("a chosen folder heads the recent ones", model.recentFolders.first?.path == first.path && model.recentFolders.contains { FolderList.clean($0.path) == FolderList.clean(before.path) })
+            let one = model.downloadFound([FoundSong(id: "stubfolder1", title: "Folder One", artist: "New Artist", seconds: 61)]).first
+            check("Download says where the song goes", model.saveNotice?.folder == first && model.saveNotice?.downloads == one.map { [$0.uuid] })
+            // Before it is finished: the file must not land in the first folder.
+            if let notice = model.saveNotice { await model.changeFolder(of: notice, to: second) }
+            _ = await waitUntil(20) { one?.state == .done }
+            check("Change Folder moves a running download and is kept for the next", one?.filePath.hasPrefix(second.path) == true && inside(first).isEmpty && model.saveFolder == second && model.saveNotice?.moved == true, one?.filePath ?? "-")
+            await letDownloadsJoin(model)
+            _ = await waitUntil(10) { tracks().contains { $0.source == one?.urlString } }
+            if let one, let track = tracks().first(where: { $0.source == one.urlString }) {
+                track.notes = "keep me"
+                let count = tracks().count, id = track.uuid
+                await model.move([one.uuid], to: first)
+                check("a finished song moves and its track keeps its notes", one.filePath.hasPrefix(first.path) && one.fileExists && inside(second).isEmpty
+                      && model.track(id)?.path == one.filePath && model.track(id)?.notes == "keep me" && tracks().count == count, one.filePath)
+                check("moving one song leaves the Save folder alone", model.saveFolder == second)
+                // A file with the same name is kept.
+                try? Data("x".utf8).write(to: second.appending(path: (one.filePath as NSString).lastPathComponent))
+                await model.move([one.uuid], to: second)
+                check("moving never replaces a file", inside(second).count == 2 && one.fileExists, "\(inside(second))")
+                let file = one.filePath
+                await model.move([one.uuid], to: URL(fileURLWithPath: "/dev/null/nowhere", isDirectory: true))
+                check("a folder that cannot be used says so and moves nothing", model.problem != nil && one.filePath == file && one.fileExists)
+                model.problem = nil
+                model.removeFromCrate(track)
+            } else { check("the moved song is in the Crate", false) }
+            let two = model.downloadFound([FoundSong(id: "stubfolder2", title: "Folder Two", artist: "New Artist", seconds: 61)]).first
+            model.useFolder(first)
+            _ = await waitUntil(20) { two?.state == .done }
+            check("a song goes where Segue said, also when the folder changes later", two?.filePath.hasPrefix(second.path) == true, two?.filePath ?? "-")
+            await letDownloadsJoin(model)
+            _ = await waitUntil(10) { tracks().contains { $0.source == two?.urlString } }
+            for track in tracks() where track.source == two?.urlString { model.removeFromCrate(track) }
+            for item in [one, two].compactMap({ $0 }) { model.remove(item, trashFile: false) }
+            for folder in [first, second] { try? FileManager.default.removeItem(at: folder) }
+            model.useFolder(before)
+            Preferences.recentFolders = recent
+            model.saveNotice = nil
+            composer.options = kept
+        }
+
         // S-066 suggestions from the Crate
         do {
             func found(_ id: String, _ title: String, _ artist: String) -> String {

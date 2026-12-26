@@ -146,6 +146,11 @@ struct SegueApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .option])
                 Button("Skip Duplicates") { model.skipDuplicatesInQueue() }
                     .keyboardShortcut("k", modifiers: [.command, .shift])
+                Button("Choose Save Folder…") { model.chooseSaveFolder() }
+                    .keyboardShortcut("o", modifiers: [.command, .control])
+                Button("Move Download To…") { model.moveSelectedDownload() }
+                    .keyboardShortcut("m", modifiers: [.command, .control])
+                    .disabled(model.selectedDownload.map { !($0.state.isActive || $0.state == .done) } ?? true)
                 Button("Show in Finder") { model.revealSelected() }
                     .keyboardShortcut("r")
                 Button("Show in Crate") { if let d = model.selectedDownload { Task { await model.showInCrate(d) } } }

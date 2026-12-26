@@ -20,6 +20,8 @@ nonisolated final class Download {
     var errorMessage: String = ""
     var filePath: String = ""
     var fileSize: Int64 = 0
+    /// The folder it goes to, fixed when Download is clicked. Empty in rows from older versions: the Save folder.
+    var folderPath: String = ""
     var createdAt: Date = Date.now
     var finishedAt: Date?
 
@@ -65,6 +67,7 @@ nonisolated final class Download {
     }
 
     var thumbnailURL: URL? { thumbnailURLString.isEmpty ? nil : URL(string: thumbnailURLString) }
+    @MainActor var folder: URL { folderPath.isEmpty ? Preferences.saveFolder : URL(fileURLWithPath: folderPath, isDirectory: true) }
     var fileURL: URL? { filePath.isEmpty ? nil : URL(fileURLWithPath: filePath) }
     var fileExists: Bool { fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
     /// A finished song has a track in the Crate. A video from an older version does not.
@@ -230,19 +233,15 @@ final class AppModel {
     /// Where downloads go now. Changing it here also saves the choice.
     private(set) var saveFolder = Preferences.saveFolder
 
-    /// Asks for a folder and uses it for new downloads.
-    func chooseSaveFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.prompt = "Choose"
-        panel.message = "Choose where Segue saves downloads"
-        panel.directoryURL = saveFolder
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+    /// Uses a folder for new downloads until another one is chosen (SaveFolder.swift).
+    func useFolder(_ url: URL) {
+        Preferences.recentFolders = FolderList.adding(url.path, to: FolderList.adding(saveFolder.path, to: Preferences.recentFolders))
         Preferences.chooseSaveFolder(url)
         saveFolder = url
     }
+    /// Set for a moment after Download, to say where the songs go.
+    var saveNotice: SaveNotice?
+    @ObservationIgnored var saveNoticeTask: Task<Void, Never>?
 
     /// Which part of Get Music is open, below the search field.
     var musicTab: MusicTab = .forYou
@@ -389,9 +388,11 @@ final class AppModel {
         if context.hasChanges { try? context.save() }
         // Nothing runs at launch, so half-made files from the last run are of no use.
         let fm = FileManager.default
-        for name in (try? fm.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
-        where name.hasPrefix(".segue-") && UUID(uuidString: String(name.dropFirst(7))) != nil {
-            try? fm.removeItem(at: Preferences.saveFolder.appending(path: name))
+        for folder in Set(all.map(\.folder.path) + [Preferences.saveFolder.path] + Preferences.recentFolders) {
+            for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? []
+            where name.hasPrefix(".segue-") && UUID(uuidString: String(name.dropFirst(7))) != nil {
+                try? fm.removeItem(atPath: folder + "/" + name)
+            }
         }
         return count
     }
@@ -567,10 +568,12 @@ final class AppModel {
             item.state = .queued
             item.squareArt = start.square
             item.replacesExisting = isDuplicate && choice == .replace
+            item.folderPath = Preferences.saveFolder.path
             context.insert(item)
             made.append(item)
         }
         try? context.save()
+        announce(made)
         if start.keepsField { composer.untickSongs() } else { composer.clear(); musicTab = .downloads }
         pump()
         return made
@@ -660,7 +663,7 @@ final class AppModel {
         let parallel = engine.runningCount + all.filter { ids.contains($0.uuid) && !engine.isRunning($0) }.count
         let rate = SpeedLimit.argument(totalKilobytesPerSecond: Preferences.speedLimit, parallel: parallel)
         for download in all where ids.contains(download.uuid) {
-            engine.start(download, tools: tools, saveFolder: Preferences.saveFolder, rateLimit: rate, context: context)
+            engine.start(download, tools: tools, saveFolder: download.folder, rateLimit: rate, context: context)
         }
     }
 
@@ -819,9 +822,11 @@ final class AppModel {
                              durationSeconds: download.durationSeconds, options: download.options)
         again.state = .queued
         again.squareArt = download.squareArt
+        again.folderPath = Preferences.saveFolder.path
         context.insert(again)
         try? context.save()
         selection = again.uuid
+        announce([again])
         pump()
         return again
     }
@@ -875,6 +880,11 @@ enum Preferences {
     static func chooseSaveFolder(_ url: URL?) {
         chosenFolder = url
         if !Store.isOverridden { UserDefaults.standard.set(url?.path, forKey: "saveFolder") }
+    }
+
+    /// Folders used lately, newest first. Tests keep them in memory only.
+    static var recentFolders: [String] = Store.isOverridden ? [] : (UserDefaults.standard.stringArray(forKey: "downloads.recentFolders") ?? []) {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(recentFolders, forKey: "downloads.recentFolders") } }
     }
 
     /// The chosen folder, else SEGUE_SAVE_DIR (tests), else ~/Downloads/Segue.

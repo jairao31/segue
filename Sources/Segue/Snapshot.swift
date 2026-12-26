@@ -79,6 +79,13 @@ enum Snapshot {
                                 try? await Task.sleep(for: .seconds(0.8))
                                 capture(to: "\(dir)/\(name)-\(mode).png")
                             }
+                            model.songPreview.setForTesting(song, .playing, time: 74)
+                            for moved in [false, true] {
+                                model.saveNotice = SaveNotice(downloads: [], title: "“Tala Wren - Night Ferry”", folder: URL(fileURLWithPath: "/Music/House", isDirectory: true), moved: moved)
+                                try? await Task.sleep(for: .seconds(0.8))
+                                capture(to: "\(dir)/save-\(moved ? "moved" : "notice")-\(mode).png")
+                            }
+                            model.saveNotice = nil
                             model.songPreview.close()
                         }
                     }

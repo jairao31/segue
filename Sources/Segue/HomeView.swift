@@ -336,12 +336,10 @@ struct ComposerView: View {
         }
         .fixedSize()
         .help("Choose the kind of file to save")
+        SaveFolderMenu()
     }
 
     @ViewBuilder private var actions: some View {
-        Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
-            .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
-
         if model.composer.needsSearch {
             Button("Search", systemImage: "magnifyingglass") { model.composer.lookUpNow() }
                 .buttonStyle(.borderedProminent)
@@ -363,8 +361,8 @@ struct ComposerView: View {
     }
 
     private var downloadHelp: String {
-        if model.composer.hasResults { return "Save the ticked songs to your Save folder (⌘↩)" }
-        return "Save this link to your Save folder (↩)"
+        if model.composer.hasResults { return "Save the ticked songs to “\(model.saveFolder.lastPathComponent)” (⌘↩)" }
+        return "Save this link to “\(model.saveFolder.lastPathComponent)” (↩)"
     }
 
     /// Return downloads when the link is ready, and looks the link up when it is not.
@@ -559,8 +557,7 @@ struct PlaylistSheet: View {
         return VStack(spacing: Space.md) {
             HStack(spacing: Space.md) {
                 Spacer()
-                Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
-                    .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
+                SaveFolderMenu()
                 Picker("Format", selection: $composer.options.audioFormat) {
                     ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.labelsHidden().frame(width: 160)

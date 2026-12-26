@@ -135,6 +135,8 @@ extension AppModel {
     private func crateTrack(adding download: Download) async -> Track? {
         let path = download.filePath, source = download.urlString, collection = download.batchTitle
         let infos = await readTags(of: [path])
+        // Moved to another folder in the meantime.
+        if download.modelContext != nil, download.filePath != path { return await crateTrack(adding: download) }
         addTracks(infos)
         guard let saved = crateTrack(at: path) else { return nil }
         saved.source = source

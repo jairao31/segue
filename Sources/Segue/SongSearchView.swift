@@ -94,7 +94,7 @@ struct SongAction: View {
                 .controlSize(.small).help(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)
         } else {
             Button("Download") { model.download(song) }
-                .controlSize(.small).help("Save this song to your Save folder")
+                .controlSize(.small).help("Save this song to “\(model.saveFolder.lastPathComponent)”")
         }
     }
 

@@ -739,6 +739,23 @@ UX:
 - Words: "Download All…" asks "Download all 14 songs?"
 Status: done
 
+### S-069 Always know where a song goes
+As the user, I see which folder a song is saved in when I click Download, and I can change it then, without being asked every time.
+Screens: save-notice-light.png, save-notice-dark.png, save-moved-dark.png, downloads-light.png
+Depends: S-015
+Acceptance:
+- [unit] The folder used last comes first, once. Folders with the same name are told apart.
+- [self] Download says where the song goes. Change Folder moves it, running or finished, and new downloads follow.
+- [self] A moved song keeps its Track and notes. A file with the same name is never replaced.
+- [self] A waiting song goes to the folder it was clicked for, also when the Save folder changes later.
+- [snap] "Save to" sits beside Format. The message fits above the player, also in a small window.
+UX:
+- Flow: Download anywhere -> "Saving “x” to House" for 8 seconds -> nothing to do, or Change Folder -> pick -> "Moved “x” to House". The message stays while the pointer is on it
+- Surface: a message over the bottom of the page, never a question. "Save to" is a menu: recent folders, folders in the main music folder, Choose Other Folder… (Control-Command-O)
+- States: "Unable to move the file to “x”. Check that you can write to that folder."
+- Words: "Save to", "Change Folder", "Move To" on a download (Control-Command-M), "Queued for House", "Done · 8.3 MB · in House"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

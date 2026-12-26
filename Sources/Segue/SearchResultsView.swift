@@ -166,7 +166,7 @@ private struct OpenPageView: View {
                 if gathering { ProgressView().controlSize(.small) }
                 Button("Download All…", systemImage: "arrow.down.circle") { gather() }
                     .disabled(page.songs.isEmpty || gathering)
-                    .help("Save every song in this list to your Save folder")
+                    .help("Save every song in this list to “\(model.saveFolder.lastPathComponent)”")
             }
             .padding(.horizontal, Space.margin).padding(.bottom, Space.md)
             if let problem = page.problem {

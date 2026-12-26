@@ -103,6 +103,7 @@ struct BatchRow: View {
                 }
             }
             .padding(.vertical, Space.xs)
+            .contextMenu { MoveToMenu(downloads: items) }
         }
         .accessibilityElement(children: .contain)
     }
