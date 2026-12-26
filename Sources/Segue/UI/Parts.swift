@@ -76,16 +76,17 @@ struct EnergyMeter: View {
 
 /// Highlights a row under the pointer.
 private struct HoverRow: ViewModifier {
+    var radius: CGFloat
     @State private var hovering = false
     func body(content: Content) -> some View {
         content
-            .background(hovering ? StudioStyle.hover : .clear, in: .rect(cornerRadius: Space.sm))
+            .background(hovering ? StudioStyle.hover : .clear, in: .rect(cornerRadius: radius))
             .onHover { hovering = $0 }
     }
 }
 
 extension View {
-    func hoverRow() -> some View { modifier(HoverRow()) }
+    func hoverRow(radius: CGFloat = Space.sm) -> some View { modifier(HoverRow(radius: radius)) }
 }
 
 /// Practice over the last weeks: how much, and how well it went.

@@ -4,10 +4,10 @@ import SwiftUI
 /// Segue draws its whole window: sidebar, top bar, and page. There is no system toolbar, because in full screen
 /// macOS moves a toolbar to a window of its own with its own gray background, and the app would look different there.
 enum Shell {
-    static let barHeight: CGFloat = 48
+    static let barHeight: CGFloat = 52
     static let sidebarWidth: CGFloat = 208
     /// Room for the close, minimize, and zoom buttons.
-    static let windowButtons: CGFloat = 96
+    static let windowButtons: CGFloat = 100
 }
 
 extension View {
@@ -142,10 +142,11 @@ private struct WindowButtons: NSViewRepresentable {
         private func place() {
             guard let window, !window.styleMask.contains(.fullScreen), let bar = window.standardWindowButton(.closeButton)?.superview else { return }
             // macOS keeps its own bar at 32 points, so the buttons move inside it: their middle is the middle of Segue's bar.
+            // They start where the sidebar's icons start.
             for (index, kind) in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
                 guard let button = window.standardWindowButton(kind) else { continue }
                 let y = bar.frame.height - (Shell.barHeight + button.frame.height) / 2
-                let place = NSPoint(x: Space.margin + CGFloat(index) * 23, y: max(0, y))
+                let place = NSPoint(x: Space.xxl + CGFloat(index) * 23, y: max(0, y))
                 if button.frame.origin != place { button.setFrameOrigin(place) }
             }
         }

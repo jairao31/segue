@@ -32,4 +32,10 @@ struct WatchedFolderTests {
         #expect(WatchedFolder.commonFolder(of: ["/Users/me/#DJ/One.mp3", "/Users/me/Music/Two.mp3"], home: "/Users/me") == nil)
         #expect(WatchedFolder.commonFolder(of: [], home: "/Users/me") == nil)
     }
+
+    @Test func foldersToPickFrom() {
+        #expect(folder.ticked(of: ["Trance 10", "Stems", "House", "Trance 9"], hasLooseSongs: false) == ["House", "Trance 9", "Trance 10"])
+        #expect(folder.ticked(of: ["House"], hasLooseSongs: true) == ["", "House"])
+        #expect(WatchedFolder(root: "/a", skipped: [""]).ticked(of: ["House"], hasLooseSongs: true) == ["House"])
+    }
 }

@@ -22,6 +22,13 @@ public struct WatchedFolder: Codable, Equatable, Sendable {
         return parts.count > 1 ? String(parts[0]) : ""
     }
 
+    /// The folders to pick from in the Crate: the ones that are switched on, in the order Finder shows them.
+    /// "" is for songs directly in the main folder, and comes first when there are any.
+    public func ticked(of names: [String], hasLooseSongs: Bool) -> [String] {
+        let on = names.filter { !$0.isEmpty && !skipped.contains($0) }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return (hasLooseSongs && !skipped.contains("") ? [""] : []) + on
+    }
+
     /// In a subfolder that is switched on.
     public func includes(_ path: String) -> Bool {
         subfolder(of: path).map { !skipped.contains($0) } ?? false

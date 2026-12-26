@@ -9,7 +9,6 @@ enum StudioStyle {
     static let hover = Color.primary.opacity(0.06)
     /// The empty part of a bar.
     static let track = Light.well
-    static let night = [ink, Color(hex: 0x282051), Color(hex: 0x432D83)]
     static let ink = Color(hex: 0x141122)
     static let lilac = Color(hex: 0xB39BFF)
     static let aqua = Color(hex: 0x6BFFD1)
@@ -59,8 +58,8 @@ struct SideRail: View {
                 }.padding(.leading, Space.md)
                 group("Workspace", [.studio, .home, .crate], due)
                 group("On the decks", [.practice, .playlists, .sets, .review, .learn], due)
-                VStack(alignment: .leading, spacing: Space.md) {
-                    Text("Quick access").eyebrow().foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Quick access").eyebrow().foregroundStyle(.secondary).padding(.bottom, Space.xs)
                     quick(.favourites, "heart")
                     quick(.recent, "clock")
                     quick(.revisit, "repeat")
@@ -71,16 +70,16 @@ struct SideRail: View {
                 if StubTools.requested && ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil {
                     Text("Preview · Temporary library").font(.caption).foregroundStyle(.secondary)
                 }
-                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                SettingsLink { row("Settings", "gearshape") }
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xxl).padding(.vertical, Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xxl).padding(.top, Space.sm).padding(.bottom, Space.lg)
         }
         // A quiet pane in the room, with the window's buttons on it.
         .background {
             RoundedRectangle(cornerRadius: Space.xl).fill(Light.side)
                 .overlay { RoundedRectangle(cornerRadius: Space.xl).strokeBorder(Light.line, lineWidth: 1) }
-                .padding(Space.sm)
+                .padding(Space.xs)
         }
     }
 
@@ -110,8 +109,17 @@ struct SideRail: View {
         }
     }
     private func quick(_ shelf: Shelf, _ icon: String) -> some View {
-        Button { model.showCrate(shelf) } label: { Label(shelf.rawValue, systemImage: icon) }
+        Button { model.showCrate(shelf) } label: { row(shelf.rawValue, icon) }
             .buttonStyle(.plain).foregroundStyle(.secondary)
+    }
+
+    /// A small link. Its icon and name line up with the pages above it.
+    private func row(_ name: String, _ icon: String) -> some View {
+        HStack(spacing: Space.md) {
+            Image(systemName: icon).frame(width: 16).accessibilityHidden(true)
+            Text(name)
+            Spacer(minLength: 0)
+        }.frame(height: 28).contentShape(.rect)
     }
 }
 
@@ -202,63 +210,84 @@ struct StudioView: View {
                 Spacer(minLength: 0)
                 Text(count.formatted()).font(.title3.bold()).monospacedDigit()
             }
-            .padding(Space.lg).surface().hoverRow().contentShape(.rect)
+            .padding(Space.lg).surface().hoverRow(radius: Space.xl).contentShape(.rect)
         }.buttonStyle(.plain)
     }
 
+    /// What to practise next, on the same quiet card as the rest of the page. The color comes from the two songs.
     private var hero: some View {
         let ready = tracks.count > 1, next = next
         let title = !ready ? "Build your Crate" : next?.isDue == true ? "Play this pair again" : "Mix two tracks"
-        return ZStack(alignment: .leading) {
-            if let next {
-                LinearGradient(colors: [CamelotColor.rich(next.a.key), CamelotColor.rich(next.b.key)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                HeroSeam(a: next.a, b: next.b)
-            } else {
-                LinearGradient(colors: StudioStyle.night, startPoint: .leading, endPoint: .trailing)
-                GeometryReader { bounds in
-                    RecordArt().frame(width: bounds.size.width * 0.48).frame(maxWidth: .infinity, alignment: .trailing)
+        return VStack(alignment: .leading, spacing: Space.lg) {
+            HStack(alignment: .top, spacing: Space.lg) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(.secondary)
+                    Text(title).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.72)
                 }
-            }
-            VStack(alignment: .leading, spacing: Space.md) {
-                Text(ready ? "Up next" : "Get started").eyebrow().foregroundStyle(.white.opacity(0.85))
-                Text(title).font(.system(size: 32, weight: .bold)).lineLimit(1).minimumScaleFactor(0.72)
-                if let next, ready {
-                    HStack(spacing: Space.lg) {
-                        deck(next.a)
-                        Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.6)).accessibilityLabel("into")
-                        deck(next.b)
-                    }.padding(.vertical, Space.xs)
-                } else {
-                    Text(ready ? "Match the beat. Swap the bass. Rate the blend." : "Start with audio files or a playlist link.").foregroundStyle(.white.opacity(0.8))
-                }
+                Spacer(minLength: 0)
                 Button {
                     if !ready { model.chooseMusicToAdd() }
                     else if let next { model.coach(next.a, next.b) }
                     else { model.startPractice() }
                 } label: {
-                    Label(ready ? "Start Practice" : "Add Music", systemImage: ready ? "play.fill" : "plus")
-                        .font(.headline).padding(.horizontal, Space.xl).frame(height: 40)
-                        .foregroundStyle(StudioStyle.ink).gel(tint: .white)
-                        .contentShape(.capsule)
-                }.buttonStyle(.plain).padding(.top, Space.xs).help("Open the Practice page (⌘J)")
-            }.foregroundStyle(.white).padding(Space.section)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: Space.xxl))
-        .overlay { RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(Light.line, lineWidth: 1).allowsHitTesting(false) }
+                    Label(ready ? "Start Practice" : "Add Music", systemImage: ready ? "play.fill" : "plus").padding(.horizontal, Space.xs)
+                }
+                .mainAction().controlSize(.large)
+                .help(ready ? "Open the Practice page (⌘J)" : "Add music files or a folder (⇧⌘O)")
+            }
+            if ready, let next {
+                HeroSeam(a: next.a, b: next.b)
+                ViewThatFits(in: .horizontal) {
+                    pair(next.a, next.b, hasVerdict: true)
+                    pair(next.a, next.b, hasVerdict: false)
+                }
+            } else {
+                Text(ready ? "Match the beat. Swap the bass. Rate the blend." : "Start with audio files or a playlist link.").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(Space.xxl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            if !ready || next == nil {
+                GeometryReader { bounds in
+                    RecordArt().frame(width: bounds.size.width * 0.28).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, Space.section * 2)
+                }.opacity(0.6)
+            }
+        }
+        .clipShape(.rect(cornerRadius: Space.xl))
+        .surface()
     }
 
-    private func deck(_ track: Track) -> some View {
+    private func pair(_ a: Track, _ b: Track, hasVerdict: Bool) -> some View {
+        HStack(spacing: Space.lg) {
+            deck(a, isA: true)
+            Spacer(minLength: 0)
+            if hasVerdict {
+                JoinNote(join: SetPlanner.join(from: a.setItem, to: b.setItem)).font(.callout).foregroundStyle(.secondary).fixedSize()
+                Spacer(minLength: 0)
+            }
+            deck(b, isA: false)
+        }
+    }
+
+    /// Deck A on the left, Deck B on the right, as in the player.
+    private func deck(_ track: Track, isA: Bool) -> some View {
         HStack(spacing: Space.md) {
-            Cover(track: track, size: 56)
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(track.title).font(.headline)
-                Text([track.key?.code, track.bpmValue.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) BPM" }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.callout).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
+            if isA { Cover(track: track, size: 56) }
+            VStack(alignment: isA ? .leading : .trailing, spacing: Space.xs) {
+                Text(track.title).font(.headline).help(track.title)
+                HStack(spacing: Space.sm) {
+                    KeyBadge(key: track.key, unsure: track.keyIsUnsure)
+                    if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").font(.callout).foregroundStyle(.secondary).monospacedDigit() }
+                }
             }.lineLimit(1)
-        }.frame(maxWidth: 220, alignment: .leading)
+            if !isA { Cover(track: track, size: 56) }
+        }.frame(maxWidth: 240, alignment: isA ? .leading : .trailing)
     }
 }
 
-/// The real blend of the pair, once both waveforms are read. It fades out under the words.
+/// The real blend of the pair, once both waveforms are read.
 private struct HeroSeam: View {
     @Environment(AppModel.self) private var model
     let a: Track
@@ -266,16 +295,15 @@ private struct HeroSeam: View {
     @State private var waves: (Envelope, Envelope)?
 
     var body: some View {
-        GeometryReader { bounds in
+        ZStack {
             if let waves {
-                SeamDrawing(blend: Decks.blend(a.setItem, b.setItem, waves.0, waves.1, bars: 16), a: waves.0, b: waves.1, keyA: a.key, keyB: b.key, isPlain: true)
-                    .frame(width: bounds.size.width * 0.52, height: bounds.size.height * 0.62)
-                    .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)], startPoint: .leading, endPoint: .trailing) }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    // In a small card the words reach over it, so it steps back.
-                    .opacity(bounds.size.width < 640 ? 0.16 : 0.72).transition(.opacity)
+                SeamDrawing(blend: Decks.blend(a.setItem, b.setItem, waves.0, waves.1, bars: 16), a: waves.0, b: waves.1, keyA: a.key, keyB: b.key)
+                    .transition(.opacity)
+            } else {
+                Capsule().fill(Light.line).frame(height: 2)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: [a.uuid, b.uuid]) {
             waves = nil
             // The page comes first. This also makes Practice open with its waveforms ready.

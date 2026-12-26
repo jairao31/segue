@@ -17,13 +17,14 @@ struct CrateView: View {
         }
         if model.shelf != .all { found = found.filter { model.shelf.includes($0, model: model) } }
         if !model.collection.isEmpty { found = found.filter { $0.collection == model.collection } }
+        if model.crateFolder != nil { found = found.filter(model.isInCrateFolder) }
         // The query already sorts by title.
         return sortOrder == [KeyPathComparator(\Track.title)] ? found : found.sorted(using: sortOrder)
     }
 
     private var filterID: [AnyHashable] {
         let filter = model.crateFilter
-        return [filter.search, filter.minBPM, filter.maxBPM, model.wheelKey, model.shelf, model.collection, sortOrder]
+        return [filter.search, filter.minBPM, filter.maxBPM, model.wheelKey, model.shelf, model.collection, model.crateFolder, sortOrder]
     }
 
     @State private var searchText = ""
@@ -133,11 +134,6 @@ struct CrateView: View {
         HStack(spacing: Space.sm) {
             Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }
                 .help("Add music files or a folder to the Crate (⇧⌘O)")
-            Button("Edit", systemImage: "slider.horizontal.3") {
-                if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }
-            }
-            .help(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) tracks together (⌘I)" : "Edit the selected track (⌘I)")
-            .disabled(model.crateMulti.count < 2 && model.selectedTrack == nil)
             Menu {
                 Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
                 Button("Check for New Songs", systemImage: "arrow.clockwise") { Task { await model.checkFoldersNow() } }
@@ -166,10 +162,37 @@ struct CrateView: View {
     }
 
     private var filterBar: some View {
+        // In a small window, Reset Filters is only its icon, and filters set somewhere else get a row of their own.
+        ViewThatFits(in: .horizontal) {
+            filters(hasActive: true).labelStyle(.titleOnly)
+            filters(hasActive: true).labelStyle(.iconOnly)
+            VStack(alignment: .leading, spacing: Space.sm) {
+                filters(hasActive: false).labelStyle(.iconOnly)
+                activeFilters
+            }
+        }
+    }
+
+    @ViewBuilder private var activeFilters: some View {
+        if model.wheelKey != nil || !model.collection.isEmpty {
+            HStack(spacing: Space.md) {
+                if let key = model.wheelKey {
+                    activeFilter("\(key.code) and neighbours", help: "Stop filtering by this key") { model.wheelKey = nil }
+                }
+                if !model.collection.isEmpty {
+                    activeFilter(model.collection, help: "Showing only “\(model.collection)”. Click to show every track.") { model.collection = "" }
+                }
+            }.fixedSize()
+        }
+    }
+
+    private func filters(hasActive: Bool) -> some View {
         @Bindable var model = model
         return HStack(spacing: Space.md) {
-            PillPicker(title: "Collection", selection: $model.collection, options: [("", "All collections")]
-                + Set(tracks.map(\.collection)).sorted().filter { !$0.isEmpty }.map { ($0, $0) }, showsTitle: false)
+            PillPicker(title: "Folder", selection: $model.crateFolder,
+                       options: [(nil, "All folders")] + model.crateFolders.map { ($0, $0.isEmpty ? "Songs not in a subfolder" : $0) },
+                       showsTitle: false, maxNameWidth: 180, more: ("Watched Folders…", { model.showsWatchedFolders = true }))
+                .help(model.crateFolder ?? "Show one of your watched folders")
             Text("BPM").foregroundStyle(.secondary).fixedSize()
             TextField("Min", value: $model.crateFilter.minBPM, format: .number)
                 .wellField()
@@ -180,19 +203,22 @@ struct CrateView: View {
                 .wellField()
                 .frame(width: 64)
                 .accessibilityLabel("Highest BPM")
-            if let key = model.wheelKey {
-                Button {
-                    model.wheelKey = nil
-                } label: {
-                    Label("\(key.code) and neighbours", systemImage: "xmark.circle.fill")
-                }
-                .help("Stop filtering by this key")
-            }
-            Spacer()
-            Button("Reset Filters") { model.resetCrateFilter() }.fixedSize()
-                .disabled(!model.crateFilter.isActive && model.wheelKey == nil && model.shelf == .all && model.collection.isEmpty)
+            if hasActive { activeFilters }
+            Spacer(minLength: 0)
+            Button("Reset Filters", systemImage: "arrow.counterclockwise") { model.resetCrateFilter() }.fixedSize()
+                .disabled(!model.crateFilter.isActive && model.wheelKey == nil && model.shelf == .all && model.collection.isEmpty && model.crateFolder == nil)
                 .help("Clear every filter")
         }
+    }
+
+    /// A filter that was set somewhere else. Clicking it takes it away.
+    private func activeFilter(_ name: String, help: String, clear: @escaping () -> Void) -> some View {
+        Button(action: clear) {
+            HStack(spacing: Space.sm) {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                Text(name).lineLimit(1).frame(maxWidth: 180, alignment: .leading)
+            }
+        }.help(help)
     }
 
     private func table(_ shown: [Track]) -> some View {
@@ -395,6 +421,14 @@ struct MixFinderPanel: View {
                         notices(selected)
                         saved(selected)
                         suggestions(for: selected, shown: tab == .safe ? safe : bold)
+                    } else if model.crateMulti.count > 1 {
+                        ContentUnavailableView {
+                            Label("\(model.crateMulti.count.formatted()) Tracks Selected", systemImage: "square.stack")
+                        } description: { Text("Select one track to see what mixes with it.") } actions: {
+                            Button("Edit \(model.crateMulti.count.formatted()) Tracks…", systemImage: "slider.horizontal.3") { model.showsBatchEditor = true }
+                                .help("Edit the selected tracks together (⌘I)")
+                        }
+                        .frame(maxWidth: .infinity)
                     } else {
                         ContentUnavailableView("Pick a Track", systemImage: "arrow.left.arrow.right",
                                                description: Text("Select a track to see what mixes with it."))
@@ -441,10 +475,11 @@ struct MixFinderPanel: View {
         @Bindable var model = model
         return HStack {
             Button("Listen", systemImage: "play.fill") { model.preview(track) }.mainAction()
-            Button("Edit") { model.editingTrack = track }
+            Button("Edit Track", systemImage: "slider.horizontal.3") { model.editingTrack = track }.labelStyle(.iconOnly)
+                .help("Edit the track's details (⌘I)")
             Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
                 track.favourite.toggle(); model.saveChanges()
-            }.labelStyle(.iconOnly)
+            }.labelStyle(.iconOnly).help(track.favourite ? "Remove from Favourites" : "Add to Favourites")
             Spacer(minLength: Space.sm)
             PillPicker(title: "Rank by", selection: $model.mixMode, options: MixMode.allCases.map { ($0, $0.rawValue) })
         }

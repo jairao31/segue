@@ -64,7 +64,7 @@ enum Snapshot {
                         try? model.player.load(a, at: 86, autoPlay: false)
                     } else { model.player.close() }
                     model.sidebar = page
-                    try? await Task.sleep(for: .seconds(page == .practice || page == .review ? 1.6 : 0.8))
+                    try? await Task.sleep(for: .seconds(page == .studio ? 2.8 : page == .practice || page == .review ? 1.6 : 0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                     if page == .home {
                         model.musicTab = .downloads
@@ -170,6 +170,15 @@ enum Snapshot {
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
+                // A long folder name, and a list that Show in Crate made.
+                ("crate-folder", .crate, {
+                    let root = model.suggestedMusicFolder ?? ""
+                    model.watched = WatchedFolder(root: root, skipped: ["Practice Loops"])
+                    model.crateFolders = ["Deep House", "House", "Techno", "Trance & Progressive 2026 Extended"]
+                    model.crateFolder = model.crateFolders.last
+                }, { model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
+                ("crate-filters", .crate, { model.collection = "Stub Set at the Lake, Extended Closing Hours"; model.wheelKey = CamelotKey("8A") }, { model.resetCrateFilter() }),
+                ("crate-multi", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.crateSelection = nil }, { model.crateMulti = [] }),
                 ("crate-busy", .crate, { model.crateStatus = "Analysing 197 of 549…" }, { model.crateStatus = nil }),
                 // The selected track stays in place while the matches under it scroll.
                 ("crate-scrolled", .crate, { scrollMixFinder(to: 400) }, { scrollMixFinder(to: 0) }),

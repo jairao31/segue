@@ -226,6 +226,7 @@ extension AppModel {
         practiceMessage = nil
         shelf = .all
         collection = ""
+        crateFolder = nil
         crateFilter = CrateFilter()
     }
 
@@ -249,6 +250,7 @@ extension AppModel {
     func resetCrateFilter() {
         shelf = .all
         collection = ""
+        crateFolder = nil
         crateFilter = CrateFilter()
         wheelKey = nil
     }

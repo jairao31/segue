@@ -801,6 +801,14 @@ enum SelfTest {
             model.practicePair = pair
             model.refreshDecks()
 
+            // S-071 waveforms show how loud a part is, not its loudest moment
+            let shape = URL(fileURLWithPath: "/tmp/Segue-shape-test.wav")
+            try? writeLoudThenQuiet(to: shape)
+            let wave = try? Envelope.read(shape)
+            let loud = WaveDrawing.sample(wave, at: 0.1, over: 0.3, of: 1), quiet = WaveDrawing.sample(wave, at: 0.6, over: 0.3, of: 1)
+            check("a quiet part is drawn lower than a loud one, even with a loud click in it", loud > 0.9 && quiet < 0.3, "\(loud) \(quiet)")
+            try? FileManager.default.removeItem(at: shape)
+
             // S-073 one song in the player, two only on the Practice page
             let before = model.sidebar
             let sound = URL(fileURLWithPath: "/tmp/Segue-player-test.wav")
@@ -1036,6 +1044,21 @@ enum SelfTest {
         let noticed = await waitUntil(20) { titles().contains("Gamma") }
         check("a new song in a new folder is noticed by itself", noticed && !titles().contains("Kick"), titles().joined(separator: ", "))
 
+        // S-074 one watched folder in the Crate
+        put("Empty Now/readme.txt")
+        let listed = await waitUntil(20) { model.crateFolders == ["Added Later", "Empty Now", "House"] }
+        check("the folder menu has every ticked folder and no other", listed, "\(model.crateFolders)")
+        model.crateFolder = "House"
+        check("a folder shows its songs and the ones in its subfolders", model.tracks.filter(model.isInCrateFolder).map(\.title).sorted() == ["Alpha", "Beta"])
+        model.crateFolder = "Empty Now"
+        check("an empty folder shows no songs", !model.tracks.contains(where: model.isInCrateFolder))
+        try? fm.removeItem(at: root.appending(path: "Empty Now"))
+        let gone = await waitUntil(20) { !model.crateFolders.contains("Empty Now") }
+        check("a folder that is deleted leaves the menu, and the Crate shows all tracks", gone && model.crateFolder == nil)
+        model.crateFolder = "House"
+        model.showCrate()
+        check("Show in Crate is not limited to the last folder", model.crateFolder == nil)
+
         if let beta = inside().first(where: { $0.title == "Beta" }) {
             beta.notes = "keep me"
             try? fm.moveItem(at: root.appending(path: "House/Deeper/Zed - Beta [Em 125].mp3"), to: root.appending(path: "Added Later/Zed - Beta [Em 125].mp3"))
@@ -1071,6 +1094,7 @@ enum SelfTest {
               looked.contains { $0.contains("Delta") } && looked.contains { $0.contains("Alpha") } && !looked.contains { $0.contains("Kick") }, looked.joined(separator: ", "))
         model.setWatched(nil)
         put("House/Zed - Epsilon [Am 128].mp3")
+        check("without watched folders the folder menu is empty", model.crateFolders.isEmpty)
         check("Stop Watching adds nothing more", await model.addNewSongs() == 0 && !titles().contains("Epsilon"))
         for track in inside() { model.removeFromCrate(track) }
         try? fm.removeItem(at: root)
@@ -1152,6 +1176,16 @@ enum SelfTest {
         model.tidyStatus = nil
         for track in all() { model.context.delete(track) }
         try? model.context.save()
+    }
+
+    /// Half a second of loud sound, then half a second of quiet sound with one full-scale click in it.
+    private static func writeLoudThenQuiet(to url: URL) throws {
+        try? FileManager.default.removeItem(at: url)
+        let audio = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: 44_100), let data = buffer.floatChannelData else { throw CocoaError(.fileWriteUnknown) }
+        buffer.frameLength = buffer.frameCapacity
+        for i in 0..<44_100 { data[0][i] = i == 33_000 ? 1 : Float(sin(Double(i) * 0.05)) * (i < 22_050 ? 0.9 : 0.2) }
+        try audio.write(from: buffer)
     }
 
     private static func writeSilence(to url: URL) throws {

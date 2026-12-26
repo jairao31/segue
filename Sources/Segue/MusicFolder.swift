@@ -18,7 +18,7 @@ extension AppModel {
     func startWatching() {
         watcher?.stop()
         watcher = nil
-        guard let watched else { return }
+        guard let watched else { crateFolders = []; crateFolder = nil; return }
         watcher = FolderWatcher(watched.root) { [weak self] in self?.checkFolders() }
         checkFolders()
     }
@@ -33,6 +33,7 @@ extension AppModel {
     func checkFolders() {
         guard folderCheck == nil else { folderChanged = true; return }
         folderCheck = Task { @MainActor [weak self] in
+            await self?.listFolders()
             await self?.addNewSongs()
             guard let self else { return }
             self.folderCheck = nil
@@ -98,6 +99,33 @@ extension AppModel {
         if watched?.ignored != ignored { Preferences.watchedFolder = watched }
     }
 
+    /// Reads the names of the ticked subfolders for the Crate's folder menu.
+    func listFolders() async {
+        guard let folder = watched else { return }
+        let paths = tracks.map(\.path)
+        let found = await Task.detached(priority: .userInitiated) {
+            folder.ticked(of: Self.folderNames(in: folder.root), hasLooseSongs: paths.contains { Self.subfolder(of: $0, in: folder) == "" })
+        }.value
+        guard watched?.root == folder.root, watched?.skipped == folder.skipped else { return }
+        if crateFolders != found { crateFolders = found }
+        if let crateFolder, !found.contains(crateFolder) { self.crateFolder = nil }
+    }
+
+    func isInCrateFolder(_ track: Track) -> Bool {
+        guard let crateFolder, let watched else { return true }
+        return Self.subfolder(of: track.path, in: watched) == crateFolder
+    }
+
+    /// Most paths are resolved already. Only the others cost a look at the disk.
+    nonisolated private static func subfolder(of path: String, in folder: WatchedFolder) -> String? {
+        folder.subfolder(of: path) ?? folder.subfolder(of: resolved(path))
+    }
+
+    nonisolated private static func folderNames(in root: String) -> [String] {
+        let contents = (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+        return contents.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.map(\.lastPathComponent)
+    }
+
     // MARK: Choosing
 
     /// The main folder to show first: the watched one, or the folder that holds everything in the Crate.
@@ -116,8 +144,7 @@ extension AppModel {
             let songs = Dictionary(grouping: files) { folder.subfolder(of: $0) ?? "" }
             let new = Set(folder.newFiles(in: files, known: known))
             let used = Set(known.compactMap { folder.subfolder(of: $0) })
-            let contents = (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
-            var names = contents.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.map(\.lastPathComponent)
+            var names = Self.folderNames(in: root)
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             if songs[""] != nil { names.insert("", at: 0) }
             return names.map { name in

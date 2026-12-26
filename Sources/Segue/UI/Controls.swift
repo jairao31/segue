@@ -94,6 +94,10 @@ struct PillPicker<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, name: String)]
     var showsTitle = true
+    /// A longer name is cut on the button. The menu shows all of it.
+    var maxNameWidth: CGFloat?
+    /// A command under the choices.
+    var more: (name: String, run: () -> Void)?
 
     var body: some View {
         let current = options.first { $0.value == selection }?.name ?? "–"
@@ -103,7 +107,11 @@ struct PillPicker<Value: Hashable>: View {
                 Picker(title, selection: $selection) {
                     ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
                 }.pickerStyle(.inline).labelsHidden()
-            } label: { MenuName(current) }
+                if let more {
+                    Divider()
+                    Button(more.name) { more.run() }
+                }
+            } label: { MenuName(current, maxWidth: maxNameWidth) }
             .menuIndicator(.hidden)
             .accessibilityLabel(title).accessibilityValue(current)
         }
@@ -115,12 +123,13 @@ struct PillPicker<Value: Hashable>: View {
 struct MenuName: View {
     let name: String
     var symbol: String?
-    init(_ name: String, symbol: String? = nil) { self.name = name; self.symbol = symbol }
+    var maxWidth: CGFloat?
+    init(_ name: String, symbol: String? = nil, maxWidth: CGFloat? = nil) { self.name = name; self.symbol = symbol; self.maxWidth = maxWidth }
 
     var body: some View {
         HStack(spacing: Space.sm) {
             if let symbol { Image(systemName: symbol) }
-            Text(name)
+            Text(name).lineLimit(1).frame(maxWidth: maxWidth, alignment: .leading)
             Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
         }
     }

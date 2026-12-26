@@ -56,7 +56,6 @@ struct KeyColor: Hashable {
 enum CamelotColor {
     static func tint(_ key: CamelotKey?) -> Color { Color(hex: KeyColor.of(key).base) }
     static func light(_ key: CamelotKey?) -> Color { Color(hex: KeyColor.of(key).light) }
-    static func rich(_ key: CamelotKey?) -> Color { Color(hex: KeyColor.of(key).rich) }
     /// Words and their background in a key badge.
     static func badge(_ key: CamelotKey?) -> (text: Color, fill: Color) {
         let c = KeyColor.of(key)

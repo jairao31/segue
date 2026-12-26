@@ -4,7 +4,13 @@ import SegueKit
 
 /// Bounded memory even for full recorded sets. Read one buffer at a time.
 nonisolated struct Envelope: Sendable {
-    var peaks = [Float](repeating: 0, count: 720)
+    /// How loud each small part of the song is, for the drawing. The loudest moment of a part does not work for this:
+    /// a mastered song reaches full scale all the time, so every bar would have the same height.
+    var loudness = [Float](repeating: 0, count: parts)
+    var loudest: Float = 0
+    /// The loudest stretch of about a second, which is lower than one loud beat. A whole song is drawn against this one.
+    var fullest: Float = 0
+    static let parts = 2880
     var peak: Float = 0
     var rms: Double = 0
     var hotSpots: [Double] = []
@@ -18,6 +24,7 @@ nonisolated struct Envelope: Sendable {
               file.length > 0 else { throw CocoaError(.fileReadCorruptFile) }
         var result = Envelope()
         var sum = 0.0, count = 0
+        var power = [Double](repeating: 0, count: parts), counts = [Int](repeating: 0, count: parts)
         let length = file.length
         let rate = file.processingFormat.sampleRate
         let channels = Int(file.processingFormat.channelCount)
@@ -41,18 +48,23 @@ nonisolated struct Envelope: Sendable {
             for c in 0..<channels {
                 for i in 0..<Int(buffer.frameLength) {
                     let x = abs(data[c][i])
-                    let bucket = min(719, Int((start + Int64(i)) * 720 / length))
+                    let part = min(parts - 1, Int((start + Int64(i)) * Int64(parts) / length))
                     if x >= 1 && result.hotSpots.count < 20 {
                         let seconds = Double(start + Int64(i)) / file.processingFormat.sampleRate
                         if seconds > (result.hotSpots.last ?? -6) + 5 { result.hotSpots.append(seconds) }
                     }
-                    result.peaks[bucket] = max(result.peaks[bucket], x)
+                    result.peak = max(result.peak, x)
+                    power[part] += Double(x * x)
+                    counts[part] += 1
                     sum += Double(x * x)
                     count += 1
                 }
             }
         }
-        result.peak = result.peaks.max() ?? 0
+        for i in 0..<parts where counts[i] > 0 { result.loudness[i] = Float(sqrt(power[i] / Double(counts[i]))) }
+        result.loudest = result.loudness.max() ?? 0
+        let stretch = 12
+        result.fullest = stride(from: 0, to: parts, by: stretch).map { result.loudness[$0..<$0 + stretch].reduce(0, +) / Float(stretch) }.max() ?? 0
         result.rms = sqrt(sum / Double(max(1,count)))
         if wantsBeats, let bpm { result.structure = TrackStructure.find(mono, rate: rate / Double(step), bpm: bpm) }
         return result
@@ -344,19 +356,27 @@ private struct Verdict: View {
             Clock(player: model.player, isEnd: false)
             Spacer(minLength: 0)
             if let a = model.decks.a, let b = model.decks.b {
-                let join = SetPlanner.join(from: a.item, to: b.item)
-                HStack(spacing: Space.sm) {
-                    Image(systemName: join.level == .smooth ? "checkmark.circle.fill" : "exclamationmark.circle")
-                        .foregroundStyle(join.level == .smooth ? Palette.accentText : .orange).accessibilityHidden(true)
-                    Text(join.note).foregroundStyle(.primary)
-                    if let gap = join.bpmDifference {
-                        Text(abs(gap) < 0.5 ? "Same BPM" : "\(gap.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always()))) BPM").monospacedDigit()
-                    }
-                }.lineLimit(1)
+                JoinNote(join: SetPlanner.join(from: a.item, to: b.item))
             }
             Spacer(minLength: 0)
             Clock(player: model.player, isEnd: true)
         }.font(.callout).foregroundStyle(.secondary)
+    }
+}
+
+/// How well two songs fit, in one line.
+struct JoinNote: View {
+    let join: SetJoin
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            Image(systemName: join.level == .smooth ? "checkmark.circle.fill" : "exclamationmark.circle")
+                .foregroundStyle(join.level == .smooth ? Palette.accentText : .orange).accessibilityHidden(true)
+            Text(join.note).foregroundStyle(.primary)
+            if let gap = join.bpmDifference {
+                Text(abs(gap) < 0.5 ? "Same BPM" : "\(gap.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always()))) BPM").monospacedDigit()
+            }
+        }.lineLimit(1)
     }
 }
 
@@ -424,26 +444,24 @@ struct SeamDrawing: View {
     let b: Envelope?
     let keyA: CamelotKey?
     let keyB: CamelotKey?
-    /// White on a colored card.
-    var isPlain = false
 
     var body: some View {
         Canvas { ctx, size in
             let middle = size.height / 2
             let zone = CGRect(x: size.width * blend.position(.a, at: blend.start), y: 0, width: size.width * blend.length / blend.total, height: size.height) // grid: ok places come from the time
-            if !isPlain { ctx.fill(Path(roundedRect: zone, cornerRadius: Space.xs), with: .color(.primary.opacity(0.10))) }
+            ctx.fill(Path(roundedRect: zone, cornerRadius: Space.xs), with: .color(.primary.opacity(0.10)))
             for (side, wave, key) in [(Blend.Side.a, a, keyA), (.b, b, keyB)] {
                 var full = Path(), faint = Path()
                 for x in stride(from: CGFloat(0), to: size.width, by: 4) {
                     let place = Double(x / size.width)
                     guard let time = blend.time(side, at: place) else { continue }
                     let level = blend.level(side, at: place)
-                    let height = max(2, WaveDrawing.sample(wave, at: time, of: side == .a ? blend.aLength : blend.bLength) * (middle - 2) * (0.35 + 0.65 * level))
+                    let height = max(2, WaveDrawing.sample(wave, at: time, over: blend.total * 4 / Double(size.width), of: side == .a ? blend.aLength : blend.bLength) * (middle - 2) * (0.35 + 0.65 * level))
                     let bar = CGRect(x: x, y: side == .a ? middle - 1 - height : middle + 1, width: 3, height: height) // grid: ok bars of a waveform
                     if level > 0.6 { full.addRoundedRect(in: bar, cornerSize: CGSize(width: 1, height: 1)) }
                     else { faint.addRoundedRect(in: bar, cornerSize: CGSize(width: 1, height: 1)) }
                 }
-                let color = isPlain ? Color.white : CamelotColor.bar(key)
+                let color = CamelotColor.bar(key)
                 ctx.fill(full, with: .color(color))
                 ctx.fill(faint, with: .color(color.opacity(0.4)))
             }
@@ -453,13 +471,21 @@ struct SeamDrawing: View {
 
 /// Draws a waveform in the color of its key: a rich body with a bright core.
 enum WaveDrawing {
-    /// Loudness from 0 to 1 at a moment.
-    static func sample(_ wave: Envelope?, at time: Double, of length: Double) -> CGFloat {
-        guard let wave, !wave.peaks.isEmpty else { return 0 }
-        let place = min(1, max(0, time / max(0.01, length))) * Double(wave.peaks.count - 1)
-        let low = Int(place), part = Float(place - Double(low))
-        let value = wave.peaks[low] * (1 - part) + wave.peaks[min(wave.peaks.count - 1, low + 1)] * part
-        return min(1, CGFloat(value / max(wave.peak, 0.001)))
+    /// Loudness from 0 to 1 at a moment, or on average over the seconds after it. Quiet parts look clearly lower than loud ones.
+    static func sample(_ wave: Envelope?, at time: Double, over seconds: Double = 0, of length: Double) -> CGFloat {
+        guard let wave, wave.loudest > 0 else { return 0 }
+        let last = wave.loudness.count - 1, scale = Double(last) / max(0.01, length)
+        let place = min(1, max(0, time / max(0.01, length))) * Double(last)
+        let low = Int(place), high = min(last, Int(place + seconds * scale))
+        let value: Float
+        if high > low + 1 {
+            value = wave.loudness[low..<high].reduce(0, +) / Float(high - low)
+        } else {
+            let part = Float(place - Double(low))
+            value = wave.loudness[low] * (1 - part) + wave.loudness[min(last, low + 1)] * part
+        }
+        // Up close the beats give the shape. From afar the parts of the song do, so their difference is drawn a bit larger.
+        return high - low > 4 ? min(1, pow(CGFloat(value / wave.fullest), 1.4)) : min(1, CGFloat(value / wave.loudest))
     }
 
     /// The part of a song in `range`, centered on `middle`. `level` makes it louder or softer along the way.
@@ -520,7 +546,7 @@ private struct SongWave: View {
     private var bars: some View {
         Canvas { ctx, size in
             WaveDrawing.bands(ctx, from: 0, to: size.width, middle: size.height / 2, reach: size.height / 2 - 4, key: key) {
-                WaveDrawing.sample(wave, at: Double($0 / size.width) * duration, of: duration)
+                WaveDrawing.sample(wave, at: Double($0 / size.width) * duration, over: duration * 3 / Double(size.width), of: duration)
             }
         }
     }

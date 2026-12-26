@@ -822,6 +822,25 @@ UX:
 - Access: every control of our own speaks as a system switch, stepper, or slider. Return and Escape work in every question
 Status: done
 
+### S-074 See one of my folders in the Crate
+As the user, I pick one of my watched folders above the Crate, and the list shows only the songs in it.
+Screens: crate-folder-dark.png, crate-filters-dark.png, crate-multi-dark.png, studio-dark.png
+Depends: S-060
+Acceptance:
+- [unit] The menu has the ticked folders in Finder's order. Unticked folders are left out.
+- [self] A new folder shows up by itself, an empty one too. A deleted folder leaves the menu, and the Crate shows all tracks.
+- [self] Songs in the folders inside a folder count.
+- [snap] A long folder name is cut on the button. In a small window nothing overlaps.
+- [snap] The button that edits a track is beside the track in the Mix Finder. With more tracks selected it edits them together.
+- [snap] Studio's Up next card looks like the other cards, with both songs under their blend.
+UX:
+- Flow: Crate > All folders -> pick a folder -> All folders or Reset Filters
+- Surface: menu (changes one value on screen). "Watched Folders…" at its end changes which folders are listed
+- States: only "All folders" when nothing is watched; "No Matches" for an empty folder; a filter that Show in Crate made is a pill with ✕
+- Words: "All folders", "Songs not in a subfolder", "Edit the track's details (⌘I)"
+- Access: VoiceOver "Folder, House Music"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

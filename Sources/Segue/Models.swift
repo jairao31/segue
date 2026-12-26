@@ -222,7 +222,12 @@ final class AppModel {
     var editingTrack: Track?
     var problem: String?
     var shelf = Shelf.all
+    /// One playlist or DJ set, after Show in Crate. "" shows all.
     var collection = ""
+    /// One watched subfolder, or nil for all. "" is for songs directly in the main folder.
+    var crateFolder: String?
+    /// The ticked subfolders, for the Crate's folder menu (MusicFolder.swift).
+    var crateFolders: [String] = []
     var showsBatch = false
     var batchText = ""
     var showsGenerator = false
