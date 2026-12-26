@@ -25,6 +25,7 @@ public enum FailureMessage {
         if has("ffmpeg not found", "ffprobe not found", "ffmpeg is not installed", "avconv and ffmpeg not found") {
             return "The Converter is missing. Reopen Segue to get it again."
         }
+        if Refusal.isRefused(errorText) { return "YouTube refused this download. Try again in a few minutes." }
         if has("no space left") { return "The disk is full." }
         if has("permission denied") { return "Segue can't write to the Save folder." }
         return generic

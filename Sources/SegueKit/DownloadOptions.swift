@@ -33,7 +33,7 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
 
     /// Arguments for one download of one song. The link goes last.
     /// Partial files live in `tempFolder`, which Segue removes when a download ends.
-    public func arguments(saveFolder: String, tempFolder: String, ffmpegDirectory: String?, squareCover: Bool = false, rateLimit: String? = nil) -> [String] {
+    public func arguments(saveFolder: String, tempFolder: String, ffmpegDirectory: String?, squareCover: Bool = false, rateLimit: String? = nil, prefersParts: Bool = false) -> [String] {
         var args = [
             "--no-playlist", "--newline", "--no-colors", "--progress",
             "--progress-template",
@@ -48,7 +48,7 @@ public struct DownloadOptions: Equatable, Codable, Sendable {
         if let rateLimit { args += ["--limit-rate", rateLimit] }
 
         // M4A takes YouTube's own AAC stream when there is one, so nothing is converted twice.
-        let source = audioFormat == .m4a ? "ba[ext=m4a]/ba/b" : "ba/b"
+        let source = (prefersParts ? "ba[protocol^=m3u8]/" : "") + (audioFormat == .m4a ? "ba[ext=m4a]/ba/b" : "ba/b")
         args += ["-f", source, "-x", "--audio-format", audioFormat.fileExtension]
         // Cover picture and tags (title, artist, album) inside the file.
         args += ["--embed-thumbnail", "--convert-thumbnails", "jpg", "--embed-metadata"]

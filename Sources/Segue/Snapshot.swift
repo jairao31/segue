@@ -79,6 +79,17 @@ enum Snapshot {
                                 try? await Task.sleep(for: .seconds(0.8))
                                 capture(to: "\(dir)/\(name)-\(mode).png")
                             }
+                            if let running = ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).first(where: { $0.state == .downloading }) {
+                                // A card and the player with a download that runs.
+                                let link = running.urlString, made = running.createdAt
+                                running.urlString = song.link.absoluteString
+                                running.createdAt = .now.addingTimeInterval(60)
+                                model.songPreview.setForTesting(song, .playing, time: 74)
+                                try? await Task.sleep(for: .seconds(0.8))
+                                capture(to: "\(dir)/song-downloading-\(mode).png")
+                                running.urlString = link
+                                running.createdAt = made
+                            }
                             model.songPreview.setForTesting(song, .playing, time: 74)
                             for moved in [false, true] {
                                 model.saveNotice = SaveNotice(downloads: [], title: "“Tala Wren - Night Ferry”", folder: URL(fileURLWithPath: "/Music/House", isDirectory: true), moved: moved)

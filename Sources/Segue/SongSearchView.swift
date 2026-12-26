@@ -41,7 +41,9 @@ struct SongRow: View {
                                 Image(systemName: "e.square.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Explicit")
                             }
                         }
-                        if !details.isEmpty { Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                        if let download, download.state.isActive || download.state == .failed {
+                            DownloadProgress(download: download)
+                        } else if !details.isEmpty { Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
                     }
                     Spacer(minLength: Space.md)
                     if let seconds = song.seconds {
@@ -54,7 +56,7 @@ struct SongRow: View {
             .allowsHitTesting(free)
             .help([song.title, details].filter { !$0.isEmpty }.joined(separator: "\n"))
             .accessibilityAddTraits(model.composer.chosenSongs.contains(song.id) ? .isSelected : [])
-            SongAction(song: song, download: download).frame(width: 112, alignment: .trailing)
+            SongAction(song: song, download: download, showsCancel: true).frame(width: 112, alignment: .trailing)
         }
         .padding(.vertical, Space.xs)
         .contextMenu { SongMenu(song: song, download: download) }
@@ -74,17 +76,24 @@ struct SongRow: View {
     }
 }
 
-/// Download, its progress, or the way to the finished song. Search rows and suggestion cards share it.
+/// Download, its progress, or the way to the finished song. Search rows, suggestion cards and the player share it.
 struct SongAction: View {
     @Environment(AppModel.self) private var model
     let song: FoundSong
     let download: Download?
+    /// A row shows the progress under the title, so this is the place for Cancel.
+    var showsCancel = false
 
     var body: some View {
         if let download, download.state.isActive {
-            HStack(spacing: Space.sm) {
-                Text(progress(download)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                if download.state.isRunning { ProgressView().controlSize(.small) }
+            if showsCancel {
+                Button("Cancel") { model.cancel(download) }
+                    .controlSize(.small).help("Stop this download and remove the unfinished file")
+            } else {
+                HStack(spacing: Space.sm) {
+                    if download.state.isRunning { DownloadBar(download: download).frame(minWidth: 48, idealWidth: 48) }
+                    Text(progress(download)).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                }
             }
         } else if let download, download.isHere {
             Button("Show in Crate") { Task { await model.showInCrate(download) } }

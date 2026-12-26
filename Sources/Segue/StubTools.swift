@@ -98,6 +98,12 @@ enum StubTools {
       echo "ERROR: [youtube] abc: Private video. Sign in if you've been granted access" >&2
       exit 1
     fi
+    # Refuses as many times as the file has lines, one line a time.
+    if [ -n "$SEGUE_STUB_REFUSE" ] && [ -s "$SEGUE_STUB_REFUSE" ]; then
+      sed -i '' 1d "$SEGUE_STUB_REFUSE"
+      printf 'GRAB\t20\t100\tNA\t1000000\t4\n'
+      echo "ERROR: unable to download video data: HTTP Error 403: Forbidden" >&2; exit 1
+    fi
     [ -n "$SEGUE_STUB_ARGS" ] && echo "$@" >> "$SEGUE_STUB_ARGS"
     home=""; tmp=""; audio=""; name="Stub Song"
     for a in "$@"; do

@@ -246,12 +246,12 @@ enum SelfTest {
         check("a failing item leaves the rest of the batch done", settled && batch(retryID).filter { $0.state == .done }.count == 2 && batch(retryID).filter { $0.state == .failed }.count == 1)
         let summary = BatchSummary(items: batch(retryID).map { (state: $0.state, progress: $0.progress) })
         check("the batch reports its failure", summary.text == "2 of 3 done · 1 failed")
-        let doneTimes = batch(retryID).filter { $0.state == .done }.map(\.finishedAt)
+        let doneTimes = Set(batch(retryID).filter { $0.state == .done }.map(\.finishedAt))
         unsetenv("SEGUE_STUB_FAIL")
         model.resumeBatch(retryID)
         let healed = await waitUntil(20) { batch(retryID).allSatisfy { $0.state == .done } }
         check("Retry Failed finishes the failed item", healed)
-        check("Retry Failed leaves finished items alone", batch(retryID).filter { $0.batchPosition != 1 }.map(\.finishedAt) == doneTimes)
+        check("Retry Failed leaves finished items alone", Set(batch(retryID).filter { $0.batchPosition != 1 }.map(\.finishedAt)) == doneTimes)
         // Quitting mid-playlist: the unfinished items come back together.
         let cut = batch(retryID)
         if cut.count == 3 {
@@ -650,6 +650,30 @@ enum SelfTest {
             Preferences.recentFolders = recent
             model.saveNotice = nil
             composer.options = kept
+        }
+
+        // S-070 YouTube refuses an address now and then
+        do {
+            let file = "/tmp/Segue-stub-refuse"
+            setenv("SEGUE_STUB_REFUSE", file, 1)
+            func one(_ id: String, refusals: Int) async -> Download? {
+                try? String(repeating: "x\n", count: refusals).write(toFile: file, atomically: true, encoding: .utf8)
+                let item = model.downloadFound([FoundSong(id: id, title: "Refused \(refusals)", artist: "New Artist", seconds: 61)]).first
+                _ = await waitUntil(30) { item?.state.isActive == false }
+                return item
+            }
+            let some = await one("stubrefuse1", refusals: 3)
+            check("a refused download tries again by itself", some?.state == .done && some?.fileExists == true, some?.errorMessage ?? "-")
+            let never = await one("stubrefuse2", refusals: 50)
+            let left = (try? String(contentsOfFile: file, encoding: .utf8))?.count { $0 == "\n" }
+            check("it gives up in the end and says why", never?.state == .failed && left == 50 - Refusal.retries - 1 && never?.errorMessage.hasPrefix("YouTube refused") == true, "\(left ?? -1) \(never?.errorMessage ?? "-")")
+            unsetenv("SEGUE_STUB_REFUSE")
+            try? FileManager.default.removeItem(atPath: file)
+            await letDownloadsJoin(model)
+            _ = await waitUntil(10) { tracks().contains { $0.source == some?.urlString } }
+            for track in tracks() where track.source == some?.urlString { model.removeFromCrate(track) }
+            for item in [some, never].compactMap({ $0 }) { model.remove(item, trashFile: true) }
+            model.saveNotice = nil
         }
 
         // S-066 suggestions from the Crate

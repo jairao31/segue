@@ -9,6 +9,9 @@ final class DownloadEngine {
         let process: Process
         let download: Download
         let context: ModelContext
+        let tools: ToolsManager
+        let saveFolder: URL
+        let rateLimit: String?
         let temp: URL
         /// The file is made here first, then moved into the Save folder.
         let stage: URL
@@ -28,6 +31,8 @@ final class DownloadEngine {
     /// Called once per download when a failure looks like a site change. The handler updates and requeues.
     var onSiteChange: ((Download) -> Void)?
     private var updateGuard = AutoUpdateGuard()
+    /// How often YouTube refused each download so far.
+    private var refusals: [UUID: Int] = [:]
 
     func isRunning(_ download: Download) -> Bool { running[download.uuid] != nil }
 
@@ -64,7 +69,8 @@ final class DownloadEngine {
         process.executableURL = tools.ytDlp
         process.arguments = download.options.arguments(
             saveFolder: stage.path, tempFolder: partial.path, ffmpegDirectory: tools.directory.path,
-            squareCover: download.squareArt, rateLimit: rateLimit
+            squareCover: download.squareArt, rateLimit: rateLimit,
+            prefersParts: Refusal.usesParts(attempt: refusals[id] ?? 0)
         ) + [download.urlString]
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = tools.directory.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
@@ -108,7 +114,7 @@ final class DownloadEngine {
         }
 
         running[id] = Running(
-            process: process, download: download, context: context,
+            process: process, download: download, context: context, tools: tools, saveFolder: saveFolder, rateLimit: rateLimit,
             temp: temp, stage: stage, startedAt: .now, errors: errors
         )
         do {
@@ -159,8 +165,16 @@ final class DownloadEngine {
     private func finish(_ id: UUID, status: Int32) {
         guard let run = running.removeValue(forKey: id) else { return }
         let download = run.download
-        defer { try? FileManager.default.removeItem(at: run.temp) }
+        // Before anything else: another try uses the same place.
+        defer { if running[id] == nil { try? FileManager.default.removeItem(at: run.temp) } }
         download.statusLine = ""
+        if !run.cancelled, status != 0, Refusal.isRefused(run.errors.value), refusals[id, default: 0] < Refusal.retries {
+            refusals[id, default: 0] += 1
+            try? FileManager.default.removeItem(at: run.temp)
+            start(download, tools: run.tools, saveFolder: run.saveFolder, rateLimit: run.rateLimit, context: run.context)
+            return
+        }
+        refusals[id] = nil
 
         if run.cancelled {
             download.state = .cancelled

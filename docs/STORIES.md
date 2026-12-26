@@ -756,6 +756,20 @@ UX:
 - Words: "Save to", "Change Folder", "Move To" on a download (Control-Command-M), "Queued for House", "Done · 8.3 MB · in House"
 Status: done
 
+### S-070 See a download's progress where I started it
+As the user, I tick songs in the search results and watch each one download there, and a random refusal by YouTube does not bother me.
+Screens: song-search-light.png, song-downloading-light.png, song-downloading-dark.png
+Depends: S-064, S-066
+Acceptance:
+- [snap] A search row shows the same words and bar as the Downloads list, with Cancel. A card and the player show a small bar.
+- [unit] Only a refused address (error 403) is tried again.
+- [self] A refused download gets a new address by itself, up to five times, and then says why it failed.
+UX:
+- Flow: Download, or tick and Command-Return -> "Downloading · 2.4 MB/s · 4 s left" and a bar in the row -> Show in Crate
+- Surface: the row's second line, in place of the artist while it runs
+- States: "Queued for House", "Converting", "YouTube refused this download. Try again in a few minutes." with Retry
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

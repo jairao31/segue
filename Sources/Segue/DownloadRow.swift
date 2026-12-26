@@ -19,17 +19,7 @@ struct DownloadRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(download.title)
-                Label(status, systemImage: statusSymbol)
-                    .font(.callout)
-                    .foregroundStyle(statusStyle)
-                    .lineLimit(1)
-                if showsBar {
-                    if download.state == .converting {
-                        ProgressView().progressViewStyle(.linear)
-                    } else {
-                        ProgressView(value: download.progress).controlSize(.small)
-                    }
-                }
+                DownloadProgress(download: download)
             }
             Spacer(minLength: Space.md)
             actions
@@ -50,44 +40,6 @@ struct DownloadRow: View {
         default:
             EmptyView()
         }
-    }
-
-    // MARK: Words
-
-    private var showsBar: Bool { download.state == .downloading || download.state == .converting }
-
-    private var status: String {
-        switch download.state {
-        case .queued: "Queued for \(download.folder.lastPathComponent)"
-        case .downloading: download.statusLine.isEmpty ? "Downloading…" : "Downloading · \(download.statusLine)"
-        case .converting: "Converting"
-        case .paused: "Paused"
-        case .done:
-            if !download.fileExists { "File not found" } else {
-                ["Done", download.fileSize > 0 ? StatusText.size(download.fileSize) : nil, download.fileURL.map { "in \($0.deletingLastPathComponent().lastPathComponent)" }]
-                    .compactMap { $0 }.joined(separator: " · ")
-            }
-        case .failed: download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage
-        case .cancelled: "Cancelled"
-        case .interrupted: "Interrupted"
-        }
-    }
-
-    private var statusSymbol: String {
-        switch download.state {
-        case .queued: "clock"
-        case .downloading: "arrow.down.circle"
-        case .converting: "gearshape"
-        case .paused: "pause.circle"
-        case .done: download.fileExists ? "checkmark.circle" : "questionmark.circle"
-        case .failed: "exclamationmark.triangle"
-        case .cancelled: "xmark.circle"
-        case .interrupted: "pause.circle"
-        }
-    }
-
-    private var statusStyle: HierarchicalShapeStyle {
-        .secondary
     }
 
     // MARK: Actions
@@ -141,5 +93,61 @@ struct DownloadRow: View {
     private func reveal() {
         guard let url = download.fileURL else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}
+
+/// What a download is doing in words, with a bar while it runs. The Queue and the search results share it.
+struct DownloadProgress: View {
+    let download: Download
+
+    var body: some View {
+        Label(status, systemImage: symbol)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        if download.state.isRunning { DownloadBar(download: download) }
+    }
+
+    private var status: String {
+        switch download.state {
+        case .queued: "Queued for \(download.folder.lastPathComponent)"
+        case .downloading: download.statusLine.isEmpty ? "Downloading…" : "Downloading · \(download.statusLine)"
+        case .converting: "Converting"
+        case .paused: "Paused"
+        case .done:
+            if !download.fileExists { "File not found" } else {
+                ["Done", download.fileSize > 0 ? StatusText.size(download.fileSize) : nil, download.fileURL.map { "in \($0.deletingLastPathComponent().lastPathComponent)" }]
+                    .compactMap { $0 }.joined(separator: " · ")
+            }
+        case .failed: download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage
+        case .cancelled: "Cancelled"
+        case .interrupted: "Interrupted"
+        }
+    }
+
+    private var symbol: String {
+        switch download.state {
+        case .queued: "clock"
+        case .downloading: "arrow.down.circle"
+        case .converting: "gearshape"
+        case .paused: "pause.circle"
+        case .done: download.fileExists ? "checkmark.circle" : "questionmark.circle"
+        case .failed: "exclamationmark.triangle"
+        case .cancelled: "xmark.circle"
+        case .interrupted: "pause.circle"
+        }
+    }
+}
+
+/// The bar alone. Converting has no known length, so the bar only moves.
+struct DownloadBar: View {
+    let download: Download
+
+    var body: some View {
+        if download.state == .converting {
+            ProgressView().progressViewStyle(.linear).controlSize(.small)
+        } else {
+            ProgressView(value: download.progress).controlSize(.small)
+        }
     }
 }
