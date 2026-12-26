@@ -12,7 +12,8 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 
 ## Highlights
 
-- **Songs from a DJ set.** Paste a YouTube set link, check the match for each song, and download the ones you pick.
+- **Find and hear music in one place.** Search YouTube Music or browse songs picked to go with your Crate, and listen before you download.
+- **Songs from a DJ set.** Paste the link of a set that lists its songs, check the match for each song, and download the ones you pick.
 - **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
 - **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
 - **Key, BPM and energy** for every track, worked out on your Mac.
@@ -21,7 +22,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 | Songs in a DJ set | Practice |
 | --- | --- |
-| ![List of songs found in a DJ set, each with its match and a checkbox](docs/images/set-finder.png) | ![Two decks with waveforms, phrase marks, the mix zone and step-by-step instructions](docs/images/practice.png) |
+| ![Songs found in a Lane 8 mixtape, each with its time, match and a checkbox](docs/images/set-finder.png) | ![Two decks with waveforms, phrase marks, the mix zone and step-by-step instructions](docs/images/practice.png) |
 
 ## What it does
 
@@ -29,6 +30,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Click a cover to hear a song before you download it, in For You and in search results.
 - Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
 - Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Segue asks first when you already have a song, and says which folder it is in.
+- Watch each song download right where you started it, with speed, time left and Cancel. When YouTube refuses a download, Segue tries again by itself.
 - See where each song is saved when you click Download, and send it to another folder right there. Segue remembers the folder.
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
@@ -68,23 +70,19 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 ## Explore the app
 
-| Get Music | Crate and Mix Finder |
+| For You | Search |
 | --- | --- |
-| ![Get Music with shelves of suggested songs, each with a Download button](docs/images/get-music.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
+| ![Get Music with shelves of suggested songs, each with a play and a Download button](docs/images/get-music.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists](docs/images/song-search.png) |
 
-| Change a deck's track | Edit several tracks |
+| Crate and Mix Finder | Change a deck's track |
 | --- | --- |
-| ![Track search with tracks that fit the other deck listed first](docs/images/track-picker.png) | ![Form that changes genre, tags, energy and rating for five tracks](docs/images/batch-editor.png) |
+| ![Track library with covers, keys, BPM and energy, and the tracks that mix well with the selected one](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
 
-| Sets | Review |
+| Review | Learn |
 | --- | --- |
-| ![Set order with a tempo curve and notes on each join](docs/images/sets.png) | ![Waveform of a recording with phrase marks and a field for notes](docs/images/review.png) |
+| ![Waveform and levels of a recorded set, with a field for notes](docs/images/review.png) | ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) |
 
-| Learn | Watched Folders |
-| --- | --- |
-| ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) | ![List of music subfolders with checkboxes, song counts and how many are new](docs/images/watched-folders.png) |
-
-Shown in dark mode with sample tracks and simulated downloads. Segue also has a light mode and a choice of accent colors, and fits half a screen beside rekordbox.
+These show the real app in dark mode. Song titles and cover art belong to their owners. Segue also has a light mode and a choice of accent colors, and fits half a screen beside rekordbox.
 
 ## Requirements
 
@@ -120,7 +118,7 @@ After an update that improves the analysis, Segue checks your tracks again in th
 ## YouTube Music
 
 1. In **Get Music**, search for a song or paste a link, and pick something you have permission to save.
-2. Check the preview, select **Audio**, choose a format and download. Verify playback in the Crate.
+2. Play it if you want to hear it first, choose a format and the folder to save to, then download. Press **Show in Crate** when it is done.
 
 The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration enabling Node.js. Those machine-specific settings are outside this repository. Check **Settings → Downloader** if setup fails on a fresh Mac.
 
@@ -145,7 +143,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - Energy has no agreed scale. Use it to sort your own tracks.
 - Phrase lines assume 4/4 music with a steady tempo.
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
-- YouTube may ask for a sign-in or refuse a download, more often on some networks.
+- YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
