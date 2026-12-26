@@ -160,7 +160,7 @@ struct StudioView: View {
             ContentUnavailableView {
                 Label("Add your first track", systemImage: "music.note")
             } description: {
-                Text("Drop a music folder here or paste a YouTube Music link in Downloads.")
+                Text("Drop a music folder here, or search for a song in Get Music.")
             } actions: {
                 Button("Add Music…") { model.chooseMusicToAdd() }
             }

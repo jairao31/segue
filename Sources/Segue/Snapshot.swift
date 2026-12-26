@@ -1,5 +1,6 @@
 import AppKit
 import IOKit.pwr_mgt
+import SwiftData
 import SwiftUI
 import SegueKit
 
@@ -134,6 +135,23 @@ enum Snapshot {
                 ("crate-good-mixes", .crate, { model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid }, {}),
                 ("good-with", .crate, { model.goodMixFor = model.selectedTrack }, { model.goodMixFor = nil }),
                 ("watched-folders", .crate, { model.showsWatchedFolders = true }, { model.showsWatchedFolders = false }),
+                ("song-search", .home, {
+                    let all = (try? model.context.fetch(FetchDescriptor<Download>())) ?? []
+                    let running = all.first { $0.state == .downloading && LinkParser.parse($0.urlString)?.videoID != nil }
+                    model.composer.options.kind = running?.options.kind ?? .audio
+                    let owned = model.tracks.first { $0.title == "Midnight Drive" }
+                    var songs = [FoundSong(id: "seedfound1", title: "Midnight Drive", artist: owned?.artist ?? "", album: "Night Label", seconds: owned?.durationSeconds)]
+                    if let running, let id = LinkParser.parse(running.urlString)?.videoID { songs.append(FoundSong(id: id, title: running.title, artist: "Nova Lane", album: "Glass", seconds: 251)) }
+                    songs += [
+                        FoundSong(id: "seedfound3", title: "Midnight Drive (Extended Mix)", artist: "Nova Lane, Pier 9", album: "Midnight Drive (Remixes)", seconds: 384),
+                        FoundSong(id: "seedfound4", title: "Midnight", artist: "Cassia Rowe", album: "Low Tide", seconds: 198, isExplicit: true),
+                        FoundSong(id: "seedfound5", title: "Driving After Midnight With the Windows Down and the Radio Up All the Way to the Coast", artist: "The Long Name Orchestra", album: "An Album Title That Also Goes On for Quite Some Time", seconds: 3_725),
+                        FoundSong(id: "seedfound6", title: "Title Only"),
+                    ]
+                    model.composer.setLookupForTesting(.songs("midnight drive", songs), text: "midnight drive")
+                    model.composer.toggleSong("seedfound3")
+                    model.composer.toggleSong("seedfound4")
+                }, { model.composer.clear() }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"
                     model.composer.lookUpNow()

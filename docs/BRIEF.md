@@ -25,7 +25,7 @@ Save4K (and pasting links into websites or yt-dlp in Terminal).
 - Setting: save folder, default kind, default quality, concurrent downloads (decided by the agent: default 2).
 
 ## Shape
-Sidebar window with Downloads (paste field + queue) and Crate, plus Settings. (History was removed; the sidebar returns with the Crate.) macOS 26 or later.
+Sidebar window with Get Music (search and paste field + queue) and Crate, plus Settings. (History was removed; the sidebar returns with the Crate.) macOS 26 or later.
 Local data (SwiftData). No accounts. Needs the internet to download, nothing else.
 Runs yt-dlp and ffmpeg as child processes. Segue downloads yt-dlp itself on first launch and keeps it current from its official releases (auto-update downloader). ffmpeg is bundled or fetched the same way, with its license respected.
 

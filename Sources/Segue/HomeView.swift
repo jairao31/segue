@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 import SegueKit
 
-/// Home: paste a link, choose Video or Audio, and watch the queue.
+/// Get Music: search for a song or paste a link, choose Video or Audio, and watch the queue.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \Download.createdAt, order: .reverse) private var downloads: [Download]
@@ -66,6 +66,56 @@ struct HomeView: View {
         }
     }
 
+    /// What is downloading, waiting, or finished since launch.
+    @ViewBuilder private var queueList: some View {
+        @Bindable var model = model
+        if interrupted > 0 {
+            HStack(spacing: Space.md) {
+                Label("\(interrupted) \(interrupted == 1 ? "download" : "downloads") stopped when Segue quit", systemImage: "arrow.clockwise.circle")
+                Spacer()
+                skipButton
+                Button("Resume All") { model.resumeInterrupted() }
+                    .help("Download everything that did not finish (⌥⌘R)")
+            }
+            .padding(.horizontal, Space.lg).padding(.vertical, Space.md).surface()
+            .padding(.horizontal, Space.margin).padding(.bottom, Space.margin)
+        }
+        if queue.isEmpty {
+            ContentUnavailableView(
+                "No Downloads",
+                systemImage: "arrow.down.circle",
+                description: Text("Search for a song above, or paste a link. A DJ set that lists its songs can be split into tracks.")
+            )
+            .frame(maxHeight: .infinity)
+        } else {
+            List(selection: $model.selection) {
+                let entries = QueueEntry.group(queue)
+                ForEach(QueueSection.allCases, id: \.self) { section in
+                    let items = entries.filter { $0.section == section }
+                    if !items.isEmpty {
+                        Section {
+                            ForEach(items) { entry in
+                                switch entry {
+                                case .single(let download):
+                                    DownloadRow(download: download).tag(download.uuid)
+                                case .batch(let id, let batch):
+                                    BatchRow(batchID: id, items: batch)
+                                }
+                            }
+                        } header: {
+                            sectionHeader(section, count: items.count, isFirstActive: isFirstActive(section, entries))
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            // Without this, a row that moves to Finished in a new list keeps the default 24 points and is cut off.
+            // The list can keep this number as it is, so it has to fit the tallest row.
+            .environment(\.defaultMinListRowHeight, DownloadRow.minHeight)
+            .environment(\.defaultMinListHeaderHeight, Space.xl + Space.sm)
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
@@ -73,54 +123,14 @@ struct HomeView: View {
                 Label("Review mode uses simulated downloads. No music is fetched.", systemImage: "info.circle")
                     .foregroundStyle(.secondary).padding(.top, Space.md)
             }
-            PageHeader(title: "Downloads", detail: "Songs, videos, playlists, and DJ sets") {
+            PageHeader(title: "Get Music", detail: "Search YouTube Music, or paste a link to a song, video, playlist, or DJ set") {
                 Button("Multiple Links", systemImage: "square.stack") { model.showsBatch = true }.help("Paste several links at once (⇧⌘B)")
             }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
             ComposerView().padding(Space.margin)
-            if interrupted > 0 {
-                HStack(spacing: Space.md) {
-                    Label("\(interrupted) \(interrupted == 1 ? "download" : "downloads") stopped when Segue quit", systemImage: "arrow.clockwise.circle")
-                    Spacer()
-                    skipButton
-                    Button("Resume All") { model.resumeInterrupted() }
-                        .help("Download everything that did not finish (⌥⌘R)")
-                }
-                .padding(.horizontal, Space.lg).padding(.vertical, Space.md).surface()
-                .padding(.horizontal, Space.margin).padding(.bottom, Space.margin)
-            }
-            if queue.isEmpty {
-                ContentUnavailableView(
-                    "No Downloads",
-                    systemImage: "arrow.down.circle",
-                    description: Text("Paste a link above. A DJ set that lists its songs can be split into tracks.")
-                )
-                .frame(maxHeight: .infinity)
+            if case .songs(let query, let songs) = model.composer.lookup {
+                SongSearchView(query: query, songs: songs, downloads: downloads)
             } else {
-                List(selection: $model.selection) {
-                    let entries = QueueEntry.group(queue)
-                    ForEach(QueueSection.allCases, id: \.self) { section in
-                        let items = entries.filter { $0.section == section }
-                        if !items.isEmpty {
-                            Section {
-                                ForEach(items) { entry in
-                                    switch entry {
-                                    case .single(let download):
-                                        DownloadRow(download: download).tag(download.uuid)
-                                    case .batch(let id, let batch):
-                                        BatchRow(batchID: id, items: batch)
-                                    }
-                                }
-                            } header: {
-                                sectionHeader(section, count: items.count, isFirstActive: isFirstActive(section, entries))
-                            }
-                        }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-                // Without this, a row that moves to Finished in a new list keeps the default 24 points and is cut off.
-                // The list can keep this number as it is, so it has to fit the tallest row.
-                .environment(\.defaultMinListRowHeight, DownloadRow.minHeight)
-                .environment(\.defaultMinListHeaderHeight, Space.xl + Space.sm)
+                queueList
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -169,7 +179,7 @@ struct HomeView: View {
                  : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash.")
         }
         .sheet(isPresented: $model.showsBatch) { BatchImport() }
-        .navigationTitle("Downloads")
+        .navigationTitle("Get Music")
         .gridArea("home")
     }
 
@@ -184,26 +194,28 @@ struct HomeView: View {
 /// The paste field, the preview of the link, and the choices before Download.
 struct ComposerView: View {
     @Environment(AppModel.self) private var model
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         @Bindable var composer = model.composer
         VStack(alignment: .leading, spacing: Space.lg) {
             HStack(spacing: Space.md) {
-                Image(systemName: "link")
+                Image(systemName: "magnifyingglass")
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                TextField("Paste a video or playlist link", text: $composer.text)
+                TextField("Search for a song or paste a link", text: $composer.text)
                     .textFieldStyle(.plain)
                     .font(.title3)
-                    .accessibilityLabel("Link")
+                    .accessibilityLabel("Song or link")
+                    .focused($fieldFocused)
                     .onSubmit { submit() }
                     .onExitCommand { composer.clear() }
                 if !composer.text.isEmpty {
                     Button("Clear", systemImage: "xmark.circle.fill") { composer.clear() }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
-                        .help("Clear the link (⎋)")
+                        .help("Clear the field (⎋)")
                 }
                 Button("Paste Link", systemImage: "doc.on.clipboard") { model.pasteLink() }
                     .help("Paste the link from the clipboard (⇧⌘V)")
@@ -217,13 +229,22 @@ struct ComposerView: View {
         }
         .padding(Space.lg)
         .surface()
+        .onChange(of: composer.focusRequests, initial: true) { old, new in
+            // The page may have opened just for this request, so take it back once it is used.
+            if new > 0 { fieldFocused = true; composer.focusRequests = 0 }
+        }
     }
 
     @ViewBuilder
     private var lookup: some View {
         switch model.composer.lookup {
-        case .idle:
+        case .idle, .songs:
             EmptyView()
+        case .searching:
+            HStack(spacing: Space.sm) {
+                ProgressView().controlSize(.small)
+                Text("Searching YouTube Music…").foregroundStyle(.secondary)
+            }
         case .loading:
             HStack(spacing: Space.sm) {
                 ProgressView().controlSize(.small)
@@ -303,21 +324,35 @@ struct ComposerView: View {
         Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
             .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
 
-        Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.composer.canDownload)
-            .help("Save this link to your Save folder (↩)")
+        if model.composer.needsSearch {
+            Button("Search", systemImage: "magnifyingglass") { model.composer.lookUpNow() }
+                .buttonStyle(.borderedProminent)
+                .help("Find songs on YouTube Music (↩)")
+        } else {
+            Button(downloadTitle, systemImage: "arrow.down.circle.fill") { model.startFromComposer() }
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.composer.canDownload)
+                .help(downloadHelp)
+        }
     }
 
     private var downloadTitle: String {
         if case .playlist = model.composer.lookup {
             return model.composer.selection.count == 0 ? "Choose Items…" : model.composer.selection.buttonTitle
         }
-        return "Download"
+        let songs = model.composer.chosenSongs.count
+        return songs > 0 ? "Download \(songs) \(songs == 1 ? "Song" : "Songs")" : "Download"
+    }
+
+    private var downloadHelp: String {
+        if case .songs = model.composer.lookup { return "Save the ticked songs to your Save folder (⌘↩)" }
+        return "Save this link to your Save folder (↩)"
     }
 
     /// Return downloads when the link is ready, and looks the link up when it is not.
     private func submit() {
+        // With results up, Return searches. Downloading the ticked songs takes the button or Command-Return.
+        if case .songs = model.composer.lookup { model.composer.lookUpNow(); return }
         if model.composer.canDownload {
             model.startFromComposer()
         } else {
@@ -401,7 +436,7 @@ struct PlaylistSheet: View {
         .confirmationDialog("Download all \(info.availableEntries.count) \(noun(info.availableEntries.count))?", isPresented: $confirmAll) {
             Button("Download \(info.availableEntries.count) \(noun(info.availableEntries.count, capitalized: true))") { start(all: true) }
         } message: {
-            Text("They are queued and saved \(Preferences.concurrentDownloads) at a time. You can pause or cancel from Home.")
+            Text("They are queued and saved \(Preferences.concurrentDownloads) at a time. You can pause or cancel from Get Music.")
         }
     }
 
@@ -607,7 +642,7 @@ struct BatchImport: View {
         let links = MusicLinks.batch(model.batchText)
         VStack(alignment: .leading, spacing: Space.lg) {
             Text("Import tracks").font(.title.bold())
-            Text("Paste individual YouTube or YouTube Music links. Use Downloads for a full playlist.")
+            Text("Paste individual YouTube or YouTube Music links. For a full playlist, paste its link in Get Music.")
             TextField("Collection name", text: $name).textFieldStyle(.roundedBorder)
             TextEditor(text: $model.batchText).font(.body.monospaced()).padding(Space.sm).surface()
             HStack {

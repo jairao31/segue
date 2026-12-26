@@ -163,7 +163,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .studio: "Studio"
         case .practice: "Practice"
         case .review: "Review"
-        case .home: "Downloads"
+        case .home: "Get Music"
         case .crate: "Crate"
         case .learn: "Learn"
         case .sets: "Sets"
@@ -334,6 +334,7 @@ final class AppModel {
         self.container = container
         self.tools = tools
         composer.tools = tools
+        composer.findOwned = { [weak self] in self?.crateTracks(for: $0) ?? [:] }
         player.waves = waves
         engine.onChange = { [weak self] in self?.pump() }
         engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
@@ -418,6 +419,8 @@ final class AppModel {
         let options: DownloadOptions
         let square: Bool
         let batchTitle: String?
+        /// Search results stay up, so more songs can be picked.
+        var keepsField = false
     }
 
     private var pending: PendingStart?
@@ -430,10 +433,16 @@ final class AppModel {
         }
         guard kind == .audio else { return owned }
         for track in tracks where track.fileExists {
-            owned.add(link: track.source)
-            owned.add(artist: track.artist, title: track.title, seconds: track.durationSeconds)
+            owned.add(link: track.source, track: track.uuid)
+            owned.add(artist: track.artist, title: track.title, seconds: track.durationSeconds, track: track.uuid)
         }
         return owned
+    }
+
+    /// The Crate's tracks for songs from a search, by `FoundSong.id`.
+    private func crateTracks(for songs: [FoundSong]) -> [String: UUID] {
+        let owned = owned(.audio, in: [])
+        return songs.reduce(into: [:]) { $0[$1.id] = owned.track(for: $1) }
     }
 
     /// Takes waiting songs off the list when they are on this Mac already, or are waiting twice. Returns how many.
@@ -485,9 +494,9 @@ final class AppModel {
 
     /// Queues the candidates, or asks first when some already exist.
     @discardableResult
-    private func begin(_ candidates: [Candidate], options: DownloadOptions, square: Bool, batchTitle: String?) -> [Download] {
+    private func begin(_ candidates: [Candidate], options: DownloadOptions, square: Bool, batchTitle: String?, keepsField: Bool = false) -> [Download] {
         let duplicates = duplicateIndexes(candidates, options: options)
-        let start = PendingStart(candidates: candidates, duplicates: duplicates, options: options, square: square, batchTitle: batchTitle)
+        let start = PendingStart(candidates: candidates, duplicates: duplicates, options: options, square: square, batchTitle: batchTitle, keepsField: keepsField)
         guard !duplicates.isEmpty else { return queue(start, choice: .keepBoth) }
         pending = start
         duplicatePrompt = DuplicatePrompt(
@@ -532,7 +541,7 @@ final class AppModel {
             made.append(item)
         }
         try? context.save()
-        composer.clear()
+        if start.keepsField { composer.untickSongs() } else { composer.clear() }
         pump()
         return made
     }
@@ -583,8 +592,29 @@ final class AppModel {
         return begin(candidates, options: composer.options, square: composer.isMusic, batchTitle: info.title).count
     }
 
-    /// The Download command: one video, or the chosen items of a playlist.
+    /// Downloads one song from the search results.
+    func download(_ song: FoundSong) { downloadFound([song]) }
+
+    /// Downloads songs from the search results. The results stay up.
+    @discardableResult
+    func downloadFound(_ songs: [FoundSong]) -> [Download] {
+        let candidates = songs.enumerated().map {
+            Candidate(url: $0.element.link, title: $0.element.fullName, thumbnail: $0.element.cover,
+                      duration: $0.element.seconds, position: $0.offset)
+        }
+        return begin(candidates, options: composer.options, square: true, batchTitle: nil, keepsField: true)
+    }
+
+    /// Opens the page with the cursor in the search field.
+    func beginSongSearch() {
+        sidebar = .home
+        composer.focusRequests += 1
+    }
+
+    /// The Download command: one video, the chosen items of a playlist, or the ticked songs. Words that are not searched yet are searched.
     func startFromComposer() {
+        if composer.needsSearch { composer.lookUpNow(); return }
+        if case .songs = composer.lookup { if composer.canDownload { downloadFound(composer.songsToDownload) }; return }
         if case .playlist = composer.lookup {
             // Nothing ticked yet: open the list so the person can choose.
             if composer.selection.count == 0 { composer.showsItems = true } else { startBatchFromComposer() }

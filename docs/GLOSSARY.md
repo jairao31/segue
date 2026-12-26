@@ -4,16 +4,17 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 
 | Term | Means | Not |
 | --- | --- | --- |
+| Get Music | The page that searches YouTube Music, takes links, and shows the Queue | Downloads, Home |
 | Link | The web address the user pastes | URL, address, source |
 | Download | One video or audio file Segue fetches from one link | job, task, item (except inside a Playlist) |
 | Video | A download that keeps picture and sound (MP4) | movie, clip |
 | Audio | A download that keeps only sound (MP3 or M4A) | music, sound, MP3 as a general word |
-| Playlist | A list of Tracks the user makes. On the Downloads page: a YouTube link that points to many videos | list, collection, channel |
+| Playlist | A list of Tracks the user makes. On the Get Music page: a YouTube link that points to many videos | list, collection, channel |
 | Skip Duplicates | Takes waiting Downloads off the list when the song is on this Mac already | Dedupe |
 | Good Mix | Two Tracks that sound good together, with an optional note | match, favourite pair |
 | Good With… | Opens a search for the second Track of a Good Mix | Pair, Link |
 | Batch | The group of Downloads made from one Playlist | bulk job, set |
-| Queue | The Downloads on Home that are running, waiting, or paused | list, jobs |
+| Queue | The Downloads on Get Music that are running, waiting, or paused | list, jobs |
 | History | Every finished or failed Download, kept after a restart | log, archive |
 | Downloader | The tool that fetches media (yt-dlp) | engine, yt-dlp (except in About and version lines) |
 | Converter | The tool that turns media into MP4 or MP3 (ffmpeg) | encoder, ffmpeg (except in About and version lines) |

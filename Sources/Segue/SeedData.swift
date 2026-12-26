@@ -56,7 +56,7 @@ enum SeedData {
             make("Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", .video, .downloading, minutesAgo: 1,
                  progress: 0.42, status: "12.4 MB/s · 1 min left")
             make("Sintel - Third Open Movie by Blender Foundation", .audio, .converting, minutesAgo: 2, progress: 1)
-            // Finished since launch, so it shows on Home.
+            // Finished since launch, so it shows on Get Music.
             make("Tears of Steel", .video, .done, minutesAgo: 4, progress: 1,
                  path: file("Tears of Steel.mp4", bytes: 48_000_000), size: 48_000_000).finishedAt = .now
             make("A very long title for a talk about how local-first software changes the way people keep their own files and notes", .audio, .failed,
@@ -150,7 +150,7 @@ enum SeedData {
             model.crateSelection = first.uuid
         }
         guard showQueue else { return }
-        // Older downloads do not show on Home.
+        // Older downloads do not show on Get Music.
         make("Spring", .video, .done, minutesAgo: 60 * 26, progress: 1,
              path: file("Spring.mp4", bytes: 31_000_000), size: 31_000_000, finished: true)
         make("Caminandes 3: Llamigos", .audio, .done, minutesAgo: 60 * 50, progress: 1,

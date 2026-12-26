@@ -63,6 +63,9 @@ final class Composer {
         case loaded(ParsedLink, MediaPreview)
         case loadingPlaylist
         case playlist(ParsedLink, PlaylistInfo)
+        case searching
+        /// The words that were searched, and the songs YouTube Music found.
+        case songs(String, [FoundSong])
         case failed(String)
     }
 
@@ -72,11 +75,45 @@ final class Composer {
     private(set) var lookup: Lookup = .idle {
         didSet {
             if case .playlist(_, let info) = lookup { selection = ItemSelection(entries: info.entries) }
+            if case .songs(_, let songs) = lookup { ownedSongs = findOwned?(songs) ?? [:] } else { ownedSongs = [:] }
+            chosenSongs = []
         }
     }
     /// Which playlist items are ticked.
     var selection = ItemSelection(entries: [])
     var showsItems = false
+
+    /// Which found songs are ticked, by `FoundSong.id`.
+    private(set) var chosenSongs: Set<String> = []
+    /// Found songs that are in the Crate: `FoundSong.id` to `Track.uuid`.
+    private(set) var ownedSongs: [String: UUID] = [:]
+    @ObservationIgnored var findOwned: (([FoundSong]) -> [String: UUID])?
+    /// Answers a search with YouTube Music's own JSON. Nil goes to the internet; the self-test swaps in a fake.
+    @ObservationIgnored var searchPage: (@Sendable (String) async -> Data?)?
+    /// Bumps when the Search command wants the field focused.
+    var focusRequests = 0
+
+    func toggleSong(_ id: String) {
+        if chosenSongs.remove(id) == nil { chosenSongs.insert(id) }
+    }
+
+    func untickSongs() { chosenSongs = [] }
+
+    /// The ticked songs, in the order they are listed.
+    var songsToDownload: [FoundSong] {
+        guard case .songs(_, let songs) = lookup else { return [] }
+        return songs.filter { chosenSongs.contains($0.id) }
+    }
+
+    /// The field holds words that have not been searched yet.
+    var needsSearch: Bool {
+        guard let query = MusicSearch.query(from: text) else { return false }
+        switch lookup {
+        case .searching: return false
+        case .songs(let shown, _): return shown != query
+        default: return true
+        }
+    }
 
     /// The pasted link is from YouTube Music, so its pictures are album art.
     var isMusic: Bool {
@@ -113,6 +150,7 @@ final class Composer {
         switch lookup {
         case .loaded: true
         case .playlist: true
+        case .songs: !chosenSongs.isEmpty
         default: false
         }
     }
@@ -164,6 +202,14 @@ final class Composer {
         let mine = generation
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { lookup = .idle; return }
+        if let query = MusicSearch.query(from: trimmed) {
+            // Words wait for Return. Results stay up while the next search is typed.
+            if delay == .zero {
+                lookup = .searching
+                Task { await search(query, generation: mine) }
+            } else if case .songs = lookup {} else { lookup = .idle }
+            return
+        }
         guard let link = LinkParser.parse(trimmed) else {
             lookup = .idle
             Task { @MainActor in
@@ -181,6 +227,43 @@ final class Composer {
                 await fetchPreview(for: link, generation: mine)
             }
         }
+    }
+
+    private func search(_ query: String, generation mine: Int) async {
+        var found: [FoundSong] = []
+        var reached = false
+        if let data = await (searchPage ?? Self.fetchSearchPage)(query) {
+            reached = true
+            found = MusicSearch.parse(data)
+        }
+        guard mine == generation else { return }
+        // The page may have changed: ask the Downloader, which is kept up to date.
+        if found.isEmpty, let tools, tools.isInstalled {
+            let result = await ProcessRunner.run(
+                tools.ytDlp,
+                arguments: DownloadOptions.playlistLookupArguments() + ["--playlist-end", "20", MusicSearch.fallbackLink(for: query)],
+                toolsPath: tools.directory.path, timeout: 40
+            )
+            guard mine == generation else { return }
+            if result.status == 0 {
+                reached = true
+                if let info = try? PlaylistParser.parse(result.stdout) { found = MusicSearch.songs(from: info) }
+            }
+        }
+        lookup = !found.isEmpty ? .songs(query, found)
+            : .failed(reached ? "No songs found for “\(query)”. Check the spelling, or paste a link."
+                              : "Unable to search YouTube Music. Check your internet connection and try again.")
+    }
+
+    /// Test and snapshot runs never touch the network.
+    private nonisolated static func fetchSearchPage(_ query: String) async -> Data? {
+        guard await !StubTools.requested else { return nil }
+        // Without cookies, so searches are not tied together.
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        guard let (data, response) = try? await session.data(for: MusicSearch.request(for: query)),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
     }
 
     private func fetchPreview(for link: ParsedLink, generation mine: Int) async {

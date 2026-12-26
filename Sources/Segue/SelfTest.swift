@@ -59,7 +59,7 @@ enum SelfTest {
             check("the preview has the video's title", preview.title == "Stub Video")
             check("the link is cleaned to one form", link.url.absoluteString == "https://www.youtube.com/watch?v=aqz-KE-bpKQ")
         }
-        composer.text = "not a link"
+        composer.text = "https://not-a-link"
         composer.lookUpNow()
         let rejected = await waitUntil(5) { if case .failed = composer.lookup { return true } else { return false } }
         check("a bad link shows an error", rejected)
@@ -482,6 +482,63 @@ enum SelfTest {
         model.resetCrateFilter()
         for track in tracks() where track.collection == "Stub Set at the Lake" { model.removeFromCrate(track) }
         model.composer.clear()
+
+        // S-064 search YouTube Music
+        do {
+            let composer = model.composer, kept = composer.options
+            composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+            func row(_ id: String, _ title: String, _ artist: String, _ time: String) -> String {
+                #"{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"\#(id)"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(title)"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(artist)"},{"text":" • "},{"text":"Album"},{"text":" • "},{"text":"\#(time)"}]}}}]}}"#
+            }
+            let owned = tracks().first { $0.durationSeconds > 0 }
+            let time = StatusText.duration(owned?.durationSeconds ?? 0)
+            let page = Data("[\(row("stubsearch1", "New Song", "New Artist", "3:20")),\(row("stubsearch2", owned?.title ?? "", owned?.artist ?? "", time)),\(row("stubsearch3", "Third Song", "New Artist", "3:30"))]".utf8)
+            composer.searchPage = { _ in page }
+            composer.text = "new song"
+            try? await Task.sleep(for: .milliseconds(800))
+            check("words are not searched until Return", composer.lookup == .idle && composer.needsSearch)
+            model.startFromComposer()
+            func results() -> [FoundSong] { if case .songs(_, let songs) = composer.lookup { songs } else { [] } }
+            _ = await waitUntil(10) { !results().isEmpty }
+            check("a search lists songs with artist, album and length", results().count == 3 && results().first?.artist == "New Artist" && results().first?.album == "Album" && results().first?.seconds == 200)
+            check("a found song that is in the Crate is marked", composer.ownedSongs == ["stubsearch2": owned?.uuid ?? UUID()], "\(composer.ownedSongs)")
+            check("Download waits for a tick", !composer.canDownload)
+            let had = Set(((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).map(\.uuid))
+            func fresh() -> [Download] { ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { !had.contains($0.uuid) } }
+            if let first = results().first { model.download(first) }
+            check("a song downloads from its row and the results stay", fresh().map(\.title) == ["New Artist - New Song"] && results().count == 3, "\(fresh().map(\.title))")
+            composer.toggleSong("stubsearch3")
+            check("a ticked song can be downloaded", composer.canDownload && composer.songsToDownload.map(\.id) == ["stubsearch3"])
+            model.startFromComposer()
+            check("the ticks clear after Download", composer.chosenSongs.isEmpty && fresh().count == 2)
+            _ = await waitUntil(20) { fresh().allSatisfy { $0.state == .done } }
+            check("found songs finish like any download", fresh().allSatisfy { $0.state == .done && $0.urlString.hasPrefix("https://www.youtube.com/watch?v=stubsearch") })
+            let asks = model.asksAboutDuplicates
+            model.asksAboutDuplicates = true
+            model.download(results()[0])
+            check("a song that is here already asks first", fresh().count == 2 && model.duplicatePrompt?.isSingle == true)
+            model.cancelDuplicates()
+            model.asksAboutDuplicates = asks
+            composer.text = "another song"
+            check("results stay while the next search is typed", results().count == 3 && composer.needsSearch)
+
+            composer.searchPage = { _ in nil }
+            composer.lookUpNow()
+            _ = await waitUntil(10) { results().count == 2 }
+            check("the Downloader searches when the page does not answer", results().map(\.title) == ["Found One", "Found Two"], "\(composer.lookup)")
+            composer.text = "nothing here"
+            composer.lookUpNow()
+            _ = await waitUntil(10) { if case .failed = composer.lookup { true } else { false } }
+            check("a search without results says so", composer.lookup == .failed("No songs found for “nothing here”. Check the spelling, or paste a link."), "\(composer.lookup)")
+            composer.searchPage = nil
+            composer.clear()
+            composer.options = kept
+            let links = Set(fresh().map(\.urlString))
+            _ = await waitUntil(10) { tracks().contains { links.contains($0.source) } }
+            try? await Task.sleep(for: .milliseconds(500))
+            for track in tracks() where links.contains(track.source) { model.removeFromCrate(track) }
+            for item in fresh() { model.remove(item, trashFile: false) }
+        }
 
         // S-031 and S-032 filters and wheel
         let all = tracks()

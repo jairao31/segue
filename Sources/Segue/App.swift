@@ -57,7 +57,7 @@ struct SegueApp: App {
                 Button("Studio") { model.sidebar = .studio }.keyboardShortcut("0")
                 Button("Review Audio") { model.sidebar = .review }.keyboardShortcut("6")
                 Button("Practice") { model.sidebar = .practice }.keyboardShortcut("5")
-                Button("Show Downloads") { model.sidebar = .home }
+                Button("Get Music") { model.sidebar = .home }
                     .keyboardShortcut("1")
                 Button("Show Crate") { model.sidebar = .crate }
                     .keyboardShortcut("2")
@@ -111,6 +111,8 @@ struct SegueApp: App {
                 Button("Add Multiple Links…") { model.sidebar = .home; model.showsBatch = true }.keyboardShortcut("b", modifiers: [.command,.shift])
             }
             CommandGroup(after: .pasteboard) {
+                Button("Search YouTube Music") { model.beginSongSearch() }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button("Paste Link") { model.pasteLink() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
             }

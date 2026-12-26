@@ -25,7 +25,8 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 ## What it does
 
-**Downloads**
+**Get Music**
+- Search YouTube Music by song or artist, see which songs you already have, and download one or several from the results.
 - Paste a video or playlist link, or several links at once, and save it as audio (MP3 or M4A) or video (MP4).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
@@ -64,7 +65,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 ## Explore the app
 
-| Downloads | Crate and Mix Finder |
+| Get Music | Crate and Mix Finder |
 | --- | --- |
 | ![Link preview and download queue](docs/images/downloads.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
 
@@ -115,7 +116,7 @@ After an update that improves the analysis, Segue checks your tracks again in th
 
 ## YouTube Music
 
-1. In **Downloads**, paste a link you have permission to save.
+1. In **Get Music**, search for a song or paste a link, and pick something you have permission to save.
 2. Check the preview, select **Audio**, choose a format and download. Verify playback in the Crate.
 
 The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration enabling Node.js. Those machine-specific settings are outside this repository. Check **Settings → Downloader** if setup fails on a fresh Mac.

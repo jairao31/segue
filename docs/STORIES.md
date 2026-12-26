@@ -668,6 +668,21 @@ UX:
 - States: nothing to skip says so
 Status: done
 
+### S-064 Search YouTube Music and download a song
+As the user, I type a song's name in Get Music, see what YouTube Music has, and download from the list.
+Screens: song-search-light.png, song-search-dark.png
+Acceptance:
+- [unit] Words are told apart from links ("will.i.am" is a name). Artist, album, length and cover are read from the answer.
+- [self] Nothing is searched until Return. Songs in the Crate are marked. Ticked songs download together and the results stay up.
+- [self] When the page does not answer, the Downloader searches instead, with titles only.
+- [snap] Long names are cut short. Rows show Download, progress, or Show in Crate.
+UX:
+- Flow: Shift-Command-F or click the field -> type -> Return -> Download on a row, or tick several and Command-Return -> progress on the row -> Show in Crate. Escape or Done goes back to the downloads
+- Surface: the results take the place of the queue on the page (a list people work through)
+- States: "Searching YouTube Music…"; "No songs found for “x”. Check the spelling, or paste a link."; "Unable to search YouTube Music. Check your internet connection and try again."; Retry on a failed row
+- Words: the page is called Get Music (it was Downloads); button "Search", then "Download 2 Songs"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
