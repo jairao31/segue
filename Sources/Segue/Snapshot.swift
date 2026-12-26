@@ -97,7 +97,7 @@ enum Snapshot {
                 model.sidebar = .home
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                    model.duplicatePrompt = AppModel.DuplicatePrompt(total: 1, duplicates: 1, firstTitle: "Big Buck Bunny", folder: "Segue")
+                    model.duplicatePrompt = AppModel.DuplicatePrompt(total: 1, duplicates: 1, firstTitle: "Neon Harbour", folder: "Segue")
                     try? await Task.sleep(for: .seconds(1))
                     let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
                     capture(to: "\(dir)/duplicate-alert-\(mode).png", window: main)
@@ -138,10 +138,9 @@ enum Snapshot {
                 ("song-search", .home, {
                     let all = (try? model.context.fetch(FetchDescriptor<Download>())) ?? []
                     let running = all.first { $0.state == .downloading && LinkParser.parse($0.urlString)?.videoID != nil }
-                    model.composer.options.kind = running?.options.kind ?? .audio
                     let owned = model.tracks.first { $0.title == "Midnight Drive" }
                     var songs = [FoundSong(id: "seedfound1", title: "Midnight Drive", artist: owned?.artist ?? "", album: "Night Label", seconds: owned?.durationSeconds)]
-                    if let running, let id = LinkParser.parse(running.urlString)?.videoID { songs.append(FoundSong(id: id, title: running.title, artist: "Nova Lane", album: "Glass", seconds: 251)) }
+                    if let running, let id = LinkParser.parse(running.urlString)?.videoID { songs.append(FoundSong(id: id, title: running.title.components(separatedBy: " - ").last ?? "", artist: "Nova Lane", album: "Glass", seconds: 251)) }
                     songs += [
                         FoundSong(id: "seedfound3", title: "Midnight Drive (Extended Mix)", artist: "Nova Lane, Pier 9", album: "Midnight Drive (Remixes)", seconds: 384),
                         FoundSong(id: "seedfound4", title: "Midnight", artist: "Cassia Rowe", album: "Low Tide", seconds: 198, isExplicit: true),
@@ -214,7 +213,6 @@ enum Snapshot {
     /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
     private static func firstDownload(_ model: AppModel, dir: String) async {
         model.sidebar = .home
-        model.composer.options.kind = .audio
         for run in 1...3 {
             try? await Task.sleep(for: .seconds(0.6))
             model.composer.text = "https://\(run == 2 ? "www" : "music").youtube.com/watch?v=stubfirst\(run)"

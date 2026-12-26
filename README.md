@@ -27,7 +27,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 **Get Music**
 - Search YouTube Music by song or artist, see which songs you already have, and download one or several from the results.
-- Paste a video or playlist link, or several links at once, and save it as audio (MP3 or M4A) or video (MP4).
+- Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
 - Press **Show in Crate** on a finished song to see what mixes with it.
@@ -67,7 +67,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 | Get Music | Crate and Mix Finder |
 | --- | --- |
-| ![Link preview and download queue](docs/images/downloads.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
+| ![Songs found on YouTube Music, each with a Download button, and one that is in the Crate already](docs/images/get-music.png) | ![Track library with covers, keys, BPM, energy and suggested matches](docs/images/crate.png) |
 
 | Change a deck's track | Edit several tracks |
 | --- | --- |
@@ -144,11 +144,12 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in or refuse a download, more often on some networks.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
+- Song search uses the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Only the words you search are sent, without an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 
 ## Fair use
 
-Segue is for learning and private practice. That purpose alone does not give permission to download copyrighted music, and you are responsible for what you download. Only download content you are allowed to keep: your own, Creative Commons, public domain, or where the site permits it. Downloading from some sites may breach their terms. Segue does not bypass sign-ins, paywalls or private videos.
+Segue is for learning and private practice. That purpose alone does not give permission to download copyrighted music, and you are responsible for what you download. Only download content you are allowed to keep: your own, Creative Commons, public domain, or where the site permits it. Downloading from some sites may breach their terms. Segue does not bypass sign-ins, paywalls or private links.
 
 Pioneer DJ, DDJ-FLX4 and rekordbox are trademarks of their owners. Segue is not affiliated with or endorsed by them.
 

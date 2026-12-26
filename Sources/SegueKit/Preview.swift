@@ -81,7 +81,7 @@ public enum StatusText {
     }
 }
 
-/// One video in a playlist.
+/// One song in a playlist.
 public struct PlaylistEntry: Equatable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -90,7 +90,7 @@ public struct PlaylistEntry: Equatable, Identifiable, Sendable {
     public var durationSeconds: Int?
     /// The artist or channel that posted it.
     public var channel: String?
-    /// False for a private or deleted video: the playlist lists it, but it cannot be downloaded.
+    /// False for a private or deleted song: the playlist lists it, but it cannot be downloaded.
     public var isAvailable: Bool
 
     public init(id: String, title: String, url: URL, thumbnail: URL? = nil, durationSeconds: Int? = nil, channel: String? = nil, isAvailable: Bool = true) {

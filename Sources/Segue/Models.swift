@@ -3,7 +3,7 @@ import Foundation
 import SwiftData
 import SegueKit
 
-/// One video or audio file Segue fetches from one link.
+/// One song Segue fetches from one link.
 @Model
 nonisolated final class Download {
     /// A stable id for rows, links, and the agent CLI.
@@ -12,8 +12,8 @@ nonisolated final class Download {
     var title: String = ""
     var thumbnailURLString: String = ""
     var durationSeconds: Int = 0
-    var kindRaw: String = MediaKind.video.rawValue
-    var videoQualityRaw: String = VideoQuality.p1080.rawValue
+    /// Older versions could save video too. A finished one from then says "video"; everything else is "audio".
+    var kindRaw: String = "audio"
     var audioFormatRaw: String = AudioFormat.mp3High.rawValue
     var stateRaw: String = DownloadState.queued.rawValue
     var progress: Double = 0
@@ -57,15 +57,9 @@ nonisolated final class Download {
 
     var options: DownloadOptions {
         get {
-            DownloadOptions(
-                kind: MediaKind(rawValue: kindRaw) ?? .video,
-                videoQuality: VideoQuality(rawValue: videoQualityRaw) ?? .p1080,
-                audioFormat: AudioFormat(rawValue: audioFormatRaw) ?? .mp3High
-            )
+            DownloadOptions(audioFormat: AudioFormat(rawValue: audioFormatRaw) ?? .mp3High)
         }
         set {
-            kindRaw = newValue.kind.rawValue
-            videoQualityRaw = newValue.videoQuality.rawValue
             audioFormatRaw = newValue.audioFormat.rawValue
         }
     }
@@ -73,8 +67,9 @@ nonisolated final class Download {
     var thumbnailURL: URL? { thumbnailURLString.isEmpty ? nil : URL(string: thumbnailURLString) }
     var fileURL: URL? { filePath.isEmpty ? nil : URL(fileURLWithPath: filePath) }
     var fileExists: Bool { fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
-    /// Finished audio has a track in the Crate. Videos do not.
-    var joinsCrate: Bool { state == .done && options.kind == .audio && !filePath.isEmpty }
+    /// A finished song has a track in the Crate. A video from an older version does not.
+    var joinsCrate: Bool { state == .done && !isOldVideo && !filePath.isEmpty }
+    var isOldVideo: Bool { kindRaw == "video" }
 }
 
 /// One music file in the Crate, with the BPM and key Segue could read for it.
@@ -375,7 +370,9 @@ final class AppModel {
             download.statusLine = ""
             count += 1
         }
-        if count > 0 { try? context.save() }
+        // A video that never finished comes back as a song.
+        for download in all where download.isOldVideo && download.state != .done { download.kindRaw = "audio" }
+        if context.hasChanges { try? context.save() }
         // Nothing runs at launch, so half-made files from the last run are of no use.
         let fm = FileManager.default
         for name in (try? fm.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
@@ -425,13 +422,12 @@ final class AppModel {
 
     private var pending: PendingStart?
 
-    /// What is on this Mac already: finished downloads of this kind, and for audio every song in the Crate.
-    private func owned(_ kind: MediaKind, in downloads: [Download]) -> OwnedSongs {
+    /// What is on this Mac already: finished downloads and every song in the Crate.
+    private func owned(in downloads: [Download]) -> OwnedSongs {
         var owned = OwnedSongs()
-        for item in downloads where item.state == .done && item.options.kind == kind {
+        for item in downloads where item.state == .done && !item.isOldVideo {
             if let url = item.fileURL, FileManager.default.fileExists(atPath: url.path) { owned.add(link: item.urlString) }
         }
-        guard kind == .audio else { return owned }
         for track in tracks where track.fileExists {
             owned.add(link: track.source, track: track.uuid)
             owned.add(artist: track.artist, title: track.title, seconds: track.durationSeconds, track: track.uuid)
@@ -441,7 +437,7 @@ final class AppModel {
 
     /// The Crate's tracks for songs from a search, by `FoundSong.id`.
     private func crateTracks(for songs: [FoundSong]) -> [String: UUID] {
-        let owned = owned(.audio, in: [])
+        let owned = owned(in: [])
         return songs.reduce(into: [:]) { $0[$1.id] = owned.track(for: $1) }
     }
 
@@ -451,16 +447,14 @@ final class AppModel {
         let all = (try? context.fetch(FetchDescriptor<Download>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.batchPosition)]))) ?? []
         let waiting = all.filter { [.queued, .paused, .interrupted].contains($0.state) && !engine.isRunning($0) }
         var skipped = 0
-        for kind in Set(waiting.map(\.options.kind)) {
-            let owned = owned(kind, in: all)
-            var seen = Set(all.filter { $0.options.kind == kind && engine.isRunning($0) }.map(\.urlString))
-            for item in waiting where item.options.kind == kind {
-                let repeated = !seen.insert(item.urlString).inserted
-                guard repeated || owned.contains(link: item.urlString, title: item.title, seconds: item.durationSeconds) else { continue }
-                if selection == item.uuid { selection = nil }
-                context.delete(item)
-                skipped += 1
-            }
+        let owned = owned(in: all)
+        var seen = Set(all.filter { engine.isRunning($0) }.map(\.urlString))
+        for item in waiting {
+            let repeated = !seen.insert(item.urlString).inserted
+            guard repeated || owned.contains(link: item.urlString, title: item.title, seconds: item.durationSeconds) else { continue }
+            if selection == item.uuid { selection = nil }
+            context.delete(item)
+            skipped += 1
         }
         try? context.save()
         return skipped
@@ -479,7 +473,7 @@ final class AppModel {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
         let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
         var seen = Set(all.filter { $0.state.isActive }.map(\.urlString))
-        let owned = owned(options.kind, in: all)
+        let owned = owned(in: all)
         let onDisk = DuplicateFinder.Index(files, fileExtension: options.outputExtension)
         var found = Set<Int>()
         for (index, candidate) in candidates.enumerated() {
@@ -553,18 +547,14 @@ final class AppModel {
             Candidate(url: LinkParser.parse(entry.url.absoluteString)?.url ?? entry.url, title: entry.title, thumbnail: entry.thumbnail,
                       duration: entry.durationSeconds, position: index)
         }
-        var options = composer.options
-        options.kind = .audio
-        return begin(candidates, options: options, square: false, batchTitle: name).count
+        return begin(candidates, options: composer.options, square: false, batchTitle: name).count
     }
 
     func queueLinks(_ links: [ParsedLink], name: String) {
         let candidates = links.enumerated().map { index, link in
             Candidate(url: link.url, title: link.videoID ?? "Track", thumbnail: nil, duration: nil, position: index)
         }
-        var options = composer.options
-        options.kind = .audio
-        _ = begin(candidates, options: options, square: true, batchTitle: name.isEmpty ? "Quick import" : name)
+        _ = begin(candidates, options: composer.options, square: true, batchTitle: name.isEmpty ? "Quick import" : name)
     }
 
     /// Saves what the composer shows as a new download and starts it.
@@ -611,7 +601,7 @@ final class AppModel {
         composer.focusRequests += 1
     }
 
-    /// The Download command: one video, the chosen items of a playlist, or the ticked songs. Words that are not searched yet are searched.
+    /// The Download command: one song, the chosen items of a playlist, or the ticked songs. Words that are not searched yet are searched.
     func startFromComposer() {
         if composer.needsSearch { composer.lookUpNow(); return }
         if case .songs = composer.lookup { if composer.canDownload { downloadFound(composer.songsToDownload) }; return }

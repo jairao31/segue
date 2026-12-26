@@ -80,7 +80,7 @@ enum StubTools {
           exit 0;;
         esac
         if [ "$SEGUE_STUB" = "unsupported" ]; then echo "ERROR: Unsupported URL: x" >&2; exit 1; fi
-        echo '{"title":"Stub Video","thumbnail":null,"duration":61,"uploader":"Stub Channel"}'
+        echo '{"title":"Stub Song","thumbnail":null,"duration":61,"uploader":"Stub Channel"}'
         exit 0
       fi
     done
@@ -93,7 +93,7 @@ enum StubTools {
       exit 1
     fi
     [ -n "$SEGUE_STUB_ARGS" ] && echo "$@" >> "$SEGUE_STUB_ARGS"
-    home=""; tmp=""; audio=""; name="Stub Video"
+    home=""; tmp=""; audio=""; name="Stub Song"
     for a in "$@"; do
       case "$a" in
         *v=stubitem*) id="${a##*v=}"; name="Stub $id"
@@ -109,7 +109,7 @@ enum StubTools {
       esac
       shift
     done
-    ext="mp4"; [ -n "$audio" ] && ext="$audio"
+    ext="${audio:-mp3}"
     mkdir -p "$home" "$tmp"
     printf 'partial' > "$tmp/$name.$ext.part"
     delay="${SEGUE_STUB_DELAY:-0.05}"

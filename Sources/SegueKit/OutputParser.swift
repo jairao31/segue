@@ -25,7 +25,7 @@ public enum OutputParser {
             if let downloaded, let total, total > 0 { fraction = min(max(downloaded / total, 0), 1) }
             return .progress(fraction: fraction, bytesPerSecond: number(fields[4]), etaSeconds: number(fields[5]).map { Int($0) })
         }
-        for marker in ["[ExtractAudio]", "[Merger]", "[VideoConvertor]", "[VideoRemuxer]", "[Fixup"] where line.hasPrefix(marker) {
+        for marker in ["[ExtractAudio]", "[Fixup"] where line.hasPrefix(marker) {
             return .converting
         }
         return .other

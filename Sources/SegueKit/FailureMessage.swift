@@ -8,12 +8,12 @@ public enum FailureMessage {
         let text = errorText.lowercased()
         func has(_ needles: String...) -> Bool { needles.contains { text.contains($0) } }
 
-        if has("private video") { return "This video is private." }
+        if has("private video") { return "This song is private." }
         if has("video unavailable", "this video is not available", "has been removed", "no longer available", "is unavailable") {
-            return "This video is unavailable."
+            return "This song is unavailable."
         }
         if has("sign in to confirm", "confirm your age", "age-restricted", "login required", "members-only") {
-            return "This video needs a sign-in, which Segue doesn't support."
+            return "This song needs a sign-in, which Segue doesn't support."
         }
         if has("unsupported url") { return "This link isn't supported." }
         if has("http error 429", "too many requests") { return "Too many requests. Try again later." }

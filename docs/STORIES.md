@@ -54,7 +54,7 @@ UX:
 - States: default is the last choice used; Audio hides picture-size options and shows MP3 and M4A.
 - Words: "Video", "Audio", "Quality"; tooltip "Choose whether to save picture and sound or sound only".
 - Access: Control-Tab moves between controls; VoiceOver reads "Video, selected, 1 of 2".
-Status: done
+Status: dropped (S-065: Segue is for music only)
 
 ### S-004 Download one link
 As the user, I press Download and the video or audio is saved to my folder.
@@ -681,6 +681,15 @@ UX:
 - Surface: the results take the place of the queue on the page (a list people work through)
 - States: "Searching YouTube Music…"; "No songs found for “x”. Check the spelling, or paste a link."; "Unable to search YouTube Music. Check your internet connection and try again."; Retry on a failed row
 - Words: the page is called Get Music (it was Downloads); button "Search", then "Download 2 Songs"
+Status: done
+
+### S-065 Music only
+As the user, I get songs and nothing else, so there is no choice between video and audio anywhere. Older stories that mention video are replaced by this one.
+Screens: home-light.png, song-search-light.png, settings-general-light.png
+Acceptance:
+- [self] Every download is audio and joins the Crate. A video from an older version stays a file and does not join; one that never finished comes back as a song.
+- [unit] Choices saved by an older version still load.
+- [snap] Get Music, the playlist window and Settings show one Format menu.
 Status: done
 
 ## Later

@@ -98,9 +98,6 @@ struct GeneralSettings: View {
         WatchedFoldersSettings()
         Section("Defaults") {
             @Bindable var composer = model.composer
-            Picker("Video quality", selection: $composer.options.videoQuality) {
-                ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
             Picker("Audio format", selection: $composer.options.audioFormat) {
                 ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
             }
@@ -184,7 +181,7 @@ struct AboutSettings: View {
             LabeledContent("License", value: "GPL 3 or later")
         }
         Section {
-            Text("Segue saves videos and audio you are allowed to keep. It does not bypass sign-ins, paywalls, or private videos.")
+            Text("Segue saves music you are allowed to keep. It does not bypass sign-ins, paywalls, or private links.")
                 .foregroundStyle(.secondary)
         }
     }

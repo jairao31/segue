@@ -6,7 +6,7 @@ import SwiftData
 /// A hand check with the real tools and the real network. Not part of the self-test.
 ///   APP_STORE=/tmp/Segue-real.store SEGUE_TOOLS_DIR=/tmp/Segue-real-tools SEGUE_SAVE_DIR=/tmp/Segue-real-save \
 ///   ~/Applications/Segue.app/Contents/MacOS/Segue --realcheck <link>
-/// It fetches the tools, looks the link up, and downloads it once as audio and once as 480p video.
+/// It fetches the tools, looks the link up, and downloads it as MP3 and as M4A.
 /// Use a link you are allowed to download.
 @MainActor
 enum RealCheck {
@@ -75,14 +75,14 @@ enum RealCheck {
             await runPlaylist(model, info: info)
             return
         }
-        let all = [DownloadOptions(kind: .audio, audioFormat: .mp3Low), DownloadOptions(kind: .video, videoQuality: .p480)]
+        let all = [DownloadOptions(audioFormat: .mp3Low), DownloadOptions(audioFormat: .m4a)]
         let only = ProcessInfo.processInfo.environment["REALCHECK_ONLY"]
-        for options in all where only == nil || only == options.kind.rawValue {
+        for options in all where only == nil || only == options.audioFormat.rawValue {
             guard composer.canDownload || { composer.text = link; composer.lookUpNow(); return true }() else { continue }
             _ = await wait(60) { composer.canDownload }
             composer.options = options
             guard let download = model.startDownloadFromComposer() else { print("REALCHECK no download started"); continue }
-            print("REALCHECK start \(options.kind.rawValue)")
+            print("REALCHECK start \(options.audioFormat.rawValue)")
             var lastPrinted = -1
             _ = await wait(900) {
                 let percent = Int(download.progress * 100)
@@ -92,7 +92,7 @@ enum RealCheck {
                 }
                 return !download.state.isActive
             }
-            print("REALCHECK result \(options.kind.rawValue): \(download.state.rawValue) file=\(download.filePath) size=\(download.fileSize) error=\(download.errorMessage)")
+            print("REALCHECK result \(options.audioFormat.rawValue): \(download.state.rawValue) file=\(download.filePath) size=\(download.fileSize) error=\(download.errorMessage)")
             composer.text = ""
         }
         let left = ((try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? [])
@@ -103,7 +103,7 @@ enum RealCheck {
     private static func runPlaylist(_ model: AppModel, info: PlaylistInfo) async {
         let composer = model.composer
         print("REALCHECK playlist \(info.title): \(info.entries.count) items, \(info.availableEntries.count) available")
-        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3Low)
+        composer.options = DownloadOptions(audioFormat: .mp3Low)
         composer.selection.selectNone()
         for entry in info.availableEntries.prefix(2) { composer.selection.toggle(entry.id) }
         let count = model.startBatchFromComposer()

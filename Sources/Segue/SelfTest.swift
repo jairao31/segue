@@ -56,7 +56,7 @@ enum SelfTest {
         let found = await waitUntil(10) { composer.canDownload }
         check("a pasted link shows its title", found)
         if case .loaded(let link, let preview) = composer.lookup {
-            check("the preview has the video's title", preview.title == "Stub Video")
+            check("the preview has the song's title", preview.title == "Stub Song")
             check("the link is cleaned to one form", link.url.absoluteString == "https://www.youtube.com/watch?v=aqz-KE-bpKQ")
         }
         composer.text = "https://not-a-link"
@@ -64,36 +64,24 @@ enum SelfTest {
         let rejected = await waitUntil(5) { if case .failed = composer.lookup { return true } else { return false } }
         check("a bad link shows an error", rejected)
 
-        // S-003 and S-004: video
-        composer.options = DownloadOptions(kind: .video, videoQuality: .p720)
+        // S-004 download
+        composer.options = DownloadOptions(audioFormat: .mp3High)
         composer.text = "https://youtu.be/aqz-KE-bpKQ"
         composer.lookUpNow()
         _ = await waitUntil(10) { composer.canDownload }
-        let video = model.startDownloadFromComposer()
-        check("Download adds a row and clears the field", video != nil && composer.text.isEmpty)
-        if let video {
-            let done = await waitUntil(15) { video.state == .done }
-            check("a video download finishes", done)
-            check("the video file is an MP4 in the Save folder", video.filePath.hasPrefix(save.path) && video.filePath.hasSuffix(".mp4") && fm.fileExists(atPath: video.filePath))
-            check("a finished download is at 100 percent with a size", video.progress == 1 && video.fileSize > 0)
+        let song = model.startDownloadFromComposer()
+        check("Download adds a row and clears the field", song != nil && composer.text.isEmpty)
+        if let song {
+            let done = await waitUntil(15) { song.state == .done }
+            check("a download finishes", done)
+            check("the file is an MP3 in the Save folder", song.filePath.hasPrefix(save.path) && song.filePath.hasSuffix(".mp3") && fm.fileExists(atPath: song.filePath))
+            check("a finished download is at 100 percent with a size", song.progress == 1 && song.fileSize > 0)
             check("no partial files are left", leftovers().isEmpty, leftovers().joined(separator: ", "))
-        }
-
-        // S-003 and S-004: audio
-        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
-        composer.text = "https://youtu.be/aqz-KE-bpKQ"
-        composer.lookUpNow()
-        _ = await waitUntil(10) { composer.canDownload }
-        if let audio = model.startDownloadFromComposer() {
-            let done = await waitUntil(15) { audio.state == .done }
-            check("an audio download finishes as MP3", done && audio.filePath.hasSuffix(".mp3") && fm.fileExists(atPath: audio.filePath))
-        } else {
-            check("an audio download starts", false)
         }
 
         // S-005 cancel
         setenv("SEGUE_STUB_DELAY", "3", 1)
-        composer.options = DownloadOptions(kind: .video)
+        composer.options = DownloadOptions()
         composer.text = "https://youtu.be/aqz-KE-bpKQ"
         composer.lookUpNow()
         _ = await waitUntil(10) { composer.canDownload }
@@ -116,7 +104,7 @@ enum SelfTest {
         _ = await waitUntil(10) { composer.canDownload }
         if let failing = model.startDownloadFromComposer() {
             let failed = await waitUntil(10) { failing.state == .failed }
-            check("a failing download shows a short reason", failed && failing.errorMessage == "This video is private.", failing.errorMessage)
+            check("a failing download shows a short reason", failed && failing.errorMessage == "This song is private.", failing.errorMessage)
             unsetenv("SEGUE_STUB")
             model.retry(failing)
             let retried = await waitUntil(15) { failing.state == .done }
@@ -150,7 +138,7 @@ enum SelfTest {
         let fresh = ModelContext(model.container)
         let saved = (try? fresh.fetch(FetchDescriptor<Download>())) ?? []
         check("downloads are saved in the database", saved.count == downloads().count && saved.count >= 4, "\(saved.count)")
-        check("saved rows keep their choices", saved.contains { $0.options.kind == .audio && $0.options.audioFormat == .mp3High })
+        check("saved rows keep their choices", saved.contains { $0.options.audioFormat == .mp3High })
         let running = Download(url: URL(string: "https://example.com/v")!, title: "Left running", thumbnail: nil, durationSeconds: nil, options: DownloadOptions())
         running.state = .downloading
         context.insert(running)
@@ -185,7 +173,7 @@ enum SelfTest {
             ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.batchID == id }
         }
         func lookUpPlaylist() async -> Bool {
-            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.options = DownloadOptions()
             composer.text = "https://www.youtube.com/playlist?list=PLstub123"
             composer.lookUpNow()
             return await waitUntil(10) { if case .playlist = composer.lookup { return true } else { return false } }
@@ -287,7 +275,7 @@ enum SelfTest {
         let fm = FileManager.default
         let composer = model.composer
         func download(_ link: String) async -> Download? {
-            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.options = DownloadOptions()
             composer.text = link
             composer.lookUpNow()
             _ = await waitUntil(10) { composer.canDownload }
@@ -361,7 +349,7 @@ enum SelfTest {
         live.sources = [ToolSource(fileName: "yt-dlp", label: "Downloader", url: fixed,
                                    check: .sums(sums(for: fixed, good: true), entry: fixed.lastPathComponent), isZip: false)]
         setenv("SEGUE_STUB", "sitechange", 1)
-        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        composer.options = DownloadOptions()
         if let item = await download("https://youtu.be/aqz-KE-bpKQ") {
             // The lookup above ran with the old tool, which only fails downloads.
             let recovered = await waitUntil(30) { item.state == .done }
@@ -376,6 +364,16 @@ enum SelfTest {
 
     // MARK: Crate
 
+    /// A finished download joins the Crate a moment later. Wait for that before counting tracks.
+    private static func letDownloadsJoin(_ model: AppModel) async {
+        _ = await waitUntil(20) { model.engine.runningCount == 0 }
+        var last = -1
+        while last != model.tracks.count {
+            last = model.tracks.count
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
     private static func checkCrate(_ model: AppModel) async {
         let fm = FileManager.default
         let context = model.context
@@ -388,6 +386,7 @@ enum SelfTest {
                      "Dee - Five.mp3", "notes.txt"] {
             fm.createFile(atPath: folder.appending(path: name).path, contents: Data("x".utf8))
         }
+        await letDownloadsJoin(model)
         let before = tracks().count
         // A fake analyser: "Six" is a 5A track at 100 BPM; every other file cannot be read.
         model.analyseFile = { path, _ in
@@ -486,7 +485,7 @@ enum SelfTest {
         // S-064 search YouTube Music
         do {
             let composer = model.composer, kept = composer.options
-            composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+            composer.options = DownloadOptions(audioFormat: .mp3High)
             func row(_ id: String, _ title: String, _ artist: String, _ time: String) -> String {
                 #"{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"\#(id)"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(title)"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(artist)"},{"text":" • "},{"text":"Album"},{"text":" • "},{"text":"\#(time)"}]}}}]}}"#
             }
@@ -571,7 +570,7 @@ enum SelfTest {
 
         // S-035 a finished audio download joins the Crate
         let composer = model.composer
-        composer.options = DownloadOptions(kind: .audio, audioFormat: .mp3High)
+        composer.options = DownloadOptions(audioFormat: .mp3High)
         composer.text = "https://youtu.be/crate-dl-01"
         composer.lookUpNow()
         _ = await waitUntil(10) { composer.canDownload }
@@ -592,9 +591,12 @@ enum SelfTest {
             if let track = model.selectedTrack { model.removeFromCrate(track) }
             await model.showInCrate(item)
             check("Show in Crate brings back a removed track", model.selectedTrack?.path == item.filePath && tracks().count == countBefore + 1)
-            item.options.kind = .video
-            check("a video has no Show in Crate", !item.joinsCrate)
-            item.options.kind = .audio
+            item.kindRaw = "video"
+            check("a video from an older version has no Show in Crate", !item.joinsCrate)
+            item.state = .failed
+            model.markInterrupted()
+            check("a video that never finished comes back as a song", !item.isOldVideo)
+            item.state = .done
         } else { check("an audio download starts for the Crate", false) }
 
         // Remove
@@ -930,15 +932,16 @@ enum SelfTest {
             unsetenv("SEGUE_STUB_ARGS")
         }
         func all() -> [Download] { (try? context.fetch(FetchDescriptor<Download>())) ?? [] }
-        func mp4s() -> [String] { ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".mp4") }.sorted() }
+        func saved() -> [String] { ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".mp3") }.sorted() }
         func lookUp() async {
-            composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+            composer.options = DownloadOptions()
             composer.text = "https://youtu.be/aqz-KE-bpKQ"
             composer.lookUpNow()
             _ = await waitUntil(10) { composer.canDownload }
         }
 
         // Earlier checks saved the same song in other folders, and those count now.
+        await letDownloadsJoin(model)
         let earlier = all().map { ($0, $0.urlString) }
         for (old, _) in earlier { old.urlString = "" }
         defer { for (old, link) in earlier where old.modelContext != nil { old.urlString = link } }
@@ -950,7 +953,7 @@ enum SelfTest {
         let first = model.startDownloadFromComposer()
         check("a new file starts without asking", first != nil && model.duplicatePrompt == nil)
         _ = await waitUntil(15) { first?.state == .done }
-        check("the first file is saved under its own name", mp4s() == ["Stub Video.mp4"], mp4s().joined(separator: ", "))
+        check("the first file is saved under its own name", saved() == ["Stub Song.mp3"], saved().joined(separator: ", "))
         let before = all().count
 
         // The same file again: ask, and keep the link in the field.
@@ -965,7 +968,7 @@ enum SelfTest {
         _ = model.startDownloadFromComposer()
         model.resolveDuplicates(.keepBoth)
         _ = await waitUntil(15) { all().filter { $0.state == .done }.count == before + 1 }
-        check("Keep Both saves the new file with a number", mp4s() == ["Stub Video 2.mp4", "Stub Video.mp4"], mp4s().joined(separator: ", "))
+        check("Keep Both saves the new file with a number", saved() == ["Stub Song 2.mp3", "Stub Song.mp3"], saved().joined(separator: ", "))
         check("Keep Both clears the field", composer.text.isEmpty)
 
         // Replace.
@@ -974,7 +977,7 @@ enum SelfTest {
         model.resolveDuplicates(.replace)
         _ = await waitUntil(15) { all().filter { $0.state == .done }.count == before + 2 }
         let replaced = all().first { $0.replacesExisting }
-        check("Replace keeps the original name and adds no third file", replaced?.state == .done && replaced?.filePath.hasSuffix("/Stub Video.mp4") == true && mp4s().count == 2, mp4s().joined(separator: ", "))
+        check("Replace keeps the original name and adds no third file", replaced?.state == .done && replaced?.filePath.hasSuffix("/Stub Song.mp3") == true && saved().count == 2, saved().joined(separator: ", "))
 
         // Skip.
         await lookUp()
@@ -984,8 +987,8 @@ enum SelfTest {
         check("Skip adds nothing and clears the field", all().count == count && composer.text.isEmpty)
 
         // A playlist where one item is already on disk.
-        fm.createFile(atPath: folder.appending(path: "Stub One.mp4").path, contents: Data("old".utf8))
-        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        fm.createFile(atPath: folder.appending(path: "Stub One.mp3").path, contents: Data("old".utf8))
+        composer.options = DownloadOptions()
         composer.text = "https://www.youtube.com/playlist?list=PLstub123"
         composer.lookUpNow()
         _ = await waitUntil(10) { if case .playlist = composer.lookup { return true } else { return false } }
@@ -999,7 +1002,10 @@ enum SelfTest {
 
         // The same link already waiting in the queue counts too.
         setenv("SEGUE_STUB_DELAY", "1", 1)
-        composer.options = DownloadOptions(kind: .audio, audioFormat: .m4a)
+        await letDownloadsJoin(model)
+        for old in model.tracks { context.delete(old) }
+        try? context.save()
+        composer.options = DownloadOptions(audioFormat: .m4a)
         composer.text = "https://youtu.be/queued-one1"
         composer.lookUpNow()
         _ = await waitUntil(10) { composer.canDownload }
@@ -1021,7 +1027,7 @@ enum SelfTest {
         let mine = elsewhere.appending(path: "Kay - Ten.mp3")
         fm.createFile(atPath: mine.path, contents: Data("x".utf8))
         let byLink = Download(url: URL(string: "https://www.youtube.com/watch?v=ownedlink01")!, title: "Ten", thumbnail: nil, durationSeconds: 187,
-                              options: DownloadOptions(kind: .audio))
+                              options: DownloadOptions())
         byLink.state = .done
         byLink.filePath = mine.path
         context.insert(byLink)
@@ -1075,7 +1081,7 @@ enum SelfTest {
             try? fm.createDirectory(at: Preferences.saveFolder, withIntermediateDirectories: true)
             try? Data(count: 10).write(to: url)
             let row = Download(url: URL(string: "https://youtu.be/aqz-KE-bpKQ")!, title: name, thumbnail: nil, durationSeconds: 1,
-                               options: DownloadOptions(kind: .audio, audioFormat: .m4a))
+                               options: DownloadOptions(audioFormat: .m4a))
             row.state = .done
             row.filePath = url.path
             context.insert(row)
@@ -1139,7 +1145,7 @@ enum SelfTest {
         check("a dropped or opened link fills the field", await waitUntil(10) { composer.canDownload })
 
         setenv("SEGUE_STUB_DELAY", "0.4", 1)
-        composer.options = DownloadOptions(kind: .video, videoQuality: .p480)
+        composer.options = DownloadOptions()
         if let item = model.startDownloadFromComposer() {
             model.refreshDock()
             let showed = await waitUntil(10) { model.refreshDock(); return DockProgress.shared.isShowing }

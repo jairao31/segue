@@ -30,12 +30,12 @@ struct SongSearchView: View {
         }
     }
 
-    /// The newest download of each song, of the kind that is chosen now.
+    /// The newest download of each song.
     private var latestDownloads: [String: Download] {
-        let links = Set(songs.map(\.link.absoluteString)), kind = model.composer.options.kind
+        let links = Set(songs.map(\.link.absoluteString))
         var latest: [String: Download] = [:]
         // The list comes newest first.
-        for item in downloads where links.contains(item.urlString) && item.options.kind == kind && latest[item.urlString] == nil {
+        for item in downloads where links.contains(item.urlString) && !item.isOldVideo && latest[item.urlString] == nil {
             latest[item.urlString] = item
         }
         return latest
@@ -48,11 +48,8 @@ private struct SongRow: View {
     let download: Download?
 
     private var finished: Download? { download.flatMap { $0.state == .done && $0.fileExists ? $0 : nil } }
-    /// The Crate holds this song already. That says nothing about a video of it.
-    private var ownedTrack: Track? {
-        guard model.composer.options.kind == .audio else { return nil }
-        return model.composer.ownedSongs[song.id].flatMap { model.track($0) }
-    }
+    /// The Crate holds this song already.
+    private var ownedTrack: Track? { model.composer.ownedSongs[song.id].flatMap { model.track($0) } }
 
     var body: some View {
         let track = ownedTrack
@@ -118,13 +115,8 @@ private struct SongRow: View {
                 if download.state.isRunning { ProgressView().controlSize(.small) }
             }
         } else if let finished {
-            if finished.joinsCrate {
-                Button("Show in Crate") { Task { await model.showInCrate(finished) } }
-                    .controlSize(.small).help("Select this track in the Crate and see what mixes with it")
-            } else {
-                Button("Show in Finder") { if let url = finished.fileURL { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
-                    .controlSize(.small).help("Reveal the file in Finder")
-            }
+            Button("Show in Crate") { Task { await model.showInCrate(finished) } }
+                .controlSize(.small).help("Select this track in the Crate and see what mixes with it")
         } else if let track {
             Button("Show in Crate") { model.showInCrate(track) }
                 .controlSize(.small).help("You have this song. Select it in the Crate and see what mixes with it")

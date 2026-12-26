@@ -1,6 +1,6 @@
 # Segue
 
-A native Mac app where you paste a link, choose video or audio, and download it; paste a playlist link and it downloads the whole playlist. Built for one person (Jai), for content they have the right to download.
+A native Mac app where you search for a song or paste a link and download it as audio; paste a playlist link and it downloads the whole playlist. Built for one person (Jai), for content they have the right to download.
 
 ## Direction (2026-12-02): a DJ practice companion
 Jai is learning to DJ (Pioneer DDJ-FLX4, rekordbox). Segue keeps downloading music for practice and grows DJ tools around it.
@@ -15,14 +15,14 @@ Segue plays audio, draws waveforms with 8-bar phrases, scores energy, and rememb
 Save4K (and pasting links into websites or yt-dlp in Terminal).
 
 ## Main jobs
-1. Paste a link, pick Video or Audio, and download it.
+1. Search for a song or paste a link, and download it.
 2. Paste a playlist link, see its items, choose all or some, and download them in bulk.
 3. Watch a queue: progress, pause, cancel, retry, open the file in Finder.
 
 ## Data
-- Download: url, title, thumbnail, kind (video or audio), format, quality, state, progress, file path, error, created date.
+- Download: url, title, thumbnail, format, state, progress, file path, error, created date.
 - Batch: playlist url, title, its Downloads, created date.
-- Setting: save folder, default kind, default quality, concurrent downloads (decided by the agent: default 2).
+- Setting: save folder, default format, concurrent downloads (decided by the agent: default 2).
 
 ## Shape
 Sidebar window with Get Music (search and paste field + queue) and Crate, plus Settings. (History was removed; the sidebar returns with the Crate.) macOS 26 or later.
@@ -39,7 +39,7 @@ Save4K, used only to understand the feature set. No code, assets, branding or ba
 Native Mac, system accent color, Liquid Glass sidebar and toolbar. Dark and light.
 
 ## Defaults (decided by the agent)
-- Video: best available up to 1080p, MP4. Audio: MP3 at 320 kbps, or M4A as an option.
+- Music only (Jai, 2026-12-25): video downloads were removed. Audio: MP3 at 320 kbps, or M4A as an option.
 - Save to `~/Downloads/Segue`.
 - Playlists: fetch the item list first, show checkboxes, then download in order.
 

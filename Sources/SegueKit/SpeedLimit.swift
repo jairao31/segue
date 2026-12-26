@@ -31,7 +31,7 @@ public enum DuplicateFinder {
     }
 
     /// The first file in `fileNames` that has the right extension and carries `title`
-    /// (a video is named after its title; audio is "Artist - Title").
+    /// (files are named "Artist - Title").
     public static func existing(title: String, fileExtension: String, in fileNames: [String]) -> String? {
         Index(fileNames, fileExtension: fileExtension).existing(title: title)
     }

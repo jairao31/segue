@@ -124,7 +124,7 @@ extension AppModel {
         Task { await addMusic(urls) }
     }
 
-    /// A finished audio download joins the Crate. Videos do not.
+    /// A finished download joins the Crate.
     func addDownloadToCrate(_ download: Download) {
         guard download.joinsCrate else { return }
         Task { _ = await crateTrack(adding: download) }

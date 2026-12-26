@@ -47,25 +47,17 @@ import Testing
         options.arguments(saveFolder: "/save", tempFolder: "/save/.tmp", ffmpegDirectory: "/tools")
     }
 
-    @Test func videoUsesMP4AndHeightLimit() {
-        let a = args(DownloadOptions(kind: .video, videoQuality: .p720))
-        #expect(a.contains("bv*[height<=?720]+ba/b[height<=?720]"))
-        #expect(a.contains("mp4"))
-        #expect(a.contains("vcodec:h264,res,acodec:m4a"))
-        #expect(!a.contains("-x"))
-        #expect(a.contains("--no-playlist"))
-    }
-
-    @Test func bestVideoHasNoLimit() {
-        #expect(args(DownloadOptions(kind: .video, videoQuality: .best)).contains("bv*+ba/b"))
+    @Test func olderSavedChoicesStillLoad() throws {
+        let old = #"{"kind":"video","videoQuality":"p1080","audioFormat":"m4a"}"#
+        #expect(try JSONDecoder().decode(DownloadOptions.self, from: Data(old.utf8)).audioFormat == .m4a)
     }
 
     @Test func audioMaps() {
-        let high = args(DownloadOptions(kind: .audio, audioFormat: .mp3High))
+        let high = args(DownloadOptions(audioFormat: .mp3High))
         #expect(high.contains("-x") && high.contains("mp3") && high.contains("320K"))
-        let low = args(DownloadOptions(kind: .audio, audioFormat: .mp3Low))
+        let low = args(DownloadOptions(audioFormat: .mp3Low))
         #expect(low.contains("128K"))
-        let m4a = args(DownloadOptions(kind: .audio, audioFormat: .m4a))
+        let m4a = args(DownloadOptions(audioFormat: .m4a))
         #expect(m4a.contains("m4a") && !m4a.contains("--audio-quality"))
     }
 
@@ -88,12 +80,11 @@ import Testing
     }
 
     @Test func fileLine() {
-        #expect(OutputParser.parse("GRABFILE\t/Users/a/Segue/Big Buck Bunny.mp4") == .file(path: "/Users/a/Segue/Big Buck Bunny.mp4"))
+        #expect(OutputParser.parse("GRABFILE\t/Users/a/Segue/Big Buck Bunny.mp3") == .file(path: "/Users/a/Segue/Big Buck Bunny.mp3"))
     }
 
     @Test func convertingAndOther() {
         #expect(OutputParser.parse("[ExtractAudio] Destination: x.mp3") == .converting)
-        #expect(OutputParser.parse("[Merger] Merging formats into x.mp4") == .converting)
         #expect(OutputParser.parse("[youtube] Extracting URL") == .other)
         #expect(OutputParser.parse("GRAB\tbroken") == .other)
     }
@@ -121,8 +112,8 @@ import Testing
     }
 
     @Test("Short, human messages", arguments: [
-        ("ERROR: [youtube] abc: Private video. Sign in if you've been granted access", "This video is private."),
-        ("ERROR: [youtube] abc: Video unavailable", "This video is unavailable."),
+        ("ERROR: [youtube] abc: Private video. Sign in if you've been granted access", "This song is private."),
+        ("ERROR: [youtube] abc: Video unavailable", "This song is unavailable."),
         ("ERROR: [Errno 8] nodename nor servname provided, or not known", "No internet connection."),
         ("ERROR: Unsupported URL: https://example.com", "This link isn't supported."),
         ("HTTP Error 429: Too Many Requests", "Too many requests. Try again later."),
@@ -285,18 +276,8 @@ import Testing
 
 @Suite("Default choices") struct DefaultChoiceTests {
     @Test func everyChoiceMapsToArguments() {
-        for quality in VideoQuality.allCases {
-            let args = DownloadOptions(kind: .video, videoQuality: quality).arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil)
-            let format = args[args.firstIndex(of: "-f")! + 1]
-            switch quality {
-            case .best: #expect(format == "bv*+ba/b")
-            case .p1080: #expect(format.contains("height<=?1080"))
-            case .p720: #expect(format.contains("height<=?720"))
-            case .p480: #expect(format.contains("height<=?480"))
-            }
-        }
         func audio(_ f: AudioFormat) -> [String] {
-            DownloadOptions(kind: .audio, audioFormat: f).arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil)
+            DownloadOptions(audioFormat: f).arguments(saveFolder: "/s", tempFolder: "/t", ffmpegDirectory: nil)
         }
         #expect(audio(.mp3High).contains("320K") && audio(.mp3High).contains("mp3"))
         #expect(audio(.mp3Low).contains("128K"))
@@ -310,17 +291,6 @@ import Testing
         #expect(HistorySearch.matches(title: "Big Buck Bunny", query: "  BUCK "))
         #expect(HistorySearch.matches(title: "anything", query: ""))
         #expect(!HistorySearch.matches(title: "Sintel", query: "bunny"))
-    }
-
-    @Test func filtersCombineWithSearch() {
-        func m(_ kind: MediaKind, _ state: DownloadState, _ query: String, _ filter: HistoryFilter) -> Bool {
-            HistorySearch.matches(title: "Sintel", kind: kind, state: state, query: query, filter: filter)
-        }
-        #expect(m(.video, .done, "sin", .video))
-        #expect(!m(.audio, .done, "sin", .video))
-        #expect(m(.audio, .failed, "", .failed))
-        #expect(!m(.audio, .done, "", .failed))
-        #expect(!m(.video, .done, "zzz", .all))
     }
 }
 
@@ -406,9 +376,9 @@ import Testing
         #expect(!owned.contains(link: "https://b", title: "!!!", seconds: 187))
     }
 
-    @Test func findsAVideoByTitle() {
-        let files = ["Other.mp4", "Big Buck Bunny.mp4", "Big Buck Bunny.mp3"]
-        #expect(DuplicateFinder.existing(title: "Big Buck Bunny", fileExtension: "mp4", in: files) == "Big Buck Bunny.mp4")
+    @Test func findsASongByTitle() {
+        let files = ["Other.mp3", "Big Buck Bunny.mp3"]
+        #expect(DuplicateFinder.existing(title: "Big Buck Bunny", fileExtension: "mp3", in: files) == "Big Buck Bunny.mp3")
         #expect(DuplicateFinder.existing(title: "Big Buck Bunny", fileExtension: "m4a", in: files) == nil)
     }
 
@@ -419,7 +389,7 @@ import Testing
     }
 
     @Test func ignoresPunctuationAndHiddenFiles() {
-        #expect(DuplicateFinder.existing(title: "Tears: of Steel?", fileExtension: "mp4", in: ["Tears - of Steel.mp4"]) != nil)
+        #expect(DuplicateFinder.existing(title: "Tears: of Steel?", fileExtension: "mp3", in: ["Tears - of Steel.mp3"]) != nil)
         #expect(DuplicateFinder.existing(title: "Song", fileExtension: "mp3", in: [".Song.mp3"]) == nil)
         #expect(DuplicateFinder.existing(title: "!!!", fileExtension: "mp3", in: ["a.mp3"]) == nil)
     }

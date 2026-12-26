@@ -133,11 +133,8 @@ final class Composer {
            let data = UserDefaults.standard.data(forKey: "composer.options"),
            let saved = try? JSONDecoder().decode(DownloadOptions.self, from: data) {
             options = saved
-            // Every launch starts on Audio. Quality and format are remembered.
-            options.kind = .audio
         } else {
-            // A first run starts on Audio at MP3 320 kbps.
-            options = DownloadOptions(kind: .audio, videoQuality: .p1080, audioFormat: .mp3High)
+            options = DownloadOptions(audioFormat: .mp3High)
         }
     }
 
@@ -162,7 +159,7 @@ final class Composer {
         return info.entries.filter { chosen.contains($0.id) }
     }
 
-    /// A video link that also names a playlist: switch to the whole playlist.
+    /// A song link that also names a playlist: switch to the whole playlist.
     func usePlaylist() {
         guard let url = link?.asPlaylist?.url else { return }
         text = url.absoluteString

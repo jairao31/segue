@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 import SegueKit
 
-/// Get Music: search for a song or paste a link, choose Video or Audio, and watch the queue.
+/// Get Music: search for a song or paste a link, and watch the queue.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \Download.createdAt, order: .reverse) private var downloads: [Download]
@@ -123,7 +123,7 @@ struct HomeView: View {
                 Label("Review mode uses simulated downloads. No music is fetched.", systemImage: "info.circle")
                     .foregroundStyle(.secondary).padding(.top, Space.md)
             }
-            PageHeader(title: "Get Music", detail: "Search YouTube Music, or paste a link to a song, video, playlist, or DJ set") {
+            PageHeader(title: "Get Music", detail: "Search YouTube Music, or paste a link to a song, playlist, or DJ set") {
                 Button("Multiple Links", systemImage: "square.stack") { model.showsBatch = true }.help("Paste several links at once (⇧⌘B)")
             }.padding(.horizontal, Space.margin).padding(.top, Space.lg)
             ComposerView().padding(Space.margin)
@@ -270,11 +270,11 @@ struct ComposerView: View {
                 }
                 if link.asPlaylist != nil {
                     HStack(spacing: Space.sm) {
-                        Label("This video is part of a playlist.", systemImage: "list.bullet")
+                        Label("This song is part of a playlist.", systemImage: "list.bullet")
                             .foregroundStyle(.secondary)
                         Button("Use Playlist") { model.composer.usePlaylist() }
                             .controlSize(.small)
-                            .help("Download the whole playlist instead of this video")
+                            .help("Download the whole playlist instead of this song")
                     }
                 }
             }
@@ -299,25 +299,11 @@ struct ComposerView: View {
 
     @ViewBuilder private var choices: some View {
         @Bindable var composer = model.composer
-        Picker("Type", selection: $composer.options.kind) {
-            ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
+        Picker("Format", selection: $composer.options.audioFormat) {
+            ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
         .fixedSize()
-        .help("Choose whether to save picture and sound or sound only")
-
-        if composer.options.kind == .video {
-            Picker("Quality", selection: $composer.options.videoQuality) {
-                ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .frame(width: 164)
-        } else {
-            Picker("Quality", selection: $composer.options.audioFormat) {
-                ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .frame(width: 220)
-        }
+        .help("Choose the kind of file to save")
     }
 
     @ViewBuilder private var actions: some View {
@@ -391,7 +377,7 @@ struct PlaylistRow: View {
     }
 }
 
-/// A playlist's videos, 20 to a page. Pick some, or take the whole playlist.
+/// A playlist's songs, 20 to a page. Pick some, or take the whole playlist.
 struct PlaylistSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -440,9 +426,8 @@ struct PlaylistSheet: View {
         }
     }
 
-    /// What the items are called: tracks when saving audio, videos when saving video.
     private func noun(_ count: Int = 2, capitalized: Bool = false) -> String {
-        let word = model.composer.options.kind == .audio ? (count == 1 ? "track" : "tracks") : (count == 1 ? "video" : "videos")
+        let word = count == 1 ? "song" : "songs"
         return capitalized ? word.capitalized : word
     }
 
@@ -544,19 +529,9 @@ struct PlaylistSheet: View {
                 Spacer()
                 Button(model.saveFolder.lastPathComponent, systemImage: "folder") { model.chooseSaveFolder() }
                     .help("Saving to \(model.saveFolder.path(percentEncoded: false)). Click to choose another folder")
-                Picker("Type", selection: $composer.options.kind) {
-                    ForEach([MediaKind.audio, .video], id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                if composer.options.kind == .video {
-                    Picker("Quality", selection: $composer.options.videoQuality) {
-                        ForEach(VideoQuality.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }.labelsHidden().frame(width: 100)
-                } else {
-                    Picker("Quality", selection: $composer.options.audioFormat) {
-                        ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }.labelsHidden().frame(width: 160)
-                }
+                Picker("Format", selection: $composer.options.audioFormat) {
+                    ForEach(AudioFormat.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.labelsHidden().frame(width: 160)
             }
             HStack(spacing: Space.md) {
                 Button("Previous Page", systemImage: "chevron.left") { page = pager.clamped(page - 1) }
@@ -570,7 +545,7 @@ struct PlaylistSheet: View {
                 Button("Download Entire Playlist") {
                     if info.availableEntries.count > 50 { confirmAll = true } else { start(all: true) }
                 }
-                .help("Queue every video in the playlist")
+                .help("Queue every song in the playlist")
                 Button("Download Selected (\(composer.selection.count))") { start(all: false) }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
@@ -613,7 +588,7 @@ struct PreviewRow: View {
     }
 }
 
-/// A small picture of the video. Shows a plain tile while it loads or when there is none.
+/// A small picture of the song. Shows a plain tile while it loads or when there is none.
 struct Thumbnail: View {
     let url: URL?
     /// Album art is square. YouTube Music sends it inside a wide picture, so cut out the middle.
@@ -625,7 +600,7 @@ struct Thumbnail: View {
         } placeholder: {
             Rectangle()
                 .fill(.quaternary)
-                .overlay { Image(systemName: "play.rectangle").foregroundStyle(.secondary) }
+                .overlay { Image(systemName: "music.note").foregroundStyle(.secondary) }
         }
         .frame(width: square ? 48 : 80, height: square ? 48 : 45)
         .clipShape(.rect(cornerRadius: Space.xs))
