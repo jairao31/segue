@@ -701,3 +701,17 @@ DJ direction, in the order Jai chose after M6: Learning (glossary and practice e
 - A command line tool so agents and scripts can queue downloads.
 - Audio extras: normalize loudness, cover art, tags.
 - iCloud sync of history.
+
+### Next build: Home, then YouTube sign-in
+
+Noted 26 December 2026. Not started. Build in this order.
+
+1. **Home screen with suggestions from the Crate.** No sign-in.
+   - YouTube Music gives a list of similar songs ("radio") for any song. Tested without an account: 50 songs in about 0.6 s.
+   - Show suggestions for songs in the Crate, with the same rows as search in Get Music: Download, or Show in Crate for a song already here.
+2. **Sign in with YouTube for playlists, liked songs and subscriptions.** See, create, edit and delete playlists.
+   - Uses Google's official YouTube Data API. Sign-in opens in the normal browser: Google does not allow it inside an app's own web view.
+   - Needs a one-time setup of a free Google Cloud project. The free limit is about 200 playlist changes a day (check the current numbers before building).
+   - Downloads stay signed out, so they are not tied to the Google account.
+
+Not planned: the personal YouTube home feed. Google's API no longer gives it. The only other way is to reuse the browser's login, which can break and puts the account at risk.
