@@ -162,7 +162,7 @@ struct AboutSettings: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Wordmark(letters: Space.lg, showsWheel: false)
-                    Text("Version \(info?["CFBundleShortVersionString"] as? String ?? "0.1")")
+                    Text("Version \(info?["CFBundleShortVersionString"] as? String ?? "")")
                         .foregroundStyle(.secondary)
                 }
             }
