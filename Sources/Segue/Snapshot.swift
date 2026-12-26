@@ -178,6 +178,11 @@ enum Snapshot {
                     model.crateFolder = model.crateFolders.last
                 }, { model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
                 ("crate-filters", .crate, { model.collection = "Stub Set at the Lake, Extended Closing Hours"; model.wheelKey = CamelotKey("8A") }, { model.resetCrateFilter() }),
+                ("crate-long-title", .crate, {
+                    guard let track = model.tracks.first(where: { $0.title == "Untitled 4" }) else { return }
+                    track.title = "“Church” Visualizer - The Long Name Orchestra and Friends (Extended Closing Mix)"
+                    model.crateSelection = track.uuid
+                }, { model.tracks.first { $0.title.hasPrefix("“Church”") }?.title = "Untitled 4"; model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid }),
                 ("crate-multi", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.crateSelection = nil }, { model.crateMulti = [] }),
                 ("crate-busy", .crate, { model.crateStatus = "Analysing 197 of 549…" }, { model.crateStatus = nil }),
                 // The selected track stays in place while the matches under it scroll.

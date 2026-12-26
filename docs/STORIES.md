@@ -831,7 +831,7 @@ Acceptance:
 - [self] A new folder shows up by itself, an empty one too. A deleted folder leaves the menu, and the Crate shows all tracks.
 - [self] Songs in the folders inside a folder count.
 - [snap] A long folder name is cut on the button. In a small window nothing overlaps.
-- [snap] The button that edits a track is beside the track in the Mix Finder. With more tracks selected it edits them together.
+- [snap] The song in the Mix Finder has one row of actions: Listen in words, then favourite, playlist, Good With and edit as icons with tooltips. With more tracks selected, one button edits them together.
 - [snap] Studio's Up next card looks like the other cards, with both songs under their blend.
 UX:
 - Flow: Crate > All folders -> pick a folder -> All folders or Reset Filters

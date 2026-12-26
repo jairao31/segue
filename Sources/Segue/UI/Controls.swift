@@ -5,12 +5,15 @@ import SwiftUI
 
 /// Every ordinary button on a page.
 struct QuietButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Pill(configuration: configuration) }
+    /// No fill until the pointer is on it, for a row of icons beside a main button.
+    var isBare = false
+    func makeBody(configuration: Configuration) -> some View { Pill(isBare: isBare, configuration: configuration) }
 
     private struct Pill: View {
         @Environment(\.controlSize) private var size
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
+        let isBare: Bool
         let configuration: Configuration
 
         var body: some View {
@@ -19,7 +22,7 @@ struct QuietButton: ButtonStyle {
                 .foregroundStyle(!isEnabled ? AnyShapeStyle(.tertiary) : configuration.role == .destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                 .padding(.horizontal, ControlHeight.isSmall(size) ? Space.sm : Space.md)
                 .frame(minWidth: ControlHeight.of(size), minHeight: ControlHeight.of(size))
-                .background(hovering && isEnabled ? Light.raisedHover : Light.raised, in: .capsule)
+                .background(hovering && isEnabled ? Light.raisedHover : isBare ? .clear : Light.raised, in: .capsule)
                 .opacity(configuration.isPressed ? 0.7 : 1)
                 .contentShape(.capsule)
                 .onHover { hovering = $0 }

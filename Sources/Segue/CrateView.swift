@@ -401,14 +401,9 @@ struct MixFinderPanel: View {
         VStack(spacing: 0) {
             // The selected track and the list's controls stay put. Only what is below them scrolls.
             if let selected {
-                VStack(alignment: .leading, spacing: Space.md) {
+                VStack(alignment: .leading, spacing: Space.lg) {
                     header(selected)
                     headerActions(selected)
-                    HStack {
-                        PlaylistMenu(tracks: [selected]).fixedSize().help("Add this track to a playlist, or make a new one (⇧⌘L)")
-                        Button("Good With…", systemImage: "hand.thumbsup") { model.beginGoodMix(with: selected) }
-                            .help("Note a track that mixes well with this one (⇧⌘G)")
-                    }
                     if selected.key != nil { tabs(safe: safe.count, bold: bold.count) }
                 }
                 .padding(Space.lg)
@@ -454,35 +449,39 @@ struct MixFinderPanel: View {
     }
 
     private func header(_ track: Track) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Mix Finder").eyebrow().foregroundStyle(.secondary)
-            HStack(spacing: Space.md) {
-                Cover(track: track, size: 64)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(track.title).font(.title3.bold()).lineLimit(2).help(track.title)
-                    if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
-                }
-            }.padding(.top, Space.xs)
-            HStack(spacing: Space.md) {
-                KeyBadge(key: track.key, unsure: track.keyIsUnsure)
-                if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...2)))) BPM").font(.body.weight(.medium)).monospacedDigit() }
+        HStack(spacing: Space.lg) {
+            Cover(track: track, size: 80)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(track.title).font(.title3.bold()).lineLimit(2).fixedSize(horizontal: false, vertical: true).help(track.title)
+                    .accessibilityAddTraits(.isHeader)
+                if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
+                HStack(spacing: Space.sm) {
+                    KeyBadge(key: track.key, unsure: track.keyIsUnsure)
+                    if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...2)))) BPM").foregroundStyle(.secondary).monospacedDigit() }
+                }.padding(.top, Space.xs)
             }
-            .padding(.top, Space.xs)
         }
     }
 
+    /// One row: the main action in words, the others as icons with a tooltip.
     private func headerActions(_ track: Track) -> some View {
-        @Bindable var model = model
-        return HStack {
-            Button("Listen", systemImage: "play.fill") { model.preview(track) }.mainAction()
-            Button("Edit Track", systemImage: "slider.horizontal.3") { model.editingTrack = track }.labelStyle(.iconOnly)
-                .help("Edit the track's details (⌘I)")
-            Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
-                track.favourite.toggle(); model.saveChanges()
-            }.labelStyle(.iconOnly).help(track.favourite ? "Remove from Favourites" : "Add to Favourites")
+        HStack(spacing: Space.xs) {
+            Button("Listen", systemImage: "play.fill") { model.preview(track) }.mainAction().controlSize(.large).help("Play this track")
             Spacer(minLength: Space.sm)
-            PillPicker(title: "Rank by", selection: $model.mixMode, options: MixMode.allCases.map { ($0, $0.rawValue) })
+            Group {
+                Button("Favourite", systemImage: track.favourite ? "heart.fill" : "heart") {
+                    track.favourite.toggle(); model.saveChanges()
+                }
+                .help(track.favourite ? "Remove from Favourites" : "Add to Favourites")
+                PlaylistMenu(tracks: [track]).menuIndicator(.hidden).fixedSize().help("Add this track to a playlist, or make a new one (⇧⌘L)")
+                Button("Good With…", systemImage: "hand.thumbsup") { model.beginGoodMix(with: track) }
+                    .help("Note a track that mixes well with this one (⇧⌘G)")
+                Button("Edit Track", systemImage: "slider.horizontal.3") { model.editingTrack = track }
+                    .help("Edit the track's details (⌘I)")
+            }.buttonStyle(QuietButton(isBare: true)).labelStyle(.iconOnly).controlSize(.large)
         }
+        // The last icon, not the empty space around it, lines up with the panel's edge.
+        .padding(.trailing, -Space.md)
     }
 
     /// What the user noted for this track, before what the keys suggest.
@@ -531,6 +530,7 @@ struct MixFinderPanel: View {
 
     @ViewBuilder
     private func suggestions(for track: Track, shown: [MixSuggestion]) -> some View {
+        @Bindable var model = model
         if track.key == nil, model.analysingIDs.contains(track.uuid) {
             HStack(spacing: Space.sm) {
                 ProgressView().controlSize(.small)
@@ -541,9 +541,13 @@ struct MixFinderPanel: View {
                 .foregroundStyle(.secondary)
         } else {
             let matches = shown.prefix(40)
-            Text(tab == .safe ? "Same key, or one step on the wheel. Easy to blend."
-                              : "Changes the mood. Try these by ear.")
-                .font(.callout).foregroundStyle(.secondary)
+            HStack(spacing: Space.md) {
+                Text(tab == .safe ? "Same key, or one step on the wheel. Easy to blend."
+                                  : "Changes the mood. Try these by ear.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                PillPicker(title: "Rank by", selection: $model.mixMode, options: MixMode.allCases.map { ($0, $0.rawValue) }).controlSize(.small)
+            }.font(.callout)
             if shown.isEmpty {
                 Text("Nothing in the Crate fits yet.").foregroundStyle(.secondary)
             }
