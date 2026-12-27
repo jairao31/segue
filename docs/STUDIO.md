@@ -18,9 +18,8 @@ Playlist-only exports point at temporary files. Use folder export to keep copies
 1. Open **Studio** with ⌘0. Press Play on Midnight Drive, drag the waveform and try a 16-beat loop. Switch screens while listening. The player previews one track at a time. Use rekordbox for live mixing.
 2. Open **Crate** with ⌘2. Edit a track with ⌘I, mark it a favourite, change its tempo and key, lock the values and add tags. Search for a tag. Select two tracks and right-click to practise the pair or add both to a set.
 3. Choose **Midnight Drive** and find **Glass Rooms** in Mix Finder. Open Practice and check the pitch correction of −0.79% for 127 → 126 BPM. Switch decks and compare. Start the timer, type a note and log an attempt. A low rating puts the tracks under Needs practice.
-4. In **Review** (⌘6), choose a track, drag the waveform and save a timestamped note. Use its cue button to return. Peak and RMS are digital levels. Full-scale peaks are listening prompts, not proof of clipping.
-5. In **Sets** (⌘4), generate a 30-minute set with ⌥⌘G. Pick an overlap length and tempo direction. Pin a track via its context menu, suggest an order and undo it. Export the notes and a folder with music. Check the playlist order and paths in rekordbox before relying on it.
-6. Open **Downloads** with ⌘1. Use ⇧⌘B to paste individual YouTube links, one per line, into a named collection. Paste a playlist in the main field. To see the songs of a set, paste `https://www.youtube.com/watch?v=stubset01` and choose **Find Songs…**. All of these use simulated tools in preview mode.
+4. In **Sets** (⌘4), generate a 30-minute set with ⌥⌘G. Pick an overlap length and tempo direction. Pin a track via its context menu, suggest an order and undo it. Export the notes and a folder with music. Check the playlist order and paths in rekordbox before relying on it.
+5. Open **Downloads** with ⌘1. Use ⇧⌘B to paste individual YouTube links, one per line, into a named collection. Paste a playlist in the main field. To see the songs of a set, paste `https://www.youtube.com/watch?v=stubset01` and choose **Find Songs…**. All of these use simulated tools in preview mode.
 
 ## Before using a real library
 

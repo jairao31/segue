@@ -54,7 +54,7 @@ struct SideRail: View {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 LiveWordmark(letters: 28).padding(.leading, Space.md)
                 group("Workspace", [.studio, .home, .crate], due)
-                group("On the decks", [.practice, .playlists, .sets, .review, .learn], due)
+                group("On the decks", [.practice, .playlists, .sets, .learn], due)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Quick access").eyebrow().foregroundStyle(.secondary).padding(.bottom, Space.xs)
                     quick(.favourites, "heart")

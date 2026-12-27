@@ -59,7 +59,6 @@ struct SegueApp: App {
                     .keyboardShortcut("i", modifiers: [.command, .control]).disabled(model.sidebar != .crate || model.lacksMixFinderRoom)
                 Divider()
                 Button("Studio") { model.sidebar = .studio }.keyboardShortcut("0")
-                Button("Review Audio") { model.sidebar = .review }.keyboardShortcut("6")
                 Button("Practice") { model.sidebar = .practice }.keyboardShortcut("5")
                 Button("Get Music") { model.sidebar = .home }
                     .keyboardShortcut("1")

@@ -71,9 +71,6 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Rate each mix and keep a note. A chart on the Studio page shows your weeks.
 - Play any track with loops, speed, cue marks and jumps from phrase to phrase (⌥⌘← and ⌥⌘→).
 
-**Review**
-- Import a recording of your mix, see its waveform and levels, and save notes at the moments that matter.
-
 **Learn**
 - A Pioneer DJ DDJ-FLX4 on screen that you can use. Drag the knobs, faders and wheels, press the buttons and pads, and read what each one does and where it stands. It makes no sound.
 - Hold SHIFT to see the second job of each control. **Reset Controls** (⌃⌘0) puts everything back.
@@ -100,9 +97,9 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 | --- | --- |
 | ![Track library with covers, keys, BPM and energy, the tracks that mix well with the selected one, and the player](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
 
-| Review | Learn |
-| --- | --- |
-| ![Waveform and levels of a recorded set, with a field for notes](docs/images/review.png) | ![A DDJ-FLX4 drawn on screen, with a knob turned and its job explained below](docs/images/learn.png) |
+**Learn**
+
+![A DDJ-FLX4 drawn on screen, with a knob turned and its job explained below](docs/images/learn.png)
 
 **Light mode**
 

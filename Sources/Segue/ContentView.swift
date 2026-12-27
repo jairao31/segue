@@ -26,7 +26,6 @@ struct ContentView: View {
                         switch model.sidebar ?? .studio {
                         case .studio: StudioView().topBar()
                         case .practice: PracticeView().topBar()
-                        case .review: ReviewView().topBar()
                         case .home: HomeView().topBar()
                         case .playlists: PlaylistsView().topBar()
                         // These three have controls in the bar.

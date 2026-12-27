@@ -13,7 +13,6 @@ nonisolated struct Envelope: Sendable {
     static let parts = 2880
     var peak: Float = 0
     var rms: Double = 0
-    var hotSpots: [Double] = []
     var structure: TrackStructure?
     /// Longer than this is a recorded set, which has many tempos.
     static let longestTrack = 15.0 * 60
@@ -49,10 +48,6 @@ nonisolated struct Envelope: Sendable {
                 for i in 0..<Int(buffer.frameLength) {
                     let x = abs(data[c][i])
                     let part = min(parts - 1, Int((start + Int64(i)) * Int64(parts) / length))
-                    if x >= 1 && result.hotSpots.count < 20 {
-                        let seconds = Double(start + Int64(i)) / file.processingFormat.sampleRate
-                        if seconds > (result.hotSpots.last ?? -6) + 5 { result.hotSpots.append(seconds) }
-                    }
                     result.peak = max(result.peak, x)
                     power[part] += Double(x * x)
                     counts[part] += 1

@@ -288,7 +288,6 @@ struct CrateView: View {
                 Button("Play") { model.preview(track) }
                 Button("Put on Deck A") { model.load(track, on: .a) }
                 Button("Put on Deck B") { model.load(track, on: .b) }
-                Button("Review audio") { model.openReview(track) }
                 Button("Edit Track…") { model.editingTrack = track }
                 Button(track.favourite ? "Unfavourite" : "Favourite") { track.favourite.toggle(); model.saveChanges() }
                 Button("Relink or Replace File…") { model.relink(track) }

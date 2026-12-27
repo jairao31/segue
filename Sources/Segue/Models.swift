@@ -153,7 +153,7 @@ enum MusicTab: String, CaseIterable, Identifiable {
 }
 
 enum SidebarItem: String, CaseIterable, Identifiable {
-    case studio, practice, review
+    case studio, practice
     case home
     case crate
     case learn
@@ -166,7 +166,6 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .studio: "Studio"
         case .practice: "Practice"
-        case .review: "Review"
         case .home: "Get Music"
         case .crate: "Crate"
         case .learn: "Learn"
@@ -179,7 +178,6 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .studio: "square.grid.2x2.fill"
         case .practice: "headphones"
-        case .review: "waveform"
         case .home: "arrow.down.circle"
         case .crate: "music.note.list"
         case .learn: "graduationcap"

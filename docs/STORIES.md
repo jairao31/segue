@@ -411,6 +411,7 @@ Not tried by hand: reading tags from files that rekordbox wrote with "Write the 
 
 ## Dropped
 
+- The Review page (listening back to a recorded mix). Removed on request on 27 December 2026. Commit `5b43289` still has it.
 - Accounts, licenses, plans, and daily quotas: Save4K's business model, not a personal app's need.
 - Premium, Stripe and PayPal flows, and Messages or Support pages: vendor features.
 - Embedded browser and "Following" channels: out of scope for version one.
@@ -569,7 +570,7 @@ Status: done
 
 ### S-054 See phrases on the waveform
 As the user, I see every 8 bars and where the music changes, and jump between them.
-Screens: practice-light.png, review-dark.png
+Screens: practice-light.png, practice-dark.png
 Acceptance:
 - [unit] Phrases start where the music changes.
 - [snap] Both decks show their waveform with the mix zone shaded.
@@ -952,6 +953,13 @@ UX:
 - Surface: a line on the page (nothing to decide right now); a question for the command
 - States: nothing missing (no line); "No missing songs"; "Can't find your music folder"; all missing songs are in use
 - Words: "Show", "Remove", "Undo", "Undo Remove Missing Songs" (⌥⌘Z)
+Status: done
+
+### S-083 Remove the Review page
+As the user, I don't see a page I don't use.
+Acceptance:
+- [snap] The sidebar has no Review. The other pages keep their order and shortcuts.
+- [manual] Marks, cue jumps and levels still work from the flag menu in the player.
 Status: done
 
 ## Later

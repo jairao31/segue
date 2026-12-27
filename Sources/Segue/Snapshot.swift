@@ -64,11 +64,9 @@ enum Snapshot {
                        let b = model.tracks.first(where: { $0.title == "Glass Rooms" }) {
                         model.coach(a,b)
                         try? model.player.load(a, at: 86, autoPlay: false)
-                    } else if page == .review, let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) {
-                        try? model.player.load(a, at: 86, autoPlay: false)
                     } else { model.player.close() }
                     model.sidebar = page
-                    try? await Task.sleep(for: .seconds(page == .studio ? 2.8 : page == .practice || page == .review ? 1.6 : 0.8))
+                    try? await Task.sleep(for: .seconds(page == .studio ? 2.8 : page == .practice ? 1.6 : 0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                     if page == .home {
                         model.musicTab = .downloads
