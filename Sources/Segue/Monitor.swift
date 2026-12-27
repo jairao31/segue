@@ -226,10 +226,9 @@ struct MonitorBar: View {
                         if room != .small { Verdict() }
                     } else {
                         HStack(spacing: Space.md) {
-                            Clock(player: model.player, isEnd: false)
+                            Clock(player: model.player)
                             WaveStrip(player: model.player, height: 40)
-                            Clock(player: model.player, isEnd: true)
-                        }.font(.callout).foregroundStyle(.secondary)
+                        }
                     }
                 }.frame(maxWidth: .infinity)
                 if isPair, let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
@@ -397,13 +396,14 @@ private struct Verdict: View {
 
     var body: some View {
         HStack(spacing: Space.md) {
-            Clock(player: model.player, isEnd: false)
+            Clock(player: model.player)
             Spacer(minLength: 0)
             if let a = model.decks.a, let b = model.decks.b {
                 JoinNote(join: SetPlanner.join(from: a.item, to: b.item))
             }
             Spacer(minLength: 0)
-            Clock(player: model.player, isEnd: true)
+            // As wide as the time, so the words stay in the middle.
+            Clock(player: model.player).hidden()
         }.font(.callout).foregroundStyle(.secondary)
     }
 }
@@ -427,10 +427,24 @@ struct JoinNote: View {
 /// Reads the time by itself, so the rest of the player is not drawn again 30 times a second.
 private struct Clock: View {
     let player: Monitor
-    let isEnd: Bool
     var body: some View {
-        Text(StatusText.duration(Int(isEnd ? player.duration : player.time))).monospacedDigit().fixedSize()
-            .opacity(player.track == nil ? 0 : 1)
+        SongTime(now: player.time, length: player.duration).opacity(player.track == nil ? 0 : 1)
+    }
+}
+
+/// "1:26 / 6:12", at the left end of every player. Both times stand together, so on a wide screen the eye does not travel.
+struct SongTime: View {
+    let now: Double
+    let length: Double
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Text(StatusText.duration(Int(now))).foregroundStyle(.primary)
+            Text("/ \(StatusText.duration(Int(length)))").foregroundStyle(.secondary)
+        }
+        .font(.callout).monospacedDigit().lineLimit(1).fixedSize()
+        .accessibilityElement(children: .ignore).accessibilityLabel("Time")
+        .accessibilityValue("\(StatusText.duration(Int(now))) of \(StatusText.duration(Int(length)))")
     }
 }
 

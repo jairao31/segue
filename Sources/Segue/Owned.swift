@@ -42,8 +42,16 @@ extension AppModel {
     func ownedCount(_ songs: [FoundSong]) -> Int { songs.count { copy(of: $0)?.isSame == true } }
     func ownedCount(_ entries: [PlaylistEntry]) -> Int { entries.count { copy(of: $0)?.isSame == true } }
 
-    func showInCrate(_ copy: OwnedSongs.Copy) {
-        if let song = copy.track.flatMap({ track($0) }) { showInCrate(song) }
+    /// Plays the file that is here, or pauses it. The page stays.
+    func listen(to track: Track) {
+        if player.id == track.uuid { player.toggle() } else { preview(track) }
+    }
+
+    /// From the card of a song that is here. The results stay, and a playlist's window closes first.
+    func openInCrate(_ track: Track) {
+        ownedCard = nil
+        composer.showsItems = false
+        showInCrate(track)
     }
 }
 
@@ -53,20 +61,22 @@ extension OwnedSongs.Copy {
     static let dimmed = 0.65
 }
 
-/// "In Melodic": the song is here already. A click shows it in the Crate.
+/// "In Melodic": the song is here already. A click opens a card with the file that is here.
 struct OwnedMark: View {
     @Environment(AppModel.self) private var model
     let copy: OwnedSongs.Copy
+    /// The song on the page, so one card is open at a time.
+    let song: String
     /// On a cover there is room for the folder only.
     var isOnCover = false
-    /// Off inside a list where the whole row is one button.
-    var opens = true
     @State private var hovering = false
 
     var body: some View {
-        if opens, copy.track != nil {
-            Button { model.showInCrate(copy) } label: { label }.buttonStyle(.plain).onHover { hovering = $0 }
-                .help("\(help)\nClick to show it in the Crate").accessibilityLabel("\(help) Show in Crate")
+        if copy.track != nil {
+            let isOpen = Binding(get: { model.ownedCard == song }, set: { if $0 { model.ownedCard = song } else if model.ownedCard == song { model.ownedCard = nil } })
+            Button { isOpen.wrappedValue.toggle() } label: { label }.buttonStyle(.plain).onHover { hovering = $0 }
+                .help("\(help)\nClick to listen to it").accessibilityLabel("\(help) Show details")
+                .popover(isPresented: isOpen, arrowEdge: .bottom) { OwnedCard(copy: copy) }
         } else {
             label.help(help).accessibilityLabel(help)
         }
@@ -91,5 +101,52 @@ struct OwnedMark: View {
             else { Capsule().fill(hovering ? Light.raised : .clear).stroke(Light.line, lineWidth: 1) }
         }
         .contentShape(.capsule)
+    }
+}
+
+/// The file that is here: what it is, a way to hear it, and the way to the Crate.
+private struct OwnedCard: View {
+    @Environment(AppModel.self) private var model
+    let copy: OwnedSongs.Copy
+
+    var body: some View {
+        if let track = copy.track.flatMap({ model.track($0) }) {
+            VStack(alignment: .leading, spacing: Space.lg) {
+                Text(copy.isSame ? "You already have this song" : "You have another version").font(.callout).foregroundStyle(.secondary)
+                HStack(spacing: Space.md) {
+                    Cover(track: track, size: 72)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(track.title).font(.headline).lineLimit(2).help(track.title)
+                        Text(track.artist.isEmpty ? "Unknown artist" : track.artist).foregroundStyle(.secondary).lineLimit(1).help(track.artist)
+                        HStack(spacing: Space.sm) {
+                            KeyBadge(key: track.key, unsure: track.keyIsUnsure)
+                            if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...1)))) BPM").font(.callout).monospacedDigit().foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                VStack(spacing: Space.sm) {
+                    LabeledContent("Folder") { Text(copy.place).lineLimit(1).help(track.path) }
+                    LabeledContent("Length") { Text(StatusText.duration(track.durationSeconds)).monospacedDigit() }
+                    if !format(track).isEmpty { LabeledContent("Format") { Text(format(track)).monospacedDigit() } }
+                    LabeledContent("Added") { Text(track.addedAt.formatted(date: .abbreviated, time: .omitted)) }
+                }
+                HStack(spacing: Space.sm) {
+                    let playing = model.player.id == track.uuid && model.player.playing
+                    Button { model.listen(to: track) } label: { Label(playing ? "Pause" : "Listen", systemImage: playing ? "pause.fill" : "play.fill") }
+                        .mainAction().controlSize(.large).help(playing ? "Pause this song" : "Play the file that is on this Mac")
+                    Spacer(minLength: 0)
+                    Button("Show in Crate", systemImage: "music.note.list") { model.openInCrate(track) }.controlSize(.large)
+                        .help("Go to this song in the Crate and see what mixes with it")
+                }
+            }
+            .padding(Space.lg).frame(width: 320)
+            .sheetLook().noInitialFocus()
+            // Lighter than the page it lies on. Without a shadow of its own, the dark one had no edge.
+            .presentationBackground { ZStack { StudioStyle.panel; Light.zone } }
+        }
+    }
+
+    private func format(_ track: Track) -> String {
+        [track.codec.uppercased(), track.bitrate > 0 ? "\(track.bitrate) kbps" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

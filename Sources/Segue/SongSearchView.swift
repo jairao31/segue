@@ -43,7 +43,7 @@ struct SongRow: View {
                 words(has: has)
             }
             if let copy {
-                OwnedMark(copy: copy).frame(maxWidth: 240, alignment: .trailing)
+                OwnedMark(copy: copy, song: song.id).frame(maxWidth: 240, alignment: .trailing)
                 time
             }
             DownloadMark(song: song, download: download)
@@ -200,7 +200,7 @@ struct SongMenu: View {
     var body: some View {
         Button(model.songPreview.state(of: song) == .playing ? "Pause" : "Play") { model.songPreview.toggle(song) }
         if let download, download.isHere { Button("Show in Crate") { Task { await model.showInCrate(download) } } }
-        else if let copy = model.copy(of: song), copy.track != nil { Button(copy.isSame ? "Show in Crate" : "Show Other Version in Crate") { model.showInCrate(copy) } }
+        else if let copy = model.copy(of: song), copy.track != nil { Button(copy.isSame ? "Show in Crate" : "Show Other Version in Crate") { if let track = copy.track.flatMap({ model.track($0) }) { model.openInCrate(track) } } }
         Button(download?.isHere == true ? "Download Again" : "Download") { model.download(song) }.disabled(download?.state.isActive == true)
         Divider()
         Button("Open in YouTube Music") { NSWorkspace.shared.open(song.musicLink) }

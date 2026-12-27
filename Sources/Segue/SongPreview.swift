@@ -188,14 +188,13 @@ struct PreviewBar: View {
                     .frame(minWidth: 120, idealWidth: 160, maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: Space.sm) {
-                    Text(StatusText.duration(Int(dragged ?? preview.time))).fixedSize()
+                    SongTime(now: dragged ?? preview.time, length: preview.duration)
                     Fader(title: "Seek", value: Binding(get: { min(dragged ?? preview.time, max(preview.duration, 1)) }, set: { dragged = $0 }), range: 0...max(preview.duration, 1)) {
                         if let dragged { preview.seek(dragged); self.dragged = nil }
                     }
                     .disabled(preview.state == .loading || preview.duration == 0)
                     .frame(minWidth: 64, idealWidth: 64)
-                    Text(StatusText.duration(Int(preview.duration))).fixedSize()
-                }.font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
         }
 

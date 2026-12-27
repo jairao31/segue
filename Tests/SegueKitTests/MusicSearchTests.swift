@@ -47,6 +47,15 @@ struct MusicSearchTests {
         #expect(MusicSearch.fallbackLink(for: "a & b + c") == "https://music.youtube.com/search?q=a%20%26%20b%20%2B%20c#songs")
     }
 
+    @Test func aPastedLinkIsASongThatPlays() {
+        let link = URL(string: "https://music.youtube.com/watch?v=3UGvU6F0hTk&drli=1")!
+        let song = MusicSearch.song(link: link, title: "One And Only (Club Mix)", channel: "Reznik - Topic", seconds: 426, cover: nil)
+        #expect(song?.id == "3UGvU6F0hTk" && song?.artist == "Reznik" && song?.fullName == "Reznik - One And Only (Club Mix)")
+        // The title names the artist already.
+        #expect(MusicSearch.song(link: link, title: "Rinzen - Burnin'", channel: "A Label", seconds: 341, cover: nil)?.fullName == "Rinzen - Burnin'")
+        #expect(MusicSearch.song(link: URL(string: "https://www.youtube.com/playlist?list=PLabc123")!, title: "A list", channel: nil, seconds: nil, cover: nil) == nil)
+    }
+
     @Test func aFoundSongLeadsToItsTrack() {
         let byLink = UUID(), byName = UUID()
         var owned = OwnedSongs()

@@ -47,7 +47,7 @@ SwiftData database and no server.
 - The accent is the key color of the song that plays, or of Deck A on the Practice page ("Song", `ThemeStore.defaultID`). People can pick a fixed one in Settings > Appearance. Light or dark mode is a choice there too (`AppearanceMode`); System follows the Mac.
 - `Decks.swift` decides what is on the decks. A view that does heavy work must not read `Palette` in its body: the accent changes with each song. Use `.tint` there.
 - The controller on the Learn page: `DeckPanel` (SegueKit) has the rules, `DeckGuideView.swift` the mouse and keys, `DeckFaces.swift` the drawing. It makes no sound. The self-test uses it with a real mouse. Measure the wheels with `APP_SNAPSHOT_PAGES=deck-cost tools/snap.sh`.
-- The player's drawing stays still while a song plays. Only small views read `player.time` (`Clock`, the playheads).
+- The player's drawing stays still while a song plays. Only small views read `player.time` (`Clock`, the playheads). Both times stand together at the left (`SongTime`), as the user asked.
 - Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.
 - Compare accents: add `APP_ACCENT=<id>` to the snapshot command.
 - Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.

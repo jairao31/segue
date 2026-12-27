@@ -135,11 +135,7 @@ private struct SeekLine: View {
                     .onEnded { player.seek(min(1, max(0, $0.location.x / max(1, width))) * length); hand = nil })
             }
             .frame(height: Space.xxl).onHover { hovering = $0 }
-            HStack {
-                Text(StatusText.duration(Int(place * length)))
-                Spacer()
-                Text(StatusText.duration(Int(player.duration)))
-            }.font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            SongTime(now: place * length, length: player.duration).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement().accessibilityLabel("Position in the song")
         .accessibilityValue("\(StatusText.duration(Int(player.time))) of \(StatusText.duration(Int(player.duration)))")

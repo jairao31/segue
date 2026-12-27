@@ -302,7 +302,7 @@ struct ComposerView: View {
             }
         case .loaded(let link, let preview):
             VStack(alignment: .leading, spacing: Space.sm) {
-                PreviewRow(preview: preview)
+                PreviewRow(link: link, preview: preview)
                 if !preview.songs.isEmpty {
                     HStack(spacing: Space.md) {
                         Label("This set lists \(preview.songs.count) songs", systemImage: "list.bullet.rectangle").fontWeight(.medium)
@@ -519,36 +519,42 @@ struct PlaylistSheet: View {
         .padding(.vertical, Space.sm)
     }
 
-    /// One click anywhere on the row ticks it. Shift-click ticks everything from the last click.
+    /// A click on the row ticks it, on the cover plays it, on the mark shows the copy that is here.
+    /// Shift-click ticks everything from the last click.
     private func row(_ entry: PlaylistEntry, number: Int) -> some View {
-        let on = model.composer.selection.contains(entry.id)
-        let copy = model.copy(of: entry)
-        return Button {
-            tap(entry)
-        } label: {
-            HStack(spacing: Space.md) {
-                Image(systemName: !entry.isAvailable ? "minus.square" : on ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                Text("\(number)").foregroundStyle(.secondary).monospacedDigit().frame(width: 40, alignment: .trailing)
-                Thumbnail(url: entry.thumbnail, square: model.composer.isMusic)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(entry.title).lineLimit(1)
-                    if let channel = entry.channel { Text(channel).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
-                }.opacity(copy?.isSame == true ? OwnedSongs.Copy.dimmed : 1)
-                Spacer(minLength: Space.md)
-                if let copy { OwnedMark(copy: copy, opens: false).frame(maxWidth: 240, alignment: .trailing) }
-                Text(entry.isAvailable ? (entry.durationSeconds.map(StatusText.duration) ?? "") : "Unavailable")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .frame(width: 72, alignment: .trailing)
-            }
-            .contentShape(Rectangle())
+        let on = model.composer.selection.contains(entry.id), copy = model.copy(of: entry)
+        let song = entry.isAvailable ? MusicSearch.song(link: entry.url, title: entry.title, channel: entry.channel, seconds: entry.durationSeconds, cover: entry.thumbnail) : nil
+        let fade = copy?.isSame == true ? OwnedSongs.Copy.dimmed : 1
+        return HStack(spacing: Space.md) {
+            Button { tap(entry) } label: {
+                HStack(spacing: Space.md) {
+                    Image(systemName: !entry.isAvailable ? "minus.square" : on ? "checkmark.square.fill" : "square")
+                        .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    Text("\(number)").foregroundStyle(.secondary).monospacedDigit().frame(width: 40, alignment: .trailing)
+                }.frame(maxHeight: .infinity).contentShape(.rect)
+            }.accessibilityLabel("Choose \(entry.title)").accessibilityAddTraits(on ? .isSelected : [])
+            Group {
+                if let song { PlayableCover(song: song, size: 48) } else { Thumbnail(url: entry.thumbnail, square: true) }
+            }.opacity(fade)
+            Button { tap(entry) } label: {
+                HStack(spacing: Space.md) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(entry.title).lineLimit(1)
+                        // The player's bar is under this window, so the reason shows here.
+                        if let song, case .failed(let reason) = model.songPreview.state(of: song) {
+                            Text(reason).font(.callout).foregroundStyle(.orange).lineLimit(1).help(reason)
+                        } else if let channel = entry.channel { Text(MusicSearch.artist(from: channel)).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                    }.opacity(fade)
+                    Spacer(minLength: 0)
+                }.frame(maxHeight: .infinity).contentShape(.rect)
+            }.accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
+            if let copy { OwnedMark(copy: copy, song: entry.id).frame(maxWidth: 240, alignment: .trailing) }
+            Text(entry.isAvailable ? (entry.durationSeconds.map(StatusText.duration) ?? "") : "Unavailable")
+                .foregroundStyle(.secondary).monospacedDigit().frame(width: 72, alignment: .trailing)
         }
         .buttonStyle(.plain)
         .disabled(!entry.isAvailable)
         .opacity(entry.isAvailable ? 1 : 0.5)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func tap(_ entry: PlaylistEntry) {
@@ -601,13 +607,16 @@ struct PlaylistSheet: View {
     }
 }
 
+/// The song behind a pasted link. Its cover plays it, and it has a mark when it is here already.
 struct PreviewRow: View {
     @Environment(AppModel.self) private var model
+    let link: ParsedLink
     let preview: MediaPreview
 
     var body: some View {
         HStack(spacing: Space.md) {
-            Thumbnail(url: preview.thumbnail, square: model.composer.isMusic)
+            let song = MusicSearch.song(link: link.url, title: preview.title, channel: preview.uploader, seconds: preview.durationSeconds, cover: preview.thumbnail)
+            if let song { PlayableCover(song: song, size: 48) } else { Thumbnail(url: preview.thumbnail, square: model.composer.isMusic) }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(preview.title)
                     .lineLimit(2)
@@ -617,11 +626,12 @@ struct PreviewRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            if let song, let copy = model.copy(of: song) { OwnedMark(copy: copy, song: song.id).frame(maxWidth: 240, alignment: .trailing) }
         }
     }
 
     private var details: String {
-        [preview.durationSeconds.map(StatusText.duration), preview.uploader]
+        [preview.durationSeconds.map(StatusText.duration), preview.uploader.map(MusicSearch.artist)]
             .compactMap { $0 }
             .joined(separator: " · ")
     }

@@ -539,8 +539,23 @@ enum SelfTest {
             check("a song that is here is marked with its folder, a new one is not", mark?.isSame == true && mark?.place == folder && model.copy(of: results()[0]) == nil && model.ownedCount(results()) == 1, "\(String(describing: mark))")
             let remix = model.copy(of: FoundSong(id: "stubremix1", title: "\(owned?.title ?? "") (Extended Mix)", artist: owned?.artist ?? "", seconds: (owned?.durationSeconds ?? 0) + 90))
             check("another version has its own mark", remix?.isSame == false && remix?.track == owned?.uuid, "\(String(describing: remix)) for \(owned?.artist ?? "") - \(owned?.title ?? "")")
-            if let mark { model.showInCrate(mark) }
-            check("a click on the mark shows the song in the Crate, and the results stay", model.sidebar == .crate && model.crateSelection == owned?.uuid && results().count == 3)
+            if let owned {
+                // The stub's songs are not real sound, so this one gets some.
+                let sound = URL(fileURLWithPath: "/tmp/Segue-owned-card-test.wav"), stub = owned.path
+                try? writeSilence(to: sound, seconds: 5)
+                owned.path = sound.path
+                model.sidebar = .home
+                model.ownedCard = "stubsearch2"
+                model.listen(to: owned)
+                check("the card plays the file that is here, and the page stays", model.player.id == owned.uuid && model.player.playing && model.sidebar == .home && model.ownedCard != nil, model.problem ?? "")
+                model.listen(to: owned)
+                check("a second click pauses it", model.player.id == owned.uuid && !model.player.playing)
+                model.player.close()
+                owned.path = stub
+                try? FileManager.default.removeItem(at: sound)
+                model.openInCrate(owned)
+            }
+            check("Show in Crate on the card closes it and shows the song, and the results stay", model.ownedCard == nil && model.sidebar == .crate && model.crateSelection == owned?.uuid && results().count == 3)
             model.sidebar = .home
             let had = Set(((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).map(\.uuid))
             func fresh() -> [Download] { ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { !had.contains($0.uuid) } }

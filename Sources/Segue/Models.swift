@@ -490,6 +490,8 @@ final class AppModel {
     /// What the marks in Get Music know. `refreshOwned` fills it.
     var ownedSongs = OwnedSongs()
     /// Answers from `ownedSongs`, so a long list is not looked up again each time it is drawn.
+    /// The song whose card is open, by its id on the page.
+    var ownedCard: String?
     @ObservationIgnored var ownedCopies: [String: OwnedSongs.Copy?] = [:]
 
     /// What is on this Mac already: finished downloads and every song in the Crate.

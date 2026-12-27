@@ -278,6 +278,13 @@ enum Snapshot {
                     page.isLoading = false
                     model.composer.pages = [page]
                 }, { model.composer.clear(); model.composer.searchKind = .songs }),
+                ("owned-card", .home, {
+                    let songs = ["Glass Rooms", "Low Tide"].compactMap { name in model.tracks.first { $0.title == name } }.enumerated().map {
+                        FoundSong(id: "seedcard\($0.offset)", title: $0.element.title, artist: $0.element.artist, seconds: $0.element.durationSeconds)
+                    }
+                    model.composer.setLookupForTesting(.songs("glass", songs + sampleShelves[0].songs), text: "glass")
+                    model.ownedCard = "seedcard0"
+                }, { model.ownedCard = nil; model.composer.clear() }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"
                     model.composer.lookUpNow()

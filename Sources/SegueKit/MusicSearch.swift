@@ -77,6 +77,19 @@ public enum MusicSearch {
         }
     }
 
+    /// The song behind a pasted link, or in a linked playlist, so it can be played before it is downloaded.
+    /// Nil when the link is not one video on YouTube.
+    public static func song(link: URL, title: String, channel: String?, seconds: Int?, cover: URL?) -> FoundSong? {
+        guard let id = LinkParser.parse(link.absoluteString)?.videoID else { return nil }
+        return FoundSong(id: id, title: title, artist: title.contains(" - ") ? "" : artist(from: channel), seconds: seconds, cover: cover)
+    }
+
+    /// YouTube names an artist's own channel "Reznik - Topic".
+    public static func artist(from channel: String?) -> String {
+        guard let channel else { return "" }
+        return channel.hasSuffix(" - Topic") ? String(channel.dropLast(8)) : channel
+    }
+
     /// Finds the rows wherever the page puts them, so a new frame around the list does no harm.
     static func collect(_ value: Any, key wanted: String = "musicResponsiveListItemRenderer", into rows: inout [[String: Any]]) {
         if let object = value as? [String: Any] {

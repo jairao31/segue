@@ -162,7 +162,7 @@ enum SeedData {
             let titles = ["Salt and Signal", "Cassia Rowe - Northbound", "Pier 9 - Low Tide", "Neon Harbour", "Nova Lane - Glass Rooms (Extended Mix)", "Slow Orbit",
                           "Paper Lantern", "Copper Sky"]
             let entries = titles.enumerated().map { index, title in
-                PlaylistEntry(id: "seed\(index)", title: title, url: URL(string: "https://www.youtube.com/watch?v=seed\(index)")!,
+                PlaylistEntry(id: "seed\(index)", title: title, url: URL(string: "https://www.youtube.com/watch?v=seedlist00\(index)")!,
                               thumbnail: nil, durationSeconds: index == 2 ? 401 : 300 + index * 97, isAvailable: index != 5)
             }
             model.composer.setLookupForTesting(

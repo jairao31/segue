@@ -724,6 +724,35 @@ UX:
 - Access: every cover is a button named "Play <title>"
 Status: done
 
+### S-089 Play a song from a pasted link
+As the user, I paste a link and play the song from its cover, before I decide to download it.
+Screens: home, playlist-sheet, song-playing
+Depends: S-067
+Acceptance:
+- [unit] The link's video, title and artist become a song that plays. "Reznik - Topic" shows as "Reznik".
+- [snap] The cover of a pasted song, and of each song in a linked playlist, has a play mark. A song that is here has its mark there too.
+Status: done
+
+### S-090 A card for a song I already have
+As the user, I click "In Melodic" and see the file I have, listen to it, and go to the Crate only when I want to.
+Screens: owned-card
+Depends: S-088
+Acceptance:
+- [snap] The card opens at the mark with the cover, name, key, BPM, folder, length, format and the day it was added.
+- [self] Listen plays the file that is here and pauses it. The page stays.
+- [self] Show in Crate closes the card and selects the song. The results stay.
+UX:
+- Surface: popover at the mark (a few facts tied to one control). A click outside closes it, and the song goes on
+- Words: "You already have this song", "You have another version", "Listen", "Show in Crate"
+Status: done
+
+### S-091 Both times at the left of the player
+As the user on a wide screen, I read where the song is and how long it is in one place.
+Screens: crate-playing, song-playing, full-player, practice
+Acceptance:
+- [snap] Every player shows "1:26 / 6:12" at the left end of its wave or line, and nothing at the right end.
+Status: done
+
 ### S-068 See everything a search finds
 As the user, I search once and go through songs, videos, albums, artists and playlists, with more of each as I scroll.
 Screens: song-search-light.png, album-search-light.png, artist-page-light.png, artist-page-dark.png
@@ -1010,15 +1039,15 @@ Screens: song-search, playlist-page, artist-page, playlist-sheet, duplicate-list
 Acceptance:
 - [unit] The same song is found under other spellings: guests in the title, "Official Audio", "&" for a comma. Two artists of one label are not mixed up.
 - [unit] A remix, an extended mix or another length is another version, never the same song.
-- [self] A song that is here has a mark with its folder. A click shows it in the Crate, and the results stay.
+- [self] A song that is here has a mark with its folder. A click opens its card (S-090).
 - [self] The question before a list downloads names the folders and how many songs each has.
 - [snap] Rows of songs that are here are dimmed. A playlist says how many you have, and its number of songs once.
 - [manual] Checked on a Crate of 2,060 songs: each one was recognised, and 106 pairs were other versions of one song.
 UX:
-- Flow: Search, or open an album, artist or playlist -> "In Melodic" on the row -> click -> the song in the Crate. Download All -> one question: "You already have 14 of these 60 songs" -> Download 46 New (Return), Download All 60, or Cancel
+- Flow: Search, or open an album, artist or playlist -> "In Melodic" on the row -> click -> its card (S-090). Download All -> one question: "You already have 14 of these 60 songs" -> Download 46 New (Return), Download All 60, or Cancel
 - Surface: inline on the row; on a cover in For You; a question when songs would be here twice
 - States: "In Melodic"; "Other version in House", in outline and not dimmed; all here: "You already have all 12 songs"
-- Access: the mark is a button that reads "You already have this song, in “Melodic”. Show in Crate"
+- Access: the mark is a button that reads "You already have this song, in “Melodic”. Show details"
 Status: done
 
 ## Later

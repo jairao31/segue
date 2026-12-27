@@ -87,7 +87,7 @@ private struct SongCard: View {
             }
             .overlay(alignment: .top) {
                 HStack(spacing: Space.xs) {
-                    if download == nil, let copy = model.copy(of: song) { OwnedMark(copy: copy, isOnCover: true) }
+                    if download == nil, let copy = model.copy(of: song) { OwnedMark(copy: copy, song: song.id, isOnCover: true) }
                     Spacer(minLength: 0)
                     DownloadMark(song: song, download: download, isOnCover: true)
                 }.padding(Space.sm)
