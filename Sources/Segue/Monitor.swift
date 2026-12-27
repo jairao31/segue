@@ -595,7 +595,6 @@ enum WaveDrawing {
 
 /// A whole song's waveform. The drawing stays; only the lit part and the line move with the time.
 private struct SongWave: View {
-    @Environment(\.accessibilityReduceMotion) private var still
     let wave: Envelope?
     let duration: Double
     let key: CamelotKey?
@@ -610,7 +609,7 @@ private struct SongWave: View {
             Canvas { ctx, size in WaveDrawing.marks(ctx, size: size, wave: wave, duration: duration, cues: cues, mix: mix, key: key) }
             bars.opacity(player == nil ? 1 : 0.4)
             if let player { bars.mask { Head(player: player, duration: duration, isMask: true) } }
-            if let player { Head(player: player, duration: duration, isMask: false, beat: isDeck || still ? nil : wave) }
+            if let player { Head(player: player, duration: duration, isMask: false, onGlass: !isDeck) }
         }
     }
 
@@ -630,17 +629,14 @@ private struct SongWave: View {
         let player: Monitor
         let duration: Double
         let isMask: Bool
-        /// The line stretches on each kick of this song.
-        var beat: Envelope?
+        var onGlass = false
         var body: some View {
             GeometryReader { proxy in
                 let x = proxy.size.width * min(1, player.time / max(0.01, duration))
                 if isMask { Rectangle().frame(width: x) }
                 else {
-                    let kick = player.playing ? beat?.kick(at: player.time) : nil
-                    // The primary color turns gray on the player's glass, so the line has the shade of the highs.
-                    Capsule().fill(CamelotColor.wave(player.track?.key)[2]).frame(width: 2 + 2 * (kick ?? 0)).scaleEffect(y: 0.6 + 0.4 * (kick ?? 1))
-                        .frame(width: 4).offset(x: max(0, x - 2)) // grid: ok the playhead follows the time and the beat
+                    // The primary color turns gray on the player's glass, so the line has the shade of the highs there.
+                    Capsule().fill(onGlass ? CamelotColor.wave(player.track?.key)[2] : Color.primary).frame(width: 2).offset(x: max(0, x - 1)) // grid: ok the playhead follows the time
                 }
             }.allowsHitTesting(false)
         }

@@ -1,7 +1,7 @@
 import SegueKit
 import SwiftUI
 
-/// What a moving wave needs to look like the song you hear: bars that stand on the beats, and a push on each kick.
+/// What a moving wave needs to look like the song you hear: bars that stand on the beats, and a push on each kick for the ring around the wheel.
 nonisolated extension Envelope {
     /// The bars of a moving wave: where the first one stands in the song, and the seconds between two.
     /// They stand on the beats and between them, so a kick is always one tall bar.

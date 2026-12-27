@@ -3,7 +3,7 @@ import SwiftUI
 import SegueKit
 
 /// The name in the sidebar. While a song plays the wheel turns, the beat rings it, and the song runs by: the next beats come in
-/// from the right, are brightest at the last letter when you hear them, and go away behind the name. The wave jumps on each kick. It rests when the song does, and stays still with Reduce Motion.
+/// from the right, are brightest at the last letter when you hear them, and go away behind the name. It rests when the song does, and stays still with Reduce Motion.
 struct LiveWordmark: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
@@ -184,10 +184,9 @@ private final class LiveWheelView: NSView {
             // While a song closes, its bars go down where they are.
             guard player.track != nil else { return }
             ring.path = beat(wave, time)
-            let steps = wave.steps, place = (time - steps.start) / steps.length, first = place.rounded(.down), kick = wave.kick(at: time)
+            let steps = wave.steps, place = (time - steps.start) / steps.length, first = place.rounded(.down)
             bars.position = CGPoint(x: Self.now - Self.from - CGFloat(place - first) * Self.step, y: Self.reach + Self.hub.y)
-            bars.setAffineTransform(CGAffineTransform(scaleX: 1, y: 0.75 + 0.35 * kick))
-            strip.opacity = Float(amount * (0.75 + 0.25 * kick))
+            strip.opacity = Float(amount)
             if drawn?.first != first || drawn?.amount != amount {
                 for (band, path) in zip(bands, song(wave, steps.start + first * steps.length, steps.length)) { band.path = path }
                 drawn = (first, amount)

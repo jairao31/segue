@@ -851,8 +851,8 @@ enum SelfTest {
                 check("a bar stands on every kick", away < 0.03, "\(away)")
                 check("the bar of a kick is taller than the one after it", kicks.allSatisfy { wave.bar(at: $0, length: step).max() > 1.5 * wave.bar(at: $0 + step, length: step).max() })
                 let on = kicks.map { wave.kick(at: $0 + 0.04) }.sorted()[15], before = kicks.map { wave.kick(at: $0 - 0.04) }.sorted()[15]
-                check("the wave jumps on the kick and rests before it", on > 0.5 && before < on / 2, "\(on) \(before)")
-                check("the wave rests outside the song", wave.kick(at: -1) == 0 && wave.kick(at: 1e6) == 0 && wave.bar(at: 1e6, length: step) == .zero)
+                check("the ring around the wheel jumps on the kick and rests before it", on > 0.5 && before < on / 2, "\(on) \(before)")
+                check("the wave and the ring rest outside the song", wave.kick(at: -1) == 0 && wave.kick(at: 1e6) == 0 && wave.bar(at: 1e6, length: step) == .zero)
             } else { check("a song with beats for the moving waves", false) }
             try? FileManager.default.removeItem(at: beats)
 

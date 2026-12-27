@@ -3,7 +3,7 @@ import SwiftUI
 import SegueKit
 
 /// The song behind the full player. Its beats come in from the right and touch the cover as you hear them, where they are brightest.
-/// Then they come out on the other side, faint. The whole wave jumps on each kick, so a drop looks like a drop.
+/// Then they come out on the other side, faint. The bars keep their size: the user did not want them to bounce.
 struct FullWave: View {
     @Environment(\.accessibilityReduceMotion) private var still
     let player: Monitor
@@ -141,7 +141,6 @@ private final class FullWaveView: NSView {
         let time = player.now, steps = wave.steps, place = (time - steps.start) / steps.length, first = place.rounded(.down)
         quietly {
             bars.position = CGPoint(x: bounds.midX - CGFloat(place - first) * Self.step, y: bounds.midY)
-            bars.setAffineTransform(CGAffineTransform(scaleX: 1, y: 0.8 + 0.3 * wave.kick(at: time) * amount))
             guard drawn?.first != first || drawn?.amount != amount || drawn?.size != bounds.size else { return }
             let paths = [CGMutablePath(), CGMutablePath(), CGMutablePath()]
             // The column hides no part of the song: a bar goes in on its right as it comes out on its left.

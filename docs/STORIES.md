@@ -1000,7 +1000,7 @@ Acceptance:
 - [snap] In the logo the brightest bar, right after the name, is what you hear. The next beats come in from the right, and heard ones go away behind the name.
 - [snap] In the Full Player the bars touch the cover as you hear them and come out on its other side.
 - [self] A bar stands on every kick, and it is taller than the bar after it.
-- [self] The wave and the player's line jump on a kick and rest before it.
+- [self] The ring around the wheel jumps on a kick and rests before it. The bars and the player's line keep their size.
 - [manual] Checked on 60 songs: of the 54 with a clear kick, the bars were within 0.04 seconds of it in 49 near the start and 51 near the end.
 Status: done
 
