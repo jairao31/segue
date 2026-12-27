@@ -935,6 +935,25 @@ UX:
 - Access: Space plays, ⌥⌘← and ⌥⌘→ go one phrase. VoiceOver can change the position. With Reduce Motion the wave stays still.
 Status: done
 
+### S-082 Clear songs whose files I deleted
+As the user, I delete songs in Finder and Segue offers to take them out of the Crate, all at once.
+Screens: missing-songs-dark.png, missing-songs-light.png, missing-removed-dark.png, missing-ask-light.png
+Depends: S-060
+Acceptance:
+- [unit] Nothing counts as missing while the main music folder is away. Songs on a drive that is not connected do not count.
+- [self] Deleted songs are noticed by themselves. A song that moved to another watched folder keeps its notes and is not missing.
+- [self] Remove takes them all out. Songs in a playlist, set or Good Mix stay, and the line says how many.
+- [self] Undo brings them back with notes, cues, rating and favourite. A file that comes back later joins again.
+- [self] The line can be closed. It comes back when another song goes missing.
+- [snap] In a small window the words wrap and the buttons stay whole.
+UX:
+- Flow: delete in Finder -> "5 songs are missing" over the Crate's list -> Remove -> "Removed 5 songs" with Undo
+- Also: Crate > More or File > Remove Missing Songs… (⌃⌥⌘⌫) looks again and asks first
+- Surface: a line on the page (nothing to decide right now); a question for the command
+- States: nothing missing (no line); "No missing songs"; "Can't find your music folder"; all missing songs are in use
+- Words: "Show", "Remove", "Undo", "Undo Remove Missing Songs" (⌥⌘Z)
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

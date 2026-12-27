@@ -115,6 +115,7 @@ extension AppModel {
             }
             saveChanges()
             analysePending()
+            await findMissing()
         }
     }
 

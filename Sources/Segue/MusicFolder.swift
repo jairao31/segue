@@ -35,6 +35,7 @@ extension AppModel {
         folderCheck = Task { @MainActor [weak self] in
             await self?.listFolders()
             await self?.addNewSongs()
+            await self?.findMissing()
             guard let self else { return }
             self.folderCheck = nil
             if self.folderChanged { self.folderChanged = false; self.checkFolders() }
@@ -46,6 +47,7 @@ extension AppModel {
         guard watched != nil else { showsWatchedFolders = true; return }
         sidebar = .crate
         let added = await addNewSongs()
+        await findMissing()
         crateNotice = added == 0 ? "No new songs" : "\(added) new \(added == 1 ? "song" : "songs")"
         try? await Task.sleep(for: .seconds(4))
         crateNotice = nil

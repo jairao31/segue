@@ -251,6 +251,12 @@ struct SegueApp: App {
                 Button("Tidy Crate…") { model.sidebar = .crate; model.showsTidy = true }
                     .keyboardShortcut("t", modifiers: [.command, .option])
                     .disabled(!model.hasTracks)
+                Button("Remove Missing Songs…") { Task { await model.askToRemoveMissing() } }
+                    .keyboardShortcut(.delete, modifiers: [.control, .option, .command])
+                    .disabled(!model.hasTracks)
+                Button("Undo Remove Missing Songs") { Task { await model.undoRemoveMissing() } }
+                    .keyboardShortcut("z", modifiers: [.command, .option])
+                    .disabled(model.removedMissing.isEmpty)
                 Button("Restore Original Names") { model.restoreNames() }
                     .keyboardShortcut("t", modifiers: [.command, .option, .shift])
                     .disabled(!model.hasCleanedNames)

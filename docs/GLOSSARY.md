@@ -40,6 +40,8 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Crate | Your DJ library of tracks with BPM and key | Library, collection |
 | Watched Folders | The main music folder and the subfolders ticked in it; new songs there join the Crate | tracked, monitored, synced folders |
 | Check for New Songs | Look through the Watched Folders now | Rescan, Sync |
+| Missing song | A Track whose file was deleted. Not one that moved to another watched folder, or is on a drive that is not connected | lost, broken, offline song |
+| Remove Missing Songs | Takes every Missing song out of the Crate, except those in a playlist, set or Good Mix | clean up, purge |
 | Track | One music file in the Crate | song, item |
 | Key | A track's musical key, shown as a name and a code ("Em · 9A") | tonality, scale |
 | Camelot code | The number and letter for a key (9A); A is minor, B is major | wheel code |

@@ -213,6 +213,10 @@ enum Snapshot {
                     model.crateSelection = track.uuid
                 }, { model.tracks.first { $0.title.hasPrefix("“Church”") }?.title = "Untitled 4"; model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid }),
                 ("crate-multi", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.crateSelection = nil }, { model.crateMulti = [] }),
+                ("missing-songs", .crate, { model.missing = MissingTracks(removable: Set(model.tracks.prefix(5).map(\.uuid)), kept: 2) }, { model.missing = MissingTracks() }),
+                ("missing-removed", .crate, { model.removedMissing = model.tracks.prefix(5).map { $0.copy() } }, { model.removedMissing = [] }),
+                ("missing-ask", .crate, { model.missing = MissingTracks(removable: Set(model.tracks.prefix(5).map(\.uuid)), kept: 2); model.asksToRemoveMissing = true },
+                 { model.asksToRemoveMissing = false; model.missing = MissingTracks() }),
                 ("crate-busy", .crate, { model.crateStatus = "Analysing 197 of 549…" }, { model.crateStatus = nil }),
                 // The selected track stays in place while the matches under it scroll.
                 ("crate-scrolled", .crate, { scrollMixFinder(to: 400) }, { scrollMixFinder(to: 0) }),

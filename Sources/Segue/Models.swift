@@ -285,6 +285,16 @@ final class AppModel {
     var showsWatchedFolders = false
     /// Words that show for a moment after Check for New Songs.
     var crateNotice: String?
+    /// Songs whose file was deleted (MissingTracks.swift).
+    var missing = MissingTracks()
+    /// Missing songs the person closed the line about.
+    var hiddenMissing = Preferences.hiddenMissing
+    var asksToRemoveMissing = false
+    var isRemovingMissing = false
+    /// What Remove took out last, for Undo.
+    var removedMissing: [Track] = []
+    /// Goes up when many tracks leave or join at once, so the Crate makes a new table and slides nothing.
+    var crateEdition = 0
     @ObservationIgnored var watcher: FolderWatcher?
     @ObservationIgnored var folderCheck: Task<Void, Never>?
     @ObservationIgnored var folderChanged = false
@@ -878,6 +888,12 @@ enum Preferences {
     static var watchedFolder: WatchedFolder? = Store.isOverridden ? nil
         : UserDefaults.standard.data(forKey: "crate.watchedFolder").flatMap({ try? JSONDecoder().decode(WatchedFolder.self, from: $0) }) {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(watchedFolder.flatMap { try? JSONEncoder().encode($0) }, forKey: "crate.watchedFolder") } }
+    }
+
+    /// Missing songs the person closed the line about. Tests keep them in memory only.
+    static var hiddenMissing: Set<UUID> = Store.isOverridden ? []
+        : Set((UserDefaults.standard.stringArray(forKey: "crate.hiddenMissing") ?? []).compactMap(UUID.init)) {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(hiddenMissing.map(\.uuidString), forKey: "crate.hiddenMissing") } }
     }
 
     /// The most Segue downloads together, in KB/s. 0 is no cap.

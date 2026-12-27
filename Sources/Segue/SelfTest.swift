@@ -989,6 +989,7 @@ enum SelfTest {
 
         await checkPlaylistsAndGoodMixes(model)
         await checkWatchedFolders(model)
+        await checkMissingSongs(model)
 
         // Clear Crate
         model.asksToClearCrate = true
@@ -1139,6 +1140,86 @@ enum SelfTest {
         check("without watched folders the folder menu is empty", model.crateFolders.isEmpty)
         check("Stop Watching adds nothing more", await model.addNewSongs() == 0 && !titles().contains("Epsilon"))
         for track in inside() { model.removeFromCrate(track) }
+        try? fm.removeItem(at: root)
+    }
+
+    // MARK: Missing songs (S-082)
+
+    private static func checkMissingSongs(_ model: AppModel) async {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: "/tmp/Segue-selftest-missing", isDirectory: true)
+        let away = URL(fileURLWithPath: "/tmp/Segue-selftest-missing-away", isDirectory: true)
+        try? fm.removeItem(at: root)
+        try? fm.removeItem(at: away)
+        func file(_ path: String) -> URL { root.appending(path: path) }
+        func put(_ path: String) {
+            try? fm.createDirectory(at: file(path).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(count: 500).write(to: file(path))
+        }
+        func song(_ title: String) -> Track? { model.tracks.first { $0.title == title && $0.path.contains("Segue-selftest-missing") } }
+        func isMissing(_ title: String) -> Bool { song(title).map { model.missing.removable.contains($0.uuid) } ?? false }
+        let files = ["House/Yan - Ash [Am 124].mp3", "House/Yan - Birch [Em 125].mp3", "House/Yan - Cedar [Dm 126].mp3", "House/Yan - Dogwood [Am 127].mp3", "House/Yan - Elm [Am 128].mp3"]
+        files.forEach(put)
+        model.setWatched(WatchedFolder(root: AppModel.resolved(root.path)))
+        _ = await waitUntil(15) { ["Ash", "Birch", "Cedar", "Dogwood", "Elm"].allSatisfy { song($0) != nil } }
+        await model.folderCheck?.value
+        guard let ash = song("Ash"), let cedar = song("Cedar") else { check("the songs for the missing check are in the Crate", false); return }
+        check("songs with a file are not missing", !["Ash", "Birch", "Cedar", "Dogwood", "Elm"].contains(where: isMissing))
+        ash.notes = "keep me"; ash.stars = 4; ash.energy = 7; ash.markers = [12, 48]; ash.favourite = true
+        let ashID = ash.uuid
+        let list = Playlist(name: "Missing check")
+        model.context.insert(list)
+        list.trackIDs = [cedar.uuid]
+        model.saveChanges()
+
+        let before = model.missing.kept
+        for path in files.prefix(3) { try? fm.removeItem(at: file(path)) }
+        try? fm.createDirectory(at: file("Later"), withIntermediateDirectories: true)
+        try? fm.moveItem(at: file(files[3]), to: file("Later/Yan - Dogwood [Am 127].mp3"))
+        let noticed = await waitUntil(20) { isMissing("Ash") && isMissing("Birch") }
+        await model.folderCheck?.value
+        check("deleted songs are noticed by themselves", noticed && model.showsMissing)
+        check("a song in a playlist is counted but stays", !isMissing("Cedar") && model.missing.kept == before + 1, "\(model.missing.kept)")
+        check("a song that only moved is not missing", !isMissing("Dogwood") && song("Dogwood")?.fileExists == true)
+
+        model.hideMissing()
+        check("the line about missing songs can be closed", !model.showsMissing)
+        try? fm.removeItem(at: file(files[4]))
+        check("another missing song opens it again", await waitUntil(20) { isMissing("Elm") && model.showsMissing })
+        await model.folderCheck?.value
+
+        model.watcher?.stop()
+        try? fm.moveItem(at: root, to: away)
+        await model.findMissing()
+        check("nothing is missing while the music folder is away", model.missing == MissingTracks())
+        await model.removeMissing()
+        check("and Remove takes nothing out then", song("Ash") != nil && song("Dogwood") != nil && model.removedMissing.isEmpty)
+        try? fm.moveItem(at: away, to: root)
+        await model.findMissing()
+
+        model.crateSelection = ashID
+        await model.removeMissing()
+        check("Remove takes out every missing song at once", song("Ash") == nil && song("Birch") == nil && song("Elm") == nil && !model.showsMissing && model.crateSelection == nil)
+        check("songs with a file and songs in a playlist stay", song("Cedar") != nil && song("Dogwood") != nil)
+        await model.undoRemoveMissing()
+        let back = song("Ash")
+        check("Undo brings them back with notes, cues and rating",
+              back?.uuid == ashID && back?.notes == "keep me" && back?.stars == 4 && back?.energy == 7 && back?.markers == [12, 48] && back?.favourite == true
+              && back?.keyCode == "8A" && song("Birch") != nil && song("Elm") != nil && model.removedMissing.isEmpty)
+        let properties = Schema([Track.self]).entities.first { $0.name == "Track" }?.attributes.count ?? 0
+        check("Undo copies every property of a track", properties == Track.copiedProperties, "\(properties)")
+
+        await model.removeMissing()
+        put(files[0])
+        await model.addNewSongs()
+        check("a removed song joins again when its file comes back", song("Ash") != nil)
+        await model.undoRemoveMissing()
+        check("Undo does not add a song twice", model.tracks.filter { $0.title == "Ash" && $0.path.contains("Segue-selftest-missing") }.count == 1)
+
+        model.setWatched(nil)
+        model.delete(list)
+        for title in ["Ash", "Birch", "Cedar", "Dogwood", "Elm"] { if let track = song(title) { model.removeFromCrate(track) } }
+        model.hiddenMissing = []
         try? fm.removeItem(at: root)
     }
 
@@ -1393,9 +1474,11 @@ enum SelfTest {
             func off() -> CGFloat? {
                 window.standardWindowButton(.closeButton).map { abs($0.convert($0.bounds, to: nil).midY - (frame.bounds.height - Shell.barHeight / 2)) }
             }
+            // The test's window opens in full screen when a full screen app is in front. macOS hides the buttons there.
+            guard !window.styleMask.contains(.fullScreen) else { print("SKIP the close button's place: the window is in full screen"); return }
             let first = off()
             for _ in 0..<20 where (off() ?? 99) >= 2 { try? await Task.sleep(for: .milliseconds(50)) }
-            check("the close button is in the middle of the top bar", (off() ?? 99) < 2, "off by \(first ?? -1), then \(off() ?? -1), full screen \(window.styleMask.contains(.fullScreen))")
+            check("the close button is in the middle of the top bar", (off() ?? 99) < 2, "off by \(first ?? -1), then \(off() ?? -1)")
         }
     }
 
@@ -1647,7 +1730,7 @@ enum SelfTest {
             return found
         }
         let all = titles(NSApp.mainMenu)
-        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "Put on Deck A", "Put on Deck B", "Swap Decks", "New Playlist…", "Show Playlists", "Watched Folders…", "Check for New Songs", "Download Again", "Update Downloader"]
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "Put on Deck A", "Put on Deck B", "Swap Decks", "New Playlist…", "Show Playlists", "Watched Folders…", "Check for New Songs", "Remove Missing Songs…", "Undo Remove Missing Songs", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 

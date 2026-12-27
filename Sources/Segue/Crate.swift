@@ -211,12 +211,19 @@ extension AppModel {
             problem = "This track is used here. Remove it there first: " + used.joined(separator: ", ")
             return
         }
-        if player.id == track.uuid { player.close() }
-        if practicePair?.0 == track.uuid || practicePair?.1 == track.uuid { practicePair = nil }
-        if crateSelection == track.uuid { crateSelection = nil }
+        letGo(of: track)
+        missing.removable.remove(track.uuid)
         keepOut(track.path)
         context.delete(track)
         try? context.save()
+    }
+
+    /// Closes what still uses a track that is about to leave the Crate.
+    func letGo(of track: Track) {
+        if player.id == track.uuid { player.close() }
+        if practicePair?.0 == track.uuid || practicePair?.1 == track.uuid { practicePair = nil }
+        if crateSelection == track.uuid { crateSelection = nil }
+        crateMulti.remove(track.uuid)
     }
 
     /// Keeps tracks in sets, playlists and Good Mixes, and stops any analysis. The music files stay where they are.
@@ -232,6 +239,8 @@ extension AppModel {
         let keep = usedTrackIDs
         for track in tracks where !keep.contains(track.uuid) { context.delete(track) }
         try? context.save()
+        missing = MissingTracks()
+        removedMissing = []
         crateSelection = nil
         wheelKey = nil
         practicePair = nil
@@ -426,6 +435,7 @@ extension AppModel {
             await running?.value
             guard let self else { return }
             await self.addNewSongs()
+            await self.findMissing()
             let all = self.tracks.filter { $0.fileExists && !$0.locked && self.watched?.skips(Self.resolved($0.path)) != true }
             await self.analyse(all, force: true)
             self.analysisTask = nil

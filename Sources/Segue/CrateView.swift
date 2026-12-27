@@ -24,7 +24,7 @@ struct CrateView: View {
 
     private var filterID: [AnyHashable] {
         let filter = model.crateFilter
-        return [filter.search, filter.minBPM, filter.maxBPM, model.wheelKey, model.shelf, model.collection, model.crateFolder, sortOrder]
+        return [filter.search, filter.minBPM, filter.maxBPM, model.wheelKey, model.shelf, model.collection, model.crateFolder, model.crateEdition, sortOrder]
     }
 
     @State private var searchText = ""
@@ -48,7 +48,8 @@ struct CrateView: View {
         let shown = rows
         let hasMixFinder = model.showsMixFinder && !model.lacksMixFinderRoom
         HStack(spacing: 0) {
-            Group {
+            VStack(spacing: 0) {
+            MissingBar()
             if tracks.isEmpty {
                 ContentUnavailableView {
                     Label("No Tracks", systemImage: "music.note.list")
@@ -125,6 +126,11 @@ struct CrateView: View {
         .ask("Clear the Crate?", isPresented: $model.asksToClearCrate,
              message: "This removes tracks outside saved sets, including their notes and cues. Tracks in sets, playlists and Good Mixes stay, and so do all music files.\(model.watched == nil ? "" : " Segue stops watching your folders.")",
              actions: [AskAction(title: "Clear Crate", kind: .destructive) { model.clearCrate() }, .cancel()])
+        .ask("Remove \(model.missing.removable.count.formatted()) Missing \(model.missing.removable.count == 1 ? "Song" : "Songs")?", isPresented: $model.asksToRemoveMissing,
+             message: "Their files are gone from your Mac. This takes them out of the Crate with their notes and cues. You can undo it.\(model.missing.kept == 0 ? "" : " \(model.missing.kept) more in playlists, sets or Good Mixes stay.")",
+             actions: [AskAction(title: "Remove", kind: .destructive) { Task { await model.removeMissing() } }, .cancel()])
+        // Files can go away outside the watched folders too. Test data has no files to look for.
+        .task { if !Store.isOverridden { await model.folderCheck?.value; await model.findMissing() } }
         .navigationTitle("Crate")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("crate", inset: 0)
@@ -140,12 +146,13 @@ struct CrateView: View {
                 Divider()
                 Button("Tidy Crate…", systemImage: "wand.and.stars") { model.showsTidy = true }.disabled(tracks.isEmpty)
                 Button(model.scanning ? "Looking for Copies…" : "Find Exact Copies", systemImage: "doc.on.doc") { model.scanDuplicates() }.disabled(model.scanning || tracks.isEmpty)
+                Button("Remove Missing Songs…", systemImage: "questionmark.folder") { Task { await model.askToRemoveMissing() } }.disabled(tracks.isEmpty)
                 Button("Analyse All Tracks Again", systemImage: "waveform.badge.magnifyingglass") { model.analyseAllAgain() }.disabled(tracks.isEmpty)
                 Divider()
                 Button("Clear Crate…", systemImage: "trash") { model.asksToClearCrate = true }.disabled(tracks.isEmpty)
             } label: { Image(systemName: "ellipsis") }
                 .menuIndicator(.hidden).accessibilityLabel("More")
-                .help("Watch folders, tidy, find copies, analyse again, or clear the Crate")
+                .help("Watch folders, tidy, find copies or missing songs, analyse again, or clear the Crate")
             Button("Practice Pair", systemImage: "dice") { model.pickPracticePair() }
                 .help("Pick two tracks that are easy to practise on (⇧⌘P)")
             Button("Mix Finder", systemImage: "sidebar.right") { model.showsMixFinder.toggle() }
