@@ -6,9 +6,9 @@ A native Mac app for practising DJing. Download music you are allowed to keep, f
 
 > **Why this exists:** I built Segue to learn to DJ. The download feature is there only to get tracks to practise with. It is not meant for infringing copyright, for sharing or selling music, or for playing downloaded tracks in public or commercially. Please buy or license the music you perform with and support the artists.
 
-Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. It was called Grab until December 2026.
+Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. This is version 1.0. It was called Grab until December 2026.
 
-![Segue Studio with the next pair to practise, recently added tracks and shelves by energy](docs/images/studio.png)
+![Segue Studio: the next mix up close, with one song's waveform turning into the other's, then recently added tracks and shelves by energy](docs/images/studio.png)
 
 ## Highlights
 
@@ -17,6 +17,7 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 - **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
 - **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
 - **Key, BPM and energy** for every track, worked out on your Mac.
+- **Color you can mix by.** Songs and waveforms take the color of their musical key, so keys that go together look alike.
 
 New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with sample music](#try-it-with-sample-music).
 
@@ -26,8 +27,12 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 ## What it does
 
+**Studio**
+- See the next mix up close: when to start it, where the next song comes in, and how long both play. **Start Practice** takes you there.
+- Pick up recently added songs, or a shelf for the moment, like warm up or peak time.
+
 **Get Music**
-- Click a cover to hear a song before you download it, in For You and in search results.
+- Click a cover to hear a song before you download it, in For You and in search results. Click the arrow to download it.
 - Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
 - Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Segue asks first when you already have a song, and says which folder it is in.
 - Watch each song download right where you started it, with speed, time left and Cancel. When YouTube refuses a download, Segue tries again by itself.
@@ -39,17 +44,19 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
-- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves.
+- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Pick a folder above the list to see only its songs.
 - Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
 - Shows the cover stored in each file. Point at it to play the track.
 - Shelves for favourites, warm up, peak time, missing files and exact copies.
 - Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
+- Playing a song on another page? Press **Show in Crate** in the player (⌃⌘L) to see what goes with it.
 - Add any song to a playlist, or make a new one, from the Crate.
 - Save two songs that sound good together as a Good Mix, with a note. Segue shows it again when you pick either song.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Practice**
+- See both songs on two decks. Everywhere else the player is about the one song you play.
 - Get a pair that fits, or change either deck by searching. Tracks that fit the other deck come first, with the reason.
 - Follow the steps for the blend, with the tempo change worked out and a session timer.
 - Rate each mix and keep a note. A chart on the Studio page shows your weeks.
@@ -68,21 +75,30 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Generate a set for a length of time, or suggest an order, then practise any join.
 - Export an M3U8 playlist, or a folder of numbered tracks with its playlist.
 
+**Look**
+- Segue takes the key color of the song that plays, or one accent color you pick.
+- Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
+- The jog wheel in the name turns while a song plays, with its beat around it. It stays still with Reduce Motion on.
+
 ## Explore the app
 
 | For You | Search |
 | --- | --- |
-| ![Get Music with shelves of suggested songs, each with a play and a Download button](docs/images/get-music.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists](docs/images/song-search.png) |
+| ![Get Music with shelves of suggested songs, each cover with a play and a download button](docs/images/get-music.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists](docs/images/song-search.png) |
 
 | Crate and Mix Finder | Change a deck's track |
 | --- | --- |
-| ![Track library with covers, keys, BPM and energy, and the tracks that mix well with the selected one](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
+| ![Track library with covers, keys, BPM and energy, the tracks that mix well with the selected one, and the player](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
 
 | Review | Learn |
 | --- | --- |
 | ![Waveform and levels of a recorded set, with a field for notes](docs/images/review.png) | ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) |
 
-These show the real app in dark mode. Song titles and cover art belong to their owners. Segue also has a light mode, which can follow the Mac or stay as you set it, and a choice of accent colors, and fits half a screen beside rekordbox.
+**Light mode**
+
+![Segue Studio in light mode](docs/images/studio-light.png)
+
+These show the real app. The colors differ because they follow the key of the songs. Song titles and cover art belong to their owners. Segue also fits half a screen beside rekordbox.
 
 ## Requirements
 
