@@ -7,6 +7,8 @@ struct Wordmark: View {
     let letters: CGFloat
     /// Off beside the app icon, which is the wheel already.
     var showsWheel = true
+    /// The size of the name beside the wheel. Under 1 there is room around it for the song's bars.
+    var nameScale: CGFloat = 1
 
     var body: some View {
         ZStack {
@@ -14,7 +16,7 @@ struct Wordmark: View {
                 WordmarkShape(part: .wheel).fill(.primary)
                 WordmarkShape(part: .dot).fill(Palette.accentOnInk)
             }
-            WordmarkShape(part: .name).fill(.primary)
+            WordmarkShape(part: .name, nameScale: nameScale).fill(.primary)
         }
         .frame(width: letters * WordmarkShape.size.width / 100, height: letters * WordmarkShape.size.height / 100)
         .padding(.leading, showsWheel ? 0 : -letters * WordmarkShape.nameStart / 100)
@@ -26,6 +28,7 @@ struct Wordmark: View {
 struct WordmarkShape: Shape {
     enum Part { case wheel, dot, name }
     let part: Part
+    var nameScale: CGFloat = 1
 
     static let size = CGSize(width: 680, height: 160)
     /// Where the name begins, after the wheel.
@@ -42,7 +45,9 @@ struct WordmarkShape: Shape {
         switch part {
         case .wheel: Path(ellipseIn: Self.wheel)
         case .dot: Path(ellipseIn: Self.dot)
-        case .name: Self.name
+        // It shrinks toward the wheel, on the wheel's middle line.
+        case .name: Self.name.applying(CGAffineTransform(translationX: Self.nameStart, y: Self.wheel.midY).scaledBy(x: nameScale, y: nameScale)
+            .translatedBy(x: -Self.nameStart, y: -Self.wheel.midY))
         }
     }
 

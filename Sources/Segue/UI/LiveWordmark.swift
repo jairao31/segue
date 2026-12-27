@@ -8,12 +8,13 @@ struct LiveWordmark: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
     let letters: CGFloat
+    private static let nameScale: CGFloat = 0.7
 
     var body: some View {
         if still {
-            Wordmark(letters: letters)
+            Wordmark(letters: letters, nameScale: Self.nameScale)
         } else {
-            WordmarkShape(part: .name).fill(.primary)
+            WordmarkShape(part: .name, nameScale: Self.nameScale).fill(.primary)
                 .frame(width: letters * WordmarkShape.size.width / 100, height: letters * WordmarkShape.size.height / 100)
                 .background {
                     LiveWheel(player: model.player, preview: model.songPreview, unit: letters / 100,
@@ -49,7 +50,7 @@ private final class LiveWheelView: NSView {
     /// The bars behind the name: seconds of the song in each, the distance between them, and the space they cross.
     private static let slice = 0.16, step: CGFloat = 17
     private static let from = WordmarkShape.nameStart - 8, to = WordmarkShape.size.width + reach
-    private static let faint: Float = 0.26, settle = 0.12
+    private static let faint: Float = 0.5, settle = 0.12
     /// One turn, like a record at 33 turns a minute.
     private static let turn = 1.8
 
