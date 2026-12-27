@@ -29,17 +29,26 @@ public enum DeckLayout {
     private static func fx(_ px: Double) -> Double { (px - faceX) / faceW }
     private static func fy(_ py: Double) -> Double { (py - faceY) / faceH }
 
-    /// Text between the two channel columns, so each row of knobs is named once.
+    /// The names of the mixer's rows of knobs. The level meters are between the two columns, so the names are outside them.
     public static let mixerRowLabels: [(text: String, y: Double)] = [
         ("TRIM", fy(270)), ("HI", fy(360)), ("MID", fy(452)), ("LOW", fy(544)), ("CFX", fy(636)),
     ]
-    /// The middle of those labels, across the picture.
-    public static let mixerRowLabelX = fx(1006)
+    /// The middle of those names, across the picture: left of channel 1 and right of channel 2.
+    public static let mixerRowLabelXs = [fx(866), fx(1147)]
+    /// The lines between the decks and the mixer.
+    public static let seams = [fx(712), fx(1298)]
+    /// The level meters, as fractions of the picture: the middle of each across, their top, and their size.
+    public static let meterXs = [fx(989), fx(1024)]
+    /// The top light is red.
+    public static let meterLightCount = 5
+    public static let meterY = fy(372), meterWidth = 14 / faceW, meterHeight = 168 / faceH
 
     /// Control ids that get a small name under them, because the shape alone says nothing.
     public static let captioned: [String: String] = [
         "mixer.browse": "BROWSE", "mixer.miclevel": "MIC LEVEL", "mixer.master": "MASTER",
         "mixer.hpmix": "HP MIX", "mixer.hplevel": "HP LEVEL", "mixer.fxlevel": "DEPTH",
+        "mixer.fxchannel": "1 · 2 · 1&2", "mixer.crossfader": "CROSSFADER", "mixer.ch1.hpcue": "1", "mixer.ch2.hpcue": "2",
+        "left.tempo": "TEMPO", "right.tempo": "TEMPO",
     ]
 
     public static let controls: [DeckControl] = deckControls(.left) + deckControls(.right) + mixerControls
@@ -65,7 +74,7 @@ public enum DeckLayout {
               what: "Touch the top to hold or scratch the track. Turn the outer ring to nudge the tempo up or down for a moment, which is how you line up two beats by hand.",
               shift: "SEARCH: SHIFT with the jog wheel searches quickly through the track."),
         .init(base: "tempo", name: "TEMPO slider", label: "", shape: .slider, cx: 646, cy: 930, w: 56, h: 220,
-              what: "Speeds the track up or slows it down. Move it until the BPM matches the other deck. This is the main beatmatching control.",
+              what: "Speeds the track up or slows it down. Move it until the BPM matches the other deck. Down (+) is faster, up (−) is slower. This is the main beatmatching control.",
               shift: nil),
         .init(base: "in", name: "IN", label: "IN", shape: .knob, cx: 191, cy: 228, w: 56, h: 56,
               what: "Marks where a loop starts, at the current position.", shift: "IN ADJ: fine-tunes the loop start with the jog wheel."),
@@ -104,7 +113,8 @@ public enum DeckLayout {
         let columns = [294.0, 377, 461, 543]
         return Template(base: "pad\(index + 1)", name: "Performance pad \(index + 1)", label: "\(index + 1)", shape: .pad,
                         cx: columns[index % 4], cy: index < 4 ? 947 : 1030, w: 70, h: 70,
-                        what: "What this pad does depends on the mode you chose above it: hot cue, effect, beat jump, or sample.", shift: nil)
+                        what: "What this pad does depends on the mode you chose above it: hot cue, effect, beat jump, or sample.",
+                        shift: "SHIFT with a lit pad in HOT CUE mode deletes its cue.")
     }
 
     private static func deckControls(_ side: DeckControl.Place) -> [DeckControl] {
@@ -132,14 +142,14 @@ public enum DeckLayout {
             centre("smartcfx", "SMART CFX", "S.CFX", .knob, 794, 635, 52, 52,
                    "A beginner helper: one knob applies a ready-made mix of effects to your sound, to add drama to a transition.",
                    shift: "FX SELECT: SHIFT with this button chooses which Smart CFX effect is used."),
-            centre("hpmix", "HEADPHONES MIX", "", .knob, 794, 747, 60, 60,
+            centre("hpmix", "HEADPHONES MIX", "", .knob, 794, 741, 60, 60,
                    "Blends your headphones between the cued channels (CUE) and the main output (MST). Turn it toward CUE to hear only what you are preparing."),
-            centre("hplevel", "HEADPHONES LEVEL", "", .knob, 794, 845, 60, 60, "The volume in your headphones."),
-            centre("smartfader", "SMART FADER", "S.FADE", .knob, 794, 950, 52, 52,
+            centre("hplevel", "HEADPHONES LEVEL", "", .knob, 794, 850, 60, 60, "The volume in your headphones."),
+            centre("smartfader", "SMART FADER", "S.FADE", .knob, 794, 956, 52, 52,
                    "A beginner helper: when you move a fader, it adjusts tempo, volume and bass so the handover between two tracks sounds smooth."),
             centre("master", "MASTER LEVEL", "", .knob, 1219, 270, 64, 64, "The volume going to the speakers. Keep it fixed and set loudness with the channel faders."),
             centre("mastercue", "MASTER CUE", "CUE", .button, 1219, 360, 58, 26, "Sends the main output to your headphones so you can hear what the room hears."),
-            centre("fxchannel", "BEAT FX channel switch", "1 · 2 · 1&2", .slider, 1219, 543, 80, 30, "Chooses which channel the effect goes on: channel 1, channel 2, or both (1&2)."),
+            centre("fxchannel", "BEAT FX channel switch", "", .slider, 1219, 543, 80, 30, "Chooses which channel the effect goes on: channel 1, channel 2, or both (1&2)."),
             centre("fxselect", "FX SELECT", "FX ▼", .button, 1219, 635, 62, 28, "Chooses the effect: echo, reverb, and others.", shift: "SHIFT with FX SELECT goes back to the previous effect."),
             centre("beatleft", "BEAT ◄", "◄", .button, 1191, 728, 44, 28, "Makes the effect's length one beat shorter.", shift: "AUTO: SHIFT with this button sets the effect's length automatically."),
             centre("beatright", "BEAT ►", "►", .button, 1247, 728, 44, 28, "Makes the effect's length one beat longer.", shift: "TAP: SHIFT with this button, tapped in time, sets the effect's tempo yourself."),

@@ -680,6 +680,15 @@ private enum Synth {
         #expect(left == right && !left.isEmpty)
     }
 
+    @Test func theLevelMetersAndRowNamesTouchNoControl() {
+        for (index, x) in DeckLayout.meterXs.enumerated() {
+            let left = x - DeckLayout.meterWidth / 2, right = x + DeckLayout.meterWidth / 2
+            for c in DeckLayout.controls where c.y < DeckLayout.meterY + DeckLayout.meterHeight && c.y + c.height > DeckLayout.meterY {
+                #expect(c.x + c.width < left || c.x > right, "\(c.id) touches meter \(index + 1)")
+            }
+        }
+    }
+
     @Test func drillsAreComplete() {
         let ids = Drills.all.map(\.id)
         #expect(Set(ids).count == ids.count)

@@ -4,14 +4,13 @@ import SegueKit
 /// The Learn page: the controller, guided drills, and a glossary.
 struct LearnView: View {
     @Environment(AppModel.self) private var model
-    @State private var deckControl: String? = "left.sync"
     @State private var glossary = GlossaryState()
 
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
             switch model.learnSection {
-            case .deck: DeckGuideView(chosen: $deckControl)
+            case .deck: DeckGuideView(panel: model.deckPanel)
             case .drills: DrillsView()
             case .glossary: GlossaryView(state: $glossary)
             }
@@ -25,174 +24,6 @@ struct LearnView: View {
         .navigationTitle("Learn")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("learn", inset: 0)
-    }
-}
-
-// MARK: Deck guide
-
-/// A drawing of the controller. Choose any control to see what it does.
-struct DeckGuideView: View {
-    @Binding var chosen: String?
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                Text("Controller guide").font(.pageTitle)
-                Text("PIONEER DJ   /   DDJ-FLX4").eyebrow().foregroundStyle(Palette.accentText)
-                DeckDiagram(chosen: $chosen)
-                detail.padding(Space.xl).surface()
-            }.padding(Space.xxl).frame(maxWidth: 1040)
-        }
-        .frame(maxWidth: .infinity)
-        .gridProbe("deck-guide", area: "learn", edge: nil)
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        VStack(alignment: .leading, spacing: Space.md) {
-            if let control = chosen.flatMap({ DeckLayout.control($0) }) {
-                Text(section(of: control)).font(.callout).foregroundStyle(.secondary)
-                Text(control.name).font(.partTitle)
-                Text(control.what)
-                if let shift = control.shift {
-                    Label(shift, systemImage: "arrow.up.square").foregroundStyle(.secondary)
-                }
-            } else {
-                ContentUnavailableView("Pick a Control", systemImage: "hand.tap",
-                                       description: Text("Click any part of the controller to see what it does."))
-            }
-            Spacer(minLength: 0)
-            Text("A simplified drawing of the controller's top face. The manual that came with your unit has the last word.")
-                .font(.callout).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func section(of control: DeckControl) -> String {
-        switch control.place {
-        case .left: "Left deck"
-        case .right: "Right deck"
-        case .centre: "Mixer"
-        }
-    }
-}
-
-struct DeckDiagram: View {
-    @Binding var chosen: String?
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = min(proxy.size.width, proxy.size.height * DeckControl.aspect)
-            let height = width / DeckControl.aspect
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: Space.xxl).fill(Light.card)
-                RoundedRectangle(cornerRadius: Space.xxl).strokeBorder(Light.line)
-                ForEach(DeckLayout.mixerRowLabels, id: \.text) { row in
-                    Text(row.text)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: width * 0.06, height: height * 0.03)
-                        .offset(x: width * (DeckLayout.mixerRowLabelX - 0.03), y: height * (row.y - 0.015)) // grid: ok drawing positions come from fractions of the picture
-                }
-                ForEach(DeckLayout.controls.filter { DeckLayout.captioned[$0.id] != nil }) { control in
-                    Text(DeckLayout.captioned[control.id] ?? "")
-                        .font(.system(size: 10, weight: .medium))
-                        .fontWidth(.condensed)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(width: control.width * width + 16, height: height * 0.03)
-                        .offset(x: (control.x + control.width / 2) * width - (control.width * width + 16) / 2, // grid: ok drawing positions come from fractions of the picture
-                                y: (control.y + control.height) * height)
-                }
-                ForEach(DeckLayout.controls) { control in
-                    ControlShape(control: control, selected: chosen == control.id, size: CGSize(width: width, height: height)) {
-                        chosen = control.id
-                    }
-                }
-            }
-            .frame(width: width, height: height)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .aspectRatio(DeckControl.aspect, contentMode: .fit)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Pioneer DJ DDJ-FLX4 controller")
-    }
-}
-
-private struct ControlShape: View {
-    let control: DeckControl
-    let selected: Bool
-    let size: CGSize
-    let action: () -> Void
-    @State private var hovering = false
-
-    private var frame: CGSize { CGSize(width: control.width * size.width, height: control.height * size.height) }
-
-    // Keep a legible face label on small drawings. Help and VoiceOver
-    // always use the full control name.
-    private var faceLabel: String {
-        switch control.id {
-        case "left.shift", "right.shift": frame.width < 24 ? "⇧" : control.label
-        case "mixer.smartcfx": frame.width < 24 ? "FX" : control.label
-        case "mixer.smartfader": frame.width < 28 ? "SF" : control.label
-        case "mixer.fxchannel": frame.width < 36 ? "1·2" : control.label
-        default: control.label
-        }
-    }
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                shape
-                if !control.label.isEmpty {
-                    Text(faceLabel)
-                        .font(.system(size: 10, weight: .semibold))
-                        .fontWidth(frame.width < 28 ? .compressed : .condensed)
-                        .minimumScaleFactor(0.65)
-                        .lineLimit(1)
-                        .foregroundStyle(selected ? Palette.onAccent : .primary)
-                        .padding(.horizontal, 1)
-                }
-            }
-            .frame(width: frame.width, height: frame.height)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .offset(x: control.x * size.width, y: control.y * size.height) // grid: ok drawing positions come from fractions of the picture
-        .help(control.name)
-        .accessibilityLabel(control.name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private var shape: some View {
-        let tint: Color? = selected ? Palette.accent : nil
-        Group { drawing(tint) }.overlay { if hovering, !selected { Color.clear.background(StudioStyle.hover, in: .rect(cornerRadius: Space.sm)) } }
-    }
-
-    @ViewBuilder
-    private func drawing(_ tint: Color?) -> some View {
-        switch control.shape {
-        case .wheel:
-            ZStack {
-                Circle().fill(.clear).gel(Circle(), tint: tint)
-                // The platter carries the color of the song on its deck.
-                Circle().fill(.clear).gel(Circle(), tint: CamelotColor.tint(control.place == .right ? ThemeStore.shared.deckB : ThemeStore.shared.deckA))
-                    .padding(min(frame.width, frame.height) * 0.22)
-            }
-            .frame(width: min(frame.width, frame.height), height: min(frame.width, frame.height))
-        case .knob:
-            Circle().fill(.clear).gel(Circle(), tint: tint)
-                .frame(width: min(frame.width, frame.height), height: min(frame.width, frame.height))
-        case .slider:
-            Capsule().fill(.clear).gel(Capsule(), tint: tint)
-        case .pad:
-            Color.clear.gel(RoundedRectangle(cornerRadius: 4), tint: tint)
-        case .button:
-            Color.clear.gel(RoundedRectangle(cornerRadius: 8), tint: tint)
-        }
     }
 }
 

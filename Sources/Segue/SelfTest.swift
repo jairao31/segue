@@ -150,6 +150,7 @@ enum SelfTest {
         // S-028 to S-035 the Crate
         await checkCrate(model)
         await checkTopBar(model)
+        await checkController(model)
 
         // S-049 to S-051 Tidy Crate
         await checkTidy(model)
@@ -1235,6 +1236,79 @@ enum SelfTest {
     }
 
     // MARK: Window
+
+    /// Uses the controller on the Learn page with a real mouse and real keys.
+    private static func checkController(_ model: AppModel) async {
+        model.sidebar = .learn; model.learnSection = .deck
+        let panel = model.deckPanel
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }), let height = window.contentView?.bounds.height,
+              await waitUntil(5, { DeckDrawing.frame.width > 300 }) else { check("the controller is on the Learn page", false); return }
+        try? await Task.sleep(for: .milliseconds(500))
+        let frame = DeckDrawing.frame
+
+        func point(_ id: String, _ x: Double = 0.5, _ y: Double = 0.5) -> CGPoint {
+            guard let c = DeckLayout.control(id) else { return .zero }
+            return CGPoint(x: frame.minX + (c.x + c.width * x) * frame.width, y: frame.minY + (c.y + c.height * y) * frame.height)
+        }
+        func send(_ type: NSEvent.EventType, _ at: CGPoint, clicks: Int = 1) async {
+            if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: at.x, y: height - at.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: type == .leftMouseUp ? 0 : 1) {
+                window.sendEvent(event)
+            }
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        func drag(_ from: CGPoint, _ to: CGPoint, steps: Int = 12) async {
+            await send(.leftMouseDown, from)
+            for step in 1...steps {
+                let part = CGFloat(step) / CGFloat(steps)
+                await send(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part))
+            }
+            await send(.leftMouseUp, to)
+        }
+        func press(_ key: Int, _ code: UInt16) async {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                let letters = String(UnicodeScalar(UInt32(key)).map(Character.init) ?? " ")
+                if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code) { window.sendEvent(event) }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        func value(_ id: String) -> Double { panel.part(id)?.value ?? -1 }
+
+        panel.resetAll()
+        let low = point("mixer.ch1.low")
+        // macOS ignores a click on a window behind others, except to bring it forward.
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        guard await waitUntil(3, { window.isKeyWindow }) else { print("SKIP the controller's mouse and keys: another app keeps the front"); return }
+        await drag(low, CGPoint(x: low.x, y: low.y + 40))
+        check("dragging a knob down turns it down", abs(value("mixer.ch1.low") - 0.25) < 0.02 && panel.chosen == "mixer.ch1.low", "\(value("mixer.ch1.low"))")
+        await drag(point("mixer.ch2.fader", 0.5, 0.1), point("mixer.ch2.fader", 0.5, 0.5))
+        check("a fader follows the mouse", abs(value("mixer.ch2.fader") - 0.5) < 0.08, "\(value("mixer.ch2.fader"))")
+        await drag(point("mixer.crossfader"), point("mixer.crossfader", -0.5))
+        check("the crossfader stops at its end", value("mixer.crossfader") == 0, "\(value("mixer.crossfader"))")
+        await drag(point("left.jog", 0.5, 0.15), point("left.jog", 0.85, 0.5))
+        check("dragging a wheel turns it", abs((panel.part("left.jog")?.angle ?? 0) - 90) < 3, "\(panel.part("left.jog")?.angle ?? 0)")
+
+        await send(.leftMouseDown, point("left.pad4"))
+        let isHeld = panel.part("left.pad4")?.isHeld == true
+        await send(.leftMouseUp, point("left.pad4"))
+        check("a pad is held while the mouse is down", isHeld && panel.part("left.pad4")?.isHeld == false)
+        await drag(point("right.play"), point("right.play"), steps: 1)
+        check("Play turns the wheel of its deck", panel.part("right.jog")?.spinsSince != nil && panel.part("left.jog")?.spinsSince == nil)
+
+        await drag(low, low, steps: 1)
+        let before = value("mixer.ch1.low")
+        await press(NSUpArrowFunctionKey, 126)
+        check("the up arrow turns the chosen knob up", value("mixer.ch1.low") > before, "\(before) to \(value("mixer.ch1.low"))")
+        await press(NSRightArrowFunctionKey, 124)
+        check("the right arrow goes to the next control", panel.chosen == "mixer.ch1.cfx", panel.chosen)
+
+        for clicks in 1...2 { await send(.leftMouseDown, low, clicks: clicks); await send(.leftMouseUp, low, clicks: clicks) }
+        check("a double-click puts a knob back", await waitUntil(1) { value("mixer.ch1.low") == 0.5 }, "\(value("mixer.ch1.low"))")
+        panel.resetAll()
+        check("Reset Controls puts everything back", panel.isAtStart && panel.part("right.jog")?.spinsSince == nil)
+    }
 
     private static func checkTopBar(_ model: AppModel) async {
         let previousPage = model.sidebar

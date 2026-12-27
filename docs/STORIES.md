@@ -447,7 +447,7 @@ Status: done
 ## M8 Learn
 
 ### S-040 Learn page with the DDJ-FLX4 deck guide
-As the user, I open Learn (⌘3) and click any control on a picture of my Pioneer DJ DDJ-FLX4 to see what it does.
+As the user, I open Learn (⌘3) and click any control on a picture of my Pioneer DJ DDJ-FLX4 to see what it does. S-080 makes the controls move.
 Acceptance:
 - [unit] Every control has a unique id, sits inside the picture, and overlaps no other.
 - [snap] learn-light.png and learn-dark.png.
@@ -894,6 +894,26 @@ Acceptance:
 - [self] It selects the song in the Crate, clears the filters and opens the Mix Finder. The song stays in the player.
 - [self] It hides when the Crate shows that song already, and on Practice, where the player shows the pair.
 - [manual] Studio > Show Playing Song in Crate does the same, with ⌃⌘L.
+Status: done
+
+### S-080 Move the controls of the DDJ-FLX4 on the Learn page
+As the user, I turn the knobs, push the faders, spin the wheels and press the buttons of the controller on screen, and read what each one does. No songs are needed.
+Screens: learn-dark.png, learn-moved-dark.png, learn-shift-dark.png, learn-moved-light.png
+Depends: S-040
+Acceptance:
+- [unit] Knobs and faders stop at their ends and click into the middle. The text says the position as the controller has it: −26 to +6 dB, tempo in percent.
+- [unit] Play turns that deck's wheel. A hand on it stops it. CUE stops the deck.
+- [unit] One pad mode at a time. In HOT CUE a pad keeps its light until SHIFT deletes the cue. OUT needs IN first.
+- [unit] The level meters follow TRIM and not the channel fader, as on the controller.
+- [snap] With SHIFT down, controls without a second job go dim, and the second job is easier to read.
+- [snap] A deck and its channel have the key color of the song on that deck. What both share is black or white.
+- [manual] Dragging feels smooth. With Reduce Motion the wheels turn only by hand.
+UX:
+- Flow: ⌥⌘1 or Learn -> drag or click a control -> its name, position and job show below -> double-click puts it back -> Reset Controls puts back all of them
+- Surface: the page itself (changes something already on screen)
+- States: start, moved, SHIFT, playing (wheel and meter)
+- Words: "Reset Controls", tooltip "Put every control back where it started (⌃⌘0)"
+- Access: ↑ and ↓ move the chosen control, ← and → choose the next one, Return presses it. VoiceOver reads the name and the position, and can adjust it.
 Status: done
 
 ## Later

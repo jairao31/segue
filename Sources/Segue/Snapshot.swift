@@ -52,6 +52,7 @@ enum Snapshot {
             }
             // What the live name costs: the same page and song, with and without the sidebar.
             if only?.contains("name-cost") == true { await nameCost(model) }
+            if only?.contains("deck-cost") == true { await deckCost(model) }
             if model.hasTracks { model.suggestions.setForTesting(sampleShelves) }
             // Takes the whole screen for a few seconds, so only when asked for by name.
             if only?.contains("full-screen") == true { await fullScreen(model, dir: dir) }
@@ -112,6 +113,17 @@ enum Snapshot {
                             capture(to: "\(dir)/learn-\(section.rawValue)-\(mode).png")
                         }
                         model.learnSection = .deck
+                        // The controller in use: both decks play, a bass swap is half done, and pads and lights are on.
+                        let deck = model.deckPanel
+                        for id in ["left.play", "right.play", "left.exit", "right.sync", "left.pad1", "left.pad2", "right.padfx", "mixer.ch2.hpcue", "mixer.fxonoff"] { deck.press(id); deck.release(id) }
+                        deck.set("mixer.ch1.trim", to: 1); deck.set("mixer.ch2.fader", to: 0.55); deck.set("mixer.crossfader", to: 0.3)
+                        deck.set("right.tempo", to: 0.3); deck.set("mixer.ch2.cfx", to: 0.8); deck.set("mixer.ch1.low", to: 0.15)
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/learn-moved-\(mode).png")
+                        deck.isShiftKeyDown = true; deck.choose("left.sync")
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/learn-shift-\(mode).png")
+                        deck.isShiftKeyDown = false; deck.resetAll()
                     }
                 }
                 if only == nil || only?.contains("tools-setup") == true {
@@ -419,20 +431,33 @@ enum Snapshot {
         try? model.player.load(song, at: 20)
     }
 
-    private static func nameCost(_ model: AppModel) async {
+    /// The work of the two wheels on the Learn page while they turn.
+    private static func deckCost(_ model: AppModel) async {
+        model.sidebar = .learn; model.learnSection = .deck
+        let still = await cost("deck-cost", "wheels still")
+        for id in ["left.play", "right.play"] { model.deckPanel.press(id) }
+        let turning = await cost("deck-cost", "wheels turn") - still
+        print("\(turning < 15 ? "PASS" : "FAIL") deck-cost: the wheels take \(turning.formatted(.number.precision(.fractionLength(1))))%")
+        model.deckPanel.resetAll()
+        fflush(stdout)
+    }
+
+    private static func cost(_ page: String, _ name: String) async -> Double {
         func used() -> Double {
             var usage = rusage()
             getrusage(RUSAGE_SELF, &usage)
             return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
         }
-        func measure(_ name: String) async -> Double {
-            try? await Task.sleep(for: .seconds(2))
-            let clock = ContinuousClock(), start = clock.now, before = used()
-            try? await Task.sleep(for: .seconds(6))
-            let percent = (used() - before) / ((clock.now - start) / .seconds(1)) * 100
-            print("name-cost \(name): \(percent.formatted(.number.precision(.fractionLength(1))))% of one processor core")
-            return percent
-        }
+        try? await Task.sleep(for: .seconds(2))
+        let clock = ContinuousClock(), start = clock.now, before = used()
+        try? await Task.sleep(for: .seconds(6))
+        let percent = (used() - before) / ((clock.now - start) / .seconds(1)) * 100
+        print("\(page) \(name): \(percent.formatted(.number.precision(.fractionLength(1))))% of one processor core")
+        return percent
+    }
+
+    private static func nameCost(_ model: AppModel) async {
+        func measure(_ name: String) async -> Double { await cost("name-cost", name) }
         model.sidebar = .crate
         _ = await measure("nothing plays")
         playMuted(model)
