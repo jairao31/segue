@@ -152,8 +152,8 @@ nonisolated final class Track {
     var fileURL: URL { URL(fileURLWithPath: path) }
     var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
 
-    /// Two ways of listening disagreed about the key, so it needs a check by ear.
-    var keyIsUnsure: Bool { !keyCode.isEmpty && (keyConfidence ?? 1) < 0.3 }
+    /// The key is more likely wrong than right, so it needs a check by ear.
+    var keyIsUnsure: Bool { !keyCode.isEmpty && (keyConfidence ?? 1) < AudioAnalysis.unsure }
 
     /// What the Mix Finder compares. Quicker than going through `entry`, which also works out the genre.
     var candidate: MixCandidate { MixCandidate(id: uuid.uuidString, key: key, bpm: bpmValue) }

@@ -315,7 +315,7 @@ extension AppModel {
 
 extension AppModel {
     /// Bumps when the analysis learns something new. Tracks with an older number are looked at once more.
-    static let analysisVersion = 3
+    static let analysisVersion = 4
 
     /// Tracks that nobody has looked at yet, then the ones an older version of Segue analysed.
     var pendingTracks: [Track] {
@@ -409,6 +409,7 @@ extension AppModel {
 
     private func apply(_ result: AudioAnalysis.Result?, to track: Track, force: Bool) {
         let upgrade = track.analysisState == 1 && track.analysisVersion < Self.analysisVersion
+        let version = track.analysisVersion
         track.analysisVersion = Self.analysisVersion
         guard let result else {
             if !upgrade || force { track.analysisState = 2 }
@@ -417,23 +418,23 @@ extension AppModel {
         // Energy never replaces a number someone chose.
         if track.energy == 0, let energy = result.energy { track.energy = energy }
         guard !track.locked else { return }
-        // A key is replaced when it is missing, when asked, or when it is what an older version of Segue answered.
-        // Anything else was typed or came with the file.
-        let isOldAnswer = upgrade && track.keyConfidence == nil && result.earlierKey?.code == track.keyCode
+        // A key is replaced when it is missing, when asked, or when an older Segue worked it out. One that was typed
+        // or came with the file counts as sure (1), and stays.
+        let isOldAnswer = upgrade && track.keyConfidence.map { $0 < 1 } == true
         if let key = result.key, force || track.keyCode.isEmpty || isOldAnswer {
             track.keyCode = key.code
             track.keyConfidence = result.keyConfidence
         }
-        // The same goes for the tempo.
-        let isOldTempo = upgrade && result.earlierBPM.map { abs($0 - track.bpm) < 0.011 } == true
+        // The tempo has no such mark, so compare it with what the older Segue would have answered.
+        let isOldTempo = upgrade && version < 3 && result.earlierBPM.map { abs($0 - track.bpm) < 0.011 } == true
         if let bpm = result.bpm, force || track.bpm == 0 || isOldTempo { track.bpm = bpm }
         track.analysisState = 1
     }
 
-    /// Decodes up to two minutes from the middle of the file to plain audio, then finds its tempo and key.
+    /// Decodes the song, or the middle twelve minutes of a longer one, to plain audio, then finds its tempo and key.
     nonisolated static func decodeAndAnalyse(path: String, duration: Int, ffmpeg: URL, toolsPath: String) async -> AudioAnalysis.Result? {
-        let length = 120
-        let start = duration > length + 30 ? duration / 2 - length / 2 : 0
+        let length = 720
+        let start = duration > length ? (duration - length) / 2 : 0
         let arguments = ["-v", "error", "-nostdin", "-ss", String(start), "-t", String(length), "-i", path,
                          "-vn", "-ac", "1", "-ar", String(Int(AudioAnalysis.sampleRate)), "-f", "f32le", "pipe:1"]
         let output = await ProcessRunner.run(ffmpeg, arguments: arguments, toolsPath: toolsPath, timeout: 180)

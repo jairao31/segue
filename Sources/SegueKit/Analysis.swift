@@ -9,21 +9,19 @@ public enum AudioAnalysis {
     public struct Result: Equatable, Sendable {
         public var bpm: Double?
         public var key: CamelotKey?
-        /// 0 to 1: how sure Segue is. Under 0.3, check the key by ear.
+        /// 0 to 1: how likely the key is to match rekordbox. Under `unsure`, check it by ear.
         public var keyConfidence: Double
         /// 1 (calm) to 10 (peak time), or nil when the audio is too short or silent.
         public var energy: Int?
-        /// What versions of Segue before 0.2 would have answered. It tells an old automatic key from one typed by hand.
-        public var earlierKey: CamelotKey?
-        /// The same for the tempo: what Segue would have answered before it measured tempo against rekordbox.
+        /// What Segue would have answered before it measured tempo against rekordbox. It tells an old automatic
+        /// tempo from one that came from somewhere else.
         public var earlierBPM: Double?
 
-        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0, energy: Int? = nil, earlierKey: CamelotKey? = nil, earlierBPM: Double? = nil) {
+        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0, energy: Int? = nil, earlierBPM: Double? = nil) {
             self.bpm = bpm
             self.key = key
             self.keyConfidence = keyConfidence
             self.energy = energy
-            self.earlierKey = earlierKey
             self.earlierBPM = earlierBPM
         }
     }
@@ -31,25 +29,26 @@ public enum AudioAnalysis {
     /// Shorter than this and a file is a one-shot sample, not a track.
     public static let minimumSeconds = 5.0
 
+    /// A key this unsure is more likely wrong than right.
+    public static let unsure = 0.45
+
+    /// `samples` is the whole song, or the middle twelve minutes of a longer one.
     public static func analyse(_ samples: [Float]) -> Result {
         guard Double(samples.count) / sampleRate >= minimumSeconds else { return Result() }
-        let normalized = normalize(samples)
-        let onsets = Tempo.onsets(normalized)
+        // The middle two minutes say enough about the tempo and the energy. The key needs the whole song.
+        let part = middle(samples, seconds: 120)
+        let onsets = Tempo.onsets(normalize(part))
         let tempo = Tempo.estimate(onsets)
-        let key = KeyFinder.estimate(normalized)
-        let earlier = KeyFinder.earlier(normalized)
-        return Result(bpm: tempo, key: key?.key, keyConfidence: confidence(key?.key, second: earlier),
-                      energy: Energy.estimate(samples, bpm: tempo), earlierKey: earlier,
-                      earlierBPM: Tempo.earlier(onsets.all))
+        let key = KeyFinder.estimate(samples)
+        return Result(bpm: tempo, key: key?.key, keyConfidence: key?.confidence ?? 0,
+                      energy: Energy.estimate(part, bpm: tempo), earlierBPM: Tempo.earlier(onsets.all))
     }
 
-    /// Two ways of listening that agree are nearly always right: on 25 tracks checked against rekordbox,
-    /// every wrong key was one where they differed.
-    static func confidence(_ key: CamelotKey?, second: CamelotKey?) -> Double {
-        guard let key else { return 0 }
-        guard let second else { return 0.25 }
-        if key == second { return 0.9 }
-        return MixMove.between(key, second)?.isCompatible == true ? 0.5 : 0.25
+    static func middle(_ samples: [Float], seconds: Double) -> [Float] {
+        let length = Int(seconds * sampleRate)
+        guard samples.count > length + Int(30 * sampleRate) else { return Array(samples.prefix(length)) }
+        let start = (samples.count - length) / 2
+        return Array(samples[start..<start + length])
     }
 
     /// Scales the audio to a steady level so quiet and loud files behave alike.
@@ -330,88 +329,100 @@ enum Tempo {
     }
 }
 
+/// Finds the key from how much each of the 12 notes sounds, in the bass, the chords, and the melody apart.
 enum KeyFinder {
     static let window = 16_384
 
-    // How much each of the 12 notes belongs to a major or minor key, starting from the key's own note.
-    // Profiles for electronic dance music: the key's own note and its fifth dominate.
-    static let major: [Double] = [1.0, 0.0, 0.15, 0.0, 0.6, 0.25, 0.0, 0.8, 0.0, 0.2, 0.0, 0.2]
-    static let minor: [Double] = [1.0, 0.0, 0.15, 0.6, 0.0, 0.25, 0.0, 0.8, 0.2, 0.0, 0.3, 0.0]
-    /// Only these frequencies count: bass and low chords, not hats and vocals' overtones.
-    static let lowestHz = 50.0
-    static let highestHz = 800.0
-    /// Dance music is mostly minor, so minor wins a close call. All of this was picked by checking 25 tracks
-    /// against rekordbox: the earlier settings (8192, 70 to 1500 Hz, no lean) matched 15, these match 22.
-    static let minorLean = 0.15
+    /// The lowest and highest note that count, as MIDI numbers: 41 Hz to 2.6 kHz.
+    static let lowestNote = 28
+    static let highestNote = 100
+    /// Where the parts begin: bass, low chords, high chords, melody.
+    private static let parts = [28, 48, 64, 80]
+
+    // How much each note speaks for a key, starting from the key's own note, one line for each part.
+    // Learned from 2,016 songs with rekordbox's keys. On songs left out of the learning, 78 in 100 get rekordbox's
+    // key and 92 in 100 a key that mixes with it. The earlier way, with textbook weights, gave 73 and 91.
+    static let major: [[Double]] = [
+        [0.54, 0.11, -0.38, 0.04, -0.02, 0.10, 0.00, 0.04, 0.09, -0.19, -0.13, -0.21],
+        [1.00, -0.42, 0.20, -0.88, 0.75, -0.06, -0.47, 0.71, -0.32, -0.04, -0.44, -0.04],
+        [1.12, -0.32, -0.19, -0.52, 0.90, -0.15, -0.16, 0.62, -0.40, -0.39, -0.40, -0.11],
+        [0.64, -0.45, 0.20, -0.48, 0.61, -0.05, -0.30, 0.58, -0.26, 0.02, -0.50, 0.00],
+    ]
+    static let minor: [[Double]] = [
+        [0.66, -0.02, -0.41, 0.25, 0.05, -0.40, 0.29, 0.07, -0.16, -0.39, -0.03, 0.08],
+        [1.09, -0.63, 0.02, 0.18, -0.09, -0.14, -0.41, 0.81, -0.17, -0.44, -0.01, -0.21],
+        [1.06, -0.72, 0.18, 0.64, -0.51, -0.24, -0.06, 0.84, -0.31, -0.70, -0.13, -0.06],
+        [0.69, -0.28, -0.04, 0.40, -0.22, 0.06, -0.31, 0.45, 0.07, -0.31, 0.15, -0.65],
+    ]
+    /// Dance music is mostly minor.
+    static let minorLean = 2.2
 
     private static let minorNames = ["Cm", "Dbm", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "Abm", "Am", "Bbm", "Bm"]
     private static let majorNames = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 
-    static func estimate(_ samples: [Float]) -> (key: CamelotKey, score: Double)? {
-        estimate(samples, window: window, low: lowestHz, high: highestHz, minorLean: minorLean)
-    }
-
-    static func earlier(_ samples: [Float]) -> CamelotKey? {
-        estimate(samples, window: 8192, low: 70, high: 1_500, minorLean: 0)?.key
-    }
-
-    private static func estimate(_ samples: [Float], window: Int, low: Double, high: Double, minorLean: Double) -> (key: CamelotKey, score: Double)? {
-        let chroma = chromagram(samples, window: window, lowestHz: low, highestHz: high)
-        guard chroma.reduce(0, +) > 0 else { return nil }
-        var scores: [(CamelotKey, Double)] = []
+    /// The most likely key, and how likely it is.
+    static func estimate(_ samples: [Float]) -> (key: CamelotKey, confidence: Double)? {
+        guard let notes = noteStrengths(samples) else { return nil }
+        let chroma = parts.indices.map { part -> [Double] in
+            let end = part + 1 < parts.count ? parts[part + 1] : highestNote + 1
+            var twelve = [Double](repeating: 0, count: 12)
+            for note in parts[part]..<end { twelve[note % 12] += notes[note - lowestNote] }
+            return level(twelve)
+        }
+        var scores: [(name: String, score: Double)] = []
         for tonic in 0..<12 {
-            if let key = CamelotKey(majorNames[tonic]) { scores.append((key, correlation(chroma, major, tonic))) }
-            if let key = CamelotKey(minorNames[tonic]) { scores.append((key, correlation(chroma, minor, tonic) + minorLean)) }
+            scores.append((majorNames[tonic], match(chroma, major, tonic)))
+            scores.append((minorNames[tonic], match(chroma, minor, tonic) + minorLean))
         }
-        scores.sort { $0.1 > $1.1 }
-        guard let best = scores.first, best.1 > 0 else { return nil }
-        return (best.0, best.1)
+        guard let best = scores.max(by: { $0.score < $1.score }), let key = CamelotKey(best.name) else { return nil }
+        let total = scores.reduce(0) { $0 + exp($1.score - best.score) }
+        // 1 is kept for a key that a person or the file gave.
+        return (key, min(0.99, 1 / total))
     }
 
-    /// The strength of each of the 12 notes over the whole audio.
-    static func chromagram(_ samples: [Float], window: Int, lowestHz: Double, highestHz: Double) -> [Double] {
-        let hop = window / 2
-        let fft = FFT(size: window)
-        let hann = FFT.hann(window)
-        let binWidth = AudioAnalysis.sampleRate / Double(window)
-        let low = Int((lowestHz / binWidth).rounded(.up)), high = Int(highestHz / binWidth)
-        // Which note each frequency bin belongs to.
-        // A bin close to a note's centre counts fully; one between two notes counts for nothing.
-        var weights = [Double](repeating: 0, count: high + 1)
-        let notes: [Int] = (0..<high + 1).map { bin in
-            guard bin >= low else { return 0 }
-            let midi = 69 + 12 * log2(Double(bin) * binWidth / 440)
-            weights[bin] = max(0, 1 - abs(midi - midi.rounded()) * 2)
-            return ((Int(midi.rounded()) % 12) + 12) % 12
+    /// Mean 0 and spread 1, so a loud bass does not outweigh the chords.
+    private static func level(_ values: [Double]) -> [Double] {
+        let mean = values.reduce(0, +) / Double(values.count)
+        let spread = (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count)).squareRoot() + 1e-9
+        return values.map { ($0 - mean) / spread }
+    }
+
+    private static func match(_ chroma: [[Double]], _ weights: [[Double]], _ tonic: Int) -> Double {
+        var sum = 0.0
+        for part in chroma.indices {
+            for step in 0..<12 { sum += chroma[part][(tonic + step) % 12] * weights[part][step] }
         }
-        var re = [Float](repeating: 0, count: window)
-        var im = [Float](repeating: 0, count: window)
-        var total = [Double](repeating: 0, count: 12)
+        return sum
+    }
+
+    /// The strength of every note over the whole song. Each moment counts the same, loud or quiet.
+    static func noteStrengths(_ samples: [Float]) -> [Double]? {
+        let count = highestNote - lowestNote + 1
+        let fft = FFT(size: window), hann = FFT.hann(window)
+        let binWidth = AudioAnalysis.sampleRate / Double(window)
+        // Which note each frequency belongs to. Close to a note's centre it counts fully, between two notes a third.
+        var bins: [(bin: Int, note: Int, weight: Float)] = []
+        for bin in 1...window / 2 {
+            let third = Int(((69 + 12 * log2(Double(bin) * binWidth / 440) - Double(lowestNote)) * 3).rounded()) + 1
+            guard third >= 0, third < count * 3 else { continue }
+            bins.append((bin, third / 3, third % 3 == 1 ? 1 : 1.0 / 3))
+        }
+        var re = [Float](repeating: 0, count: window), im = re
+        var total = [Double](repeating: 0, count: count)
+        var moments = 0
         var start = 0
         while start + window <= samples.count {
             for i in 0..<window { re[i] = samples[start + i] * hann[i]; im[i] = 0 }
             fft.transform(re: &re, im: &im)
-            var frame = [Double](repeating: 0, count: 12)
-            for bin in low...high {
-                frame[notes[bin]] += Double((re[bin] * re[bin] + im[bin] * im[bin]).squareRoot()) * weights[bin]
+            var now = [Float](repeating: 0, count: count)
+            for (bin, note, weight) in bins { now[note] += (re[bin] * re[bin] + im[bin] * im[bin]).squareRoot() * weight }
+            let sum = now.reduce(0, +)
+            if sum > 1e-3 {
+                for note in 0..<count { total[note] += Double(now[note] / sum) }
+                moments += 1
             }
-            let sum = frame.reduce(0, +)
-            if sum > 0 { for n in 0..<12 { total[n] += frame[n] / sum } }
-            start += hop
+            start += window / 2
         }
-        return total
-    }
-
-    /// Pearson correlation of the chroma with a profile whose first value sits on `tonic`.
-    static func correlation(_ chroma: [Double], _ profile: [Double], _ tonic: Int) -> Double {
-        let rotated = (0..<12).map { profile[(($0 - tonic) % 12 + 12) % 12] }
-        let meanC = chroma.reduce(0, +) / 12, meanP = rotated.reduce(0, +) / 12
-        var num = 0.0, dc = 0.0, dp = 0.0
-        for i in 0..<12 {
-            let c = chroma[i] - meanC, p = rotated[i] - meanP
-            num += c * p; dc += c * c; dp += p * p
-        }
-        guard dc > 0, dp > 0 else { return 0 }
-        return num / (dc * dp).squareRoot()
+        return moments > 0 ? total.map { $0 / Double(moments) } : nil
     }
 }

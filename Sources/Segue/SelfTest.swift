@@ -425,18 +425,18 @@ enum SelfTest {
 
         // Energy, and the second look at tracks an older version analysed
         if let one = named("One"), let six = named("Eve - Six") {
-            let answer = AudioAnalysis.Result(bpm: 111, key: CamelotKey("7A"), keyConfidence: 0.9, energy: 6, earlierKey: CamelotKey("2B"))
+            let answer = AudioAnalysis.Result(bpm: 111, key: CamelotKey("7A"), keyConfidence: 0.9, energy: 6)
             let saved = model.analyseFile
             model.analyseFile = { _, _ in answer }
-            func age(_ track: Track, key: String, energy: Int) {
-                track.keyCode = key; track.keyConfidence = nil; track.energy = energy
+            func age(_ track: Track, key: String, sure: Double = 0.5, energy: Int) {
+                track.keyCode = key; track.keyConfidence = sure; track.energy = energy
                 track.analysisState = 1; track.analysisVersion = 0; track.locked = false
             }
             age(six, key: "2B", energy: 0)
             await model.analyse([six], force: false)
             check("a key the older Segue worked out is replaced by the better one", six.keyCode == "7A" && six.keyConfidence == 0.9, six.keyCode)
             check("energy is filled in", six.energy == 6)
-            age(six, key: "11A", energy: 3)
+            age(six, key: "11A", sure: 1, energy: 3)
             await model.analyse([six], force: false)
             check("a key and energy someone chose stay", six.keyCode == "11A" && six.energy == 3, "\(six.keyCode) \(six.energy)")
             check("a looked-at track is not queued again", !model.pendingTracks.contains { $0.uuid == six.uuid })

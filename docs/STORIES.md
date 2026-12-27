@@ -564,7 +564,7 @@ Status: done
 As the user, I see each track's energy and which keys need a check by ear.
 Screens: crate-light.png, crate-dark.png
 Acceptance:
-- [unit] A loud, busy track scores higher than a calm one. Two ways of listening that agree count as sure.
+- [unit] A loud, busy track scores higher than a calm one.
 - [self] Older automatic keys are replaced once; keys and energy someone chose stay.
 Status: done
 
@@ -970,6 +970,15 @@ Acceptance:
 - [unit] The tempo is exact, also between whole numbers. It no longer sticks to values like 139.68.
 - [self] A better tempo replaces only what an older Segue worked out. Typed and locked values, and ones from the file, stay.
 - [manual] Checked against rekordbox on 2,018 songs: 93 in 100 have the same tempo (84 before), 96 in 100 the same or its exact double or half (89 before). The key is unchanged: 20 of 24 songs the same.
+Status: done
+
+### S-085 Keys closer to rekordbox
+As the user, I see the same key in Segue as in rekordbox more often, and a "?" where Segue is likely wrong.
+Acceptance:
+- [unit] A minor and E major chords give 8A and 12B.
+- [self] A key an older Segue worked out is replaced by the better one. A key that was typed or came with the file stays.
+- [manual] Checked against a rekordbox export of 2,016 songs: on songs left out of the learning, 78 in 100 have the same key (73 before) and 92 in 100 one that mixes with it (91 before).
+- [manual] Of the keys with a "?", about 6 in 10 differ from rekordbox. Of the others, 8 in 10 are the same.
 Status: done
 
 ## Later

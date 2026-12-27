@@ -49,12 +49,24 @@ import Testing
         #expect(TrackStructure.find(Self.track(seconds: 10, bpm: 120), rate: 22_050, bpm: 120) == nil)
     }
 
-    @Test func twoAnswersThatAgreeAreSure() {
-        let key = CamelotKey("8A")!
-        #expect(AudioAnalysis.confidence(key, second: key) == 0.9)
-        #expect(AudioAnalysis.confidence(key, second: CamelotKey("9A")) == 0.5)
-        #expect(AudioAnalysis.confidence(key, second: CamelotKey("3B")) < 0.3)
-        #expect(AudioAnalysis.confidence(nil, second: key) == 0)
+    /// Every note as loud as the next has no key. Segue still answers, but says it is not sure.
+    @Test func soundWithoutAKeyIsUnsure() throws {
+        var seed: UInt32 = 7
+        let noise = (0..<22_050 * 30).map { _ -> Float in
+            seed = seed &* 1664525 &+ 1013904223
+            return Float(seed >> 8) / Float(1 << 24) * 2 - 1
+        }
+        let found = AudioAnalysis.analyse(noise)
+        #expect(found.keyConfidence < AudioAnalysis.unsure, "\(found.keyConfidence)")
+    }
+
+    /// 1 means that a person or the file gave the key, so an answer never gets there.
+    @Test func anAnswerIsNeverFullySure() throws {
+        let chord = (0..<22_050 * 20).map { i -> Float in
+            [110.0, 220, 261.63, 329.63].reduce(Float(0)) { $0 + Float(sin(2 * .pi * $1 * Double(i) / 22_050)) * 0.2 }
+        }
+        let found = AudioAnalysis.analyse(chord)
+        #expect(found.key?.code == "8A" && found.keyConfidence > AudioAnalysis.unsure && found.keyConfidence < 1)
     }
 }
 
