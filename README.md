@@ -17,7 +17,11 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 - **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
 - **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
 - **Key, BPM and energy** for every track, worked out on your Mac.
+- **A player for one song.** Fill the window with the cover and the song's waveform behind it.
+- **Your controller on screen.** Turn the knobs, push the faders and spin the wheels of a DDJ-FLX4, and read what each one does.
 - **Color you can mix by.** Songs and waveforms take the color of their musical key, so keys that go together look alike.
+
+![Full Player: a large cover with the title, artist, key and BPM under it, and the song's waveform across the window behind it](docs/images/full-player.png)
 
 New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with sample music](#try-it-with-sample-music).
 
@@ -42,6 +46,11 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
 - Press **Show in Crate** on a finished song to see what mixes with it.
 
+**Player**
+- Play a song on any page. The player shows its waveform with phrase marks, and has loops, cue marks, speed and volume.
+- Open the **Full Player** with the arrows in the player or ⌃⌘P. The song fills Segue's window, with its waveform moving behind the cover. Press Esc to go back to the page.
+- Press **Show in Crate** (⌃⌘L) to see what goes with the song that plays.
+
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
 - Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Pick a folder above the list to see only its songs.
@@ -50,7 +59,6 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Shelves for favourites, warm up, peak time, missing files and exact copies.
 - Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
-- Playing a song on another page? Press **Show in Crate** in the player (⌃⌘L) to see what goes with it.
 - Add any song to a playlist, or make a new one, from the Crate.
 - Save two songs that sound good together as a Good Mix, with a note. Segue shows it again when you pick either song.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
@@ -66,7 +74,8 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Import a recording of your mix, see its waveform and levels, and save notes at the moments that matter.
 
 **Learn**
-- A clickable guide to the Pioneer DJ DDJ-FLX4.
+- A Pioneer DJ DDJ-FLX4 on screen that you can use. Drag the knobs, faders and wheels, press the buttons and pads, and read what each one does and where it stands. It makes no sound.
+- Hold SHIFT to see the second job of each control. **Reset Controls** (⌃⌘0) puts everything back.
 - Short drills to do on the controller, using two tracks from your Crate.
 - A searchable glossary. Switching tabs keeps your selected control, drill and glossary search. Use ⌥⌘1, ⌥⌘2 and ⌥⌘3 to switch, and ⇧⌘Return to toggle drill completion.
 
@@ -78,7 +87,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Look**
 - Segue takes the key color of the song that plays, or one accent color you pick.
 - Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
-- The jog wheel in the name turns while a song plays, with its beat around it. It stays still with Reduce Motion on.
+- The jog wheel in the name turns while a song plays, and the song's waveform runs past the name. Both stay still with Reduce Motion on.
 
 ## Explore the app
 
@@ -92,7 +101,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 | Review | Learn |
 | --- | --- |
-| ![Waveform and levels of a recorded set, with a field for notes](docs/images/review.png) | ![Interactive DDJ-FLX4 controller guide](docs/images/learn.png) |
+| ![Waveform and levels of a recorded set, with a field for notes](docs/images/review.png) | ![A DDJ-FLX4 drawn on screen, with a knob turned and its job explained below](docs/images/learn.png) |
 
 **Light mode**
 
