@@ -26,6 +26,8 @@ final class DownloadEngine {
     private var running: [UUID: Running] = [:]
     /// Called when a download ends, so the queue can start the next one.
     var onChange: (() -> Void)?
+    /// Called before a finished file goes to its folder, which may have another name by now.
+    var beforePlacing: (() -> Void)?
     /// Called when a download ends with a file.
     var onFinished: ((Download) -> Void)?
     /// Called once per download when a failure looks like a site change. The handler updates and requeues.
@@ -168,6 +170,22 @@ final class DownloadEngine {
         // Before anything else: another try uses the same place.
         defer { if running[id] == nil { try? FileManager.default.removeItem(at: run.temp) } }
         download.statusLine = ""
+        // The Save folder got another name while this ran. The Downloader works with the old name, so it can fail
+        // or make that folder again. Then the song starts once more, in the right place.
+        beforePlacing?()
+        let newTemp = download.folder.appending(path: run.temp.lastPathComponent, directoryHint: .isDirectory)
+        let moved = newTemp.path != run.temp.path && FileManager.default.fileExists(atPath: newTemp.path) ? newTemp : nil
+        defer { if let moved, running[id] == nil { try? FileManager.default.removeItem(at: moved) } }
+        if let moved {
+            try? FileManager.default.removeItem(at: run.temp)
+            // Only empty folders go.
+            if rmdir(run.saveFolder.path) == 0 { rmdir(run.saveFolder.deletingLastPathComponent().path) }
+            if !run.cancelled, status != 0 || newestFile(in: moved.appending(path: "file", directoryHint: .isDirectory), since: run.startedAt) == nil {
+                try? FileManager.default.removeItem(at: moved)
+                start(download, tools: run.tools, saveFolder: download.folder, rateLimit: run.rateLimit, context: run.context)
+                return
+            }
+        }
         if !run.cancelled, status != 0, Refusal.isRefused(run.errors.value), refusals[id, default: 0] < Refusal.retries {
             refusals[id, default: 0] += 1
             try? FileManager.default.removeItem(at: run.temp)
@@ -180,7 +198,8 @@ final class DownloadEngine {
             download.state = .cancelled
             download.progress = 0
         } else if status == 0 {
-            let staged = run.file ?? newestFile(in: run.stage, since: run.startedAt)
+            let staged = moved.map { newestFile(in: $0.appending(path: "file", directoryHint: .isDirectory), since: run.startedAt) }
+                ?? run.file ?? newestFile(in: run.stage, since: run.startedAt)
             if let staged, let placed = place(staged, into: download.folder, replace: download.replacesExisting) {
                 download.filePath = placed
                 download.fileSize = (try? FileManager.default.attributesOfItem(atPath: placed)[.size] as? Int64) ?? 0

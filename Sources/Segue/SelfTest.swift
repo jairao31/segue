@@ -1060,6 +1060,7 @@ enum SelfTest {
         await checkPlaylistsAndGoodMixes(model)
         await checkWatchedFolders(model)
         await checkMissingSongs(model)
+        await checkRenamedFolders(model)
 
         // Clear Crate
         model.asksToClearCrate = true
@@ -1259,6 +1260,8 @@ enum SelfTest {
         await model.folderCheck?.value
 
         model.watcher?.stop()
+        // As if on a drive that is not connected. Without its mark Segue cannot follow the folder.
+        Preferences.folderTrail = [:]
         try? fm.moveItem(at: root, to: away)
         await model.findMissing()
         check("nothing is missing while the music folder is away", model.missing == MissingTracks())
@@ -1291,6 +1294,112 @@ enum SelfTest {
         for title in ["Ash", "Birch", "Cedar", "Dogwood", "Elm"] { if let track = song(title) { model.removeFromCrate(track) } }
         model.hiddenMissing = []
         try? fm.removeItem(at: root)
+    }
+
+    // MARK: Folders with a new name (S-092)
+
+    private static func checkRenamedFolders(_ model: AppModel) async {
+        let fm = FileManager.default
+        let home = URL(fileURLWithPath: "/tmp/Segue-selftest-renamed", isDirectory: true), saveBefore = model.saveFolder, recent = Preferences.recentFolders
+        try? fm.removeItem(at: home)
+        let place = AppModel.resolved(home.path)
+        func put(_ path: String) {
+            let url = home.appending(path: path)
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(count: 500).write(to: url)
+        }
+        func rename(_ old: String, _ new: String) { try? fm.moveItem(at: home.appending(path: old), to: home.appending(path: new)) }
+        func inside() -> [Track] { model.tracks.filter { $0.path.contains("Segue-selftest-renamed") } }
+        func titles() -> [String] { inside().map(\.title).sorted() }
+        func song(_ title: String) -> Track? { inside().first { $0.title == title } }
+        /// Every check of the folders, also the one a rename starts by itself, is over.
+        func settle() async {
+            try? await Task.sleep(for: .seconds(3))
+            while let check = model.folderCheck { await check.value; await Task.yield() }
+        }
+        let all = ["Beech", "Fir", "Larch", "Maple", "Oak"]
+        put("Main/House/Yan - Oak [Am 124].mp3"); put("Main/House/Late/Yan - Fir [Am 124].mp3"); put("Main/House/Yan - Beech [Am 124].mp3")
+        put("Main/Melodic/Yan - Maple [Em 125].mp3"); put("Main/Random/Yan - Larch [Dm 126].mp3"); put("Main/Practice/Yan - Click [Am 120].mp3")
+        model.setWatched(WatchedFolder(root: place + "/Main", skipped: ["Practice"]))
+        _ = await waitUntil(15) { inside().count == all.count }
+        await settle()
+        guard titles() == all, let oak = song("Oak") else { check("the songs for the rename check are in the Crate", false, "\(titles())"); return }
+        oak.notes = "keep me"
+        let id = oak.uuid
+
+        // A folder in the main folder. No waiting: the look before a download must find it.
+        model.crateFolder = "House"
+        let edition = model.ownedEdition
+        rename("Main/House", "Main/Deep House")
+        model.followFolders()
+        check("songs follow a renamed folder at once, with their notes", inside().allSatisfy(\.fileExists) && model.track(id)?.path == place + "/Main/Deep House/Yan - Oak [Am 124].mp3" && oak.notes == "keep me"
+              && song("Fir")?.path == place + "/Main/Deep House/Late/Yan - Fir [Am 124].mp3", oak.path)
+        let copy = model.owned(in: []).copy(link: "x", artist: oak.artist, title: oak.title, seconds: oak.durationSeconds)
+        check("the question and the marks have the new name", copy?.place == "Deep House" && model.ownedEdition > edition, copy?.place ?? "-")
+        check("the Crate still shows that folder", model.crateFolder == "Deep House")
+        await settle()
+        check("a renamed folder adds no song twice", titles() == all && model.crateFolders == ["Deep House", "Melodic", "Random"], "\(titles()) \(model.crateFolders)")
+
+        rename("Main/Deep House", "Main/deep house")
+        await settle()
+        check("a name that changes only in its capitals counts too", oak.path == place + "/Main/deep house/Yan - Oak [Am 124].mp3" && titles() == all, oak.path)
+
+        rename("Main/Practice", "Main/Rehearsal")
+        await settle()
+        check("an unticked folder stays unticked under its new name", model.watched?.skipped == ["Rehearsal"] && titles() == all, "\(model.watched?.skipped ?? []) \(titles())")
+
+        // Save to, and a download that is on its way.
+        model.useFolder(home.appending(path: "Main/Random", directoryHint: .isDirectory))
+        await model.rememberFolders()
+        rename("Main/Random", "Main/New Finds")
+        let item = model.downloadFound([FoundSong(id: "stubrename1", title: "Renamed Save", artist: "New Artist", seconds: 61)]).first
+        check("Save to follows its folder", model.saveFolder.lastPathComponent == "New Finds" && Preferences.recentFolders.contains(place + "/Main/New Finds"), model.saveFolder.path)
+        await model.rememberFolders()
+        rename("Main/New Finds", "Main/Finds")
+        _ = await waitUntil(20) { item?.state == .done || item?.state == .failed }
+        check("a running download lands in the renamed folder, and the old one is not made again",
+              item?.state == .done && item?.fileExists == true && item?.filePath.contains("/Main/Finds/") == true && !fm.fileExists(atPath: place + "/Main/New Finds") && !fm.fileExists(atPath: place + "/Main/Random"), "\(item?.filePath ?? "-") \(item?.errorMessage ?? "")")
+        let left = ((try? fm.contentsOfDirectory(atPath: place + "/Main/Finds")) ?? []).filter { $0.hasPrefix(".segue-") }
+        check("nothing half-made stays behind", left.isEmpty, "\(left)")
+        await letDownloadsJoin(model)
+        _ = await waitUntil(10) { song("Renamed Save") != nil }
+        await settle()
+
+        // The main folder itself.
+        rename("Main", "Music")
+        await settle()
+        check("the main folder is followed, with its songs, its ticks and Save to",
+              model.watched == WatchedFolder(root: place + "/Music", skipped: ["Rehearsal"]) && inside().allSatisfy(\.fileExists) && oak.path.hasPrefix(place + "/Music/") && model.saveFolder.path.hasSuffix("/Music/Finds")
+              && item?.fileExists == true && song("Click") == nil && inside().count == all.count + 1, "\(model.watched?.root ?? "-") \(titles())")
+        put("Music/Melodic/Yan - Willow [Am 124].mp3")
+        check("and new songs in it are still noticed", await waitUntil(20) { song("Willow") != nil })
+        await settle()
+
+        // The rename happened before Segue remembered folders, and a download made the old one again.
+        model.watcher?.stop()
+        Preferences.folderTrail = [:]
+        let count = inside().count
+        rename("Music", "#DJ")
+        put("Music/Finds/Yan - Stray [Am 124].mp3")
+        model.startWatching()
+        await settle()
+        check("a main folder renamed earlier is found by its songs", model.watched == WatchedFolder(root: place + "/#DJ", skipped: ["Rehearsal"]) && inside().count == count && inside().allSatisfy(\.fileExists)
+              && model.track(id)?.notes == "keep me" && model.saveFolder.path.hasSuffix("/#DJ/Finds") && !model.showsMissing, "\(model.watched?.root ?? "-") \(titles()) \(model.saveFolder.path)")
+
+        // Gone for real: no empty copy of the main folder.
+        model.watcher?.stop()
+        Preferences.folderTrail = [:]
+        try? fm.moveItem(at: home.appending(path: "#DJ"), to: URL(fileURLWithPath: "/tmp/Segue-selftest-renamed-away", isDirectory: true))
+        let none = model.downloadFound([FoundSong(id: "stubrename2", title: "Nowhere", artist: "New Artist", seconds: 61)])
+        check("while the main folder is away, Download says so and makes no new one", none.isEmpty && model.problem != nil && !fm.fileExists(atPath: place + "/#DJ"))
+        model.problem = nil
+
+        model.setWatched(nil)
+        model.saveFolderMoved(to: saveBefore)
+        Preferences.recentFolders = recent
+        for track in inside() { model.removeFromCrate(track) }
+        if let item { model.remove(item, trashFile: false) }
+        for url in [home, URL(fileURLWithPath: "/tmp/Segue-selftest-renamed-away", isDirectory: true)] { try? fm.removeItem(at: url) }
     }
 
     private actor PathLog {

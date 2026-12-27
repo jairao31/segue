@@ -89,6 +89,7 @@ struct WatchedFoldersSheet: View {
 
     private func save() {
         guard let root else { return }
+        if let old = model.watched?.root, AppModel.holdsSameMusic(root, as: old, songs: model.tracks.map(\.path)) { model.reconnect(to: root) }
         let ignored = model.watched?.root == root ? model.watched?.ignored ?? [] : []
         model.setWatched(WatchedFolder(root: root, skipped: Set(choices.filter { !$0.isOn }.map(\.name)), ignored: ignored))
         dismiss()

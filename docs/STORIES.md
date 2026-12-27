@@ -1050,6 +1050,21 @@ UX:
 - Access: the mark is a button that reads "You already have this song, in “Melodic”. Show details"
 Status: done
 
+### S-092 Rename a music folder without losing track of it
+As the user, I rename or move a folder in Finder, and Segue uses the new name everywhere.
+Screens: none, only names change
+Depends: S-060, S-069, S-082, S-088
+Acceptance:
+- [unit] A file follows the closest folder that moved. An unticked folder stays unticked under its new name.
+- [self] Songs keep their notes and cues, no song joins twice, and the marks and the question before a download have the new name.
+- [self] Save to and running downloads follow their folder. The old folder is not made again.
+- [self] The main folder is followed too. One that was renamed before Segue remembered it is found by its songs, next to its old place.
+- [self] While the main folder is away, Download says so and makes no empty copy of it.
+UX:
+- Flow: rename in Finder -> nothing to do in Segue
+- States: "Your music folder is now “#DJ”"; "Segue can't find your music folder “#DJ”. Connect its drive, or choose it again in Crate > Watched Folders."
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

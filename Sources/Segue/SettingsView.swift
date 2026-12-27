@@ -83,6 +83,7 @@ struct GeneralSettings: View {
             .onChange(of: speed) { _, value in Preferences.speedLimit = value }
             .help("The most Segue downloads in total. It applies to downloads that start after you change it")
             Button("Show in Finder") {
+                model.followFolders()
                 let folder = Preferences.saveFolder
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 NSWorkspace.shared.activateFileViewerSelecting([folder])

@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 import SegueKit
 
-private struct OwnedNeed: Equatable { let found: Date, page: UUID?, suggested: Date, done: Int }
+private struct OwnedNeed: Equatable { let found: Date, page: UUID?, suggested: Date, done: Int, edition: Int }
 
 /// Get Music: search for a song or paste a link, and watch the queue.
 struct HomeView: View {
@@ -187,7 +187,7 @@ struct HomeView: View {
         .ask(duplicateTitle, isPresented: Binding(get: { model.duplicatePrompt != nil }, set: { if !$0 { model.cancelDuplicates() } }),
              message: duplicateMessage, rows: duplicatePlaces, actions: duplicateActions)
         // The marks: read again when the page opens, new songs come up, or a download ends.
-        .task(id: OwnedNeed(found: model.composer.foundAt, page: model.composer.pages.last?.id, suggested: model.suggestions.loadedAt, done: downloads.count { $0.state == .done })) { await model.refreshOwned() }
+        .task(id: OwnedNeed(found: model.composer.foundAt, page: model.composer.pages.last?.id, suggested: model.suggestions.loadedAt, done: downloads.count { $0.state == .done }, edition: model.ownedEdition)) { await model.refreshOwned() }
         .sheet(isPresented: $model.showsBatch) { BatchImport().sheetLook() }
         .navigationTitle("Get Music")
         .gridArea("home")

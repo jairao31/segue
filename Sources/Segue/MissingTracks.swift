@@ -31,7 +31,7 @@ extension AppModel {
         }.value
         let used = usedTrackIDs
         let now = MissingTracks(removable: found.subtracting(used), kept: found.intersection(used).count)
-        if missing != now { missing = now }
+        if missing != now { missing = now; ownedEdition += 1 }
     }
 
     /// Closes the line. It comes back when another song goes missing.
@@ -49,6 +49,8 @@ extension AppModel {
     /// The Remove Missing Songs command: looks again, then asks. Says so when there is nothing to remove.
     func askToRemoveMissing() async {
         sidebar = .crate
+        followFolders()
+        await findMainFolder()
         await addNewSongs()
         await findMissing()
         if !missing.removable.isEmpty { asksToRemoveMissing = true }

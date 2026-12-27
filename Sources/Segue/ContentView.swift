@@ -66,6 +66,8 @@ struct ContentView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 980 } action: { model.isNarrow = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width < 1140 } action: { model.lacksMixFinderRoom = $0 }
+        // Renames happen in Finder, so look when the person comes back.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.followFolders() }
         .task {
             StubTools.installIfRequested(into: model.tools.directory)
             await model.tools.prepare()

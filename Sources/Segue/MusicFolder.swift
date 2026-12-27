@@ -18,7 +18,8 @@ extension AppModel {
     func startWatching() {
         watcher?.stop()
         watcher = nil
-        guard let watched else { crateFolders = []; crateFolder = nil; return }
+        followFolders()
+        guard let watched else { crateFolders = []; crateFolder = nil; Task { await rememberFolders() }; return }
         watcher = FolderWatcher(watched.root) { [weak self] in self?.checkFolders() }
         checkFolders()
     }
@@ -33,9 +34,12 @@ extension AppModel {
     func checkFolders() {
         guard folderCheck == nil else { folderChanged = true; return }
         folderCheck = Task { @MainActor [weak self] in
+            self?.followFolders()
+            await self?.findMainFolder()
             await self?.listFolders()
             await self?.addNewSongs()
             await self?.findMissing()
+            await self?.rememberFolders()
             guard let self else { return }
             self.folderCheck = nil
             if self.folderChanged { self.folderChanged = false; self.checkFolders() }
@@ -74,7 +78,8 @@ extension AppModel {
         }.value
         guard !scan.new.isEmpty else { return 0 }
         let infos = await readTags(of: scan.new)
-        // The choice can change while the tags are read.
+        // The choice can change while the tags are read, and a folder can get another name.
+        followFolders()
         guard let now = watched, now.root == folder.root else { return 0 }
         var fresh: [TrackInfo] = []
         for info in infos where now.includes(info.path) && !now.ignored.contains(info.path) {
@@ -83,6 +88,7 @@ extension AppModel {
             } else { fresh.append(info) }
         }
         saveChanges()
+        ownedEdition += 1
         return addTracks(fresh)
     }
 
@@ -123,7 +129,7 @@ extension AppModel {
         folder.subfolder(of: path) ?? folder.subfolder(of: resolved(path))
     }
 
-    nonisolated private static func folderNames(in root: String) -> [String] {
+    nonisolated static func folderNames(in root: String) -> [String] {
         let contents = (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
         return contents.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.map(\.lastPathComponent)
     }
@@ -137,11 +143,14 @@ extension AppModel {
 
     /// The subfolders of a main folder with their songs. The first time, folders the Crate already uses are ticked.
     func subfolders(of root: String) async -> [SubfolderChoice] {
-        let paths = tracks.map(\.path)
-        let saved = watched?.root == root ? watched : nil
+        let paths = tracks.map(\.path), watched = watched
         return await Task.detached(priority: .userInitiated) {
-            let folder = WatchedFolder(root: root, ignored: saved?.ignored ?? [])
-            let known = Set(paths.map(Self.resolved))
+            // The same music under another name keeps its ticks, and its songs are not new.
+            let old = watched.map { $0.root != root && Self.holdsSameMusic(root, as: $0.root, songs: paths) ? $0.root : nil } ?? nil
+            let saved = old != nil || watched?.root == root ? watched : nil
+            func now(_ path: String) -> String { old.flatMap { FolderMoves.path(path, after: [$0: root]) } ?? path }
+            let folder = WatchedFolder(root: root, ignored: Set((saved?.ignored ?? []).map(now)))
+            let known = Set(paths.map { now(Self.resolved($0)) })
             let files = Self.audioFiles(in: URL(fileURLWithPath: root)).map(Self.resolved)
             let songs = Dictionary(grouping: files) { folder.subfolder(of: $0) ?? "" }
             let new = Set(folder.newFiles(in: files, known: known))

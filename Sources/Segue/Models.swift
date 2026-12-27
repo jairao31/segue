@@ -263,6 +263,11 @@ final class AppModel {
         Preferences.chooseSaveFolder(url)
         saveFolder = url
     }
+    /// The folder got another name or place in Finder (FolderTrail.swift).
+    func saveFolderMoved(to url: URL) {
+        Preferences.chooseSaveFolder(url)
+        saveFolder = url
+    }
     /// Set for a moment after Download, to say where the songs go.
     var saveNotice: SaveNotice?
     @ObservationIgnored var saveNoticeTask: Task<Void, Never>?
@@ -314,6 +319,8 @@ final class AppModel {
     @ObservationIgnored var watcher: FolderWatcher?
     @ObservationIgnored var folderCheck: Task<Void, Never>?
     @ObservationIgnored var folderChanged = false
+    /// Goes up when songs come, go or move, so the marks in Get Music are read again.
+    var ownedEdition = 0
     /// Words about a running import ("Reading 12 of 80…"), or nil.
     var crateStatus: String?
     /// The last Practice Pair, by `Track.uuid`.
@@ -385,6 +392,7 @@ final class AppModel {
         songPreview.onStart = { [weak self] in self?.player.close() }
         player.onStart = { [weak self] in self?.songPreview.close() }
         engine.onChange = { [weak self] in self?.pump() }
+        engine.beforePlacing = { [weak self] in self?.followFolders() }
         engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
         engine.onSiteChange = { [weak self] download in self?.updateAndRetry(download) }
         markInterrupted()
@@ -553,6 +561,8 @@ final class AppModel {
     /// Queues the candidates, or asks first when some already exist.
     @discardableResult
     private func begin(_ candidates: [Candidate], options: DownloadOptions, square: Bool, batchTitle: String?, keepsField: Bool = false) -> [Download] {
+        followFolders()
+        guard !isAway(saveFolder) else { problem = awayMessage; return [] }
         let duplicates = duplicates(in: candidates, options: options)
         let start = PendingStart(candidates: candidates, duplicates: Set(duplicates.keys), options: options, square: square, batchTitle: batchTitle, keepsField: keepsField)
         guard let first = duplicates.keys.min() else { return queue(start, choice: .keepBoth) }
@@ -702,6 +712,7 @@ final class AppModel {
     /// Starts as many waiting downloads as the limit allows.
     func pump() {
         guard !tools.isUpdating else { return }
+        followFolders()
         let all = (try? context.fetch(FetchDescriptor<Download>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.batchPosition)]))) ?? []
         let states = all.map { (id: $0.uuid, state: $0.state) }
         let planner = QueuePlanner(limit: Preferences.concurrentDownloads)
@@ -710,6 +721,11 @@ final class AppModel {
         let parallel = engine.runningCount + all.filter { ids.contains($0.uuid) && !engine.isRunning($0) }.count
         let rate = SpeedLimit.argument(totalKilobytesPerSecond: Preferences.speedLimit, parallel: parallel)
         for download in all where ids.contains(download.uuid) {
+            if isAway(download.folder) {
+                download.state = .failed
+                download.errorMessage = awayMessage
+                continue
+            }
             engine.start(download, tools: tools, saveFolder: download.folder, rateLimit: rate, context: context)
         }
     }
@@ -933,6 +949,12 @@ enum Preferences {
     static func chooseSaveFolder(_ url: URL?) {
         chosenFolder = url
         if !Store.isOverridden { UserDefaults.standard.set(url?.path, forKey: "saveFolder") }
+    }
+
+    /// Every folder in use with its bookmark, by path (FolderTrail.swift). Tests keep it in memory only.
+    static var folderTrail: [String: FolderMark] = Store.isOverridden ? [:]
+        : UserDefaults.standard.data(forKey: "folders.trail").flatMap({ try? JSONDecoder().decode([String: FolderMark].self, from: $0) }) ?? [:] {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(try? JSONEncoder().encode(folderTrail), forKey: "folders.trail") } }
     }
 
     /// Folders used lately, newest first. Tests keep them in memory only.

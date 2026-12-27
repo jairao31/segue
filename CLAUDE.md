@@ -53,6 +53,7 @@ SwiftData database and no server.
 - Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
 - Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
 - Settings: one tab per topic in `SettingsView.swift`, one grouped Form per tab. Add a case to `SettingsTab` for a new tab.
+- Every folder or file path Segue keeps must follow a rename in Finder: add new ones to `use` and `rememberFolders` in `FolderTrail.swift`. Call `followFolders()` before making a folder.
 - What stays Apple's: the menu bar, the menus that open, file panels, and the three round window buttons. Never use `.bordered`, `.borderedProminent`, `.roundedBorder`, or a segmented picker: the accent makes their text colored and hard to read.
 - Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
 - Every action has a menu bar item and a keyboard shortcut.
