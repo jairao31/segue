@@ -5,7 +5,7 @@ import SwiftUI
 /// macOS moves a toolbar to a window of its own with its own gray background, and the app would look different there.
 enum Shell {
     static let barHeight: CGFloat = 52
-    static let sidebarWidth: CGFloat = 208
+    static let sidebarWidth: CGFloat = 232
     /// Room for the close, minimize, and zoom buttons.
     static let windowButtons: CGFloat = 100
 }

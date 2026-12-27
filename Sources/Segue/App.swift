@@ -36,7 +36,7 @@ struct SegueApp: App {
                 .environment(model)
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 784, minHeight: 480)
                 .onOpenURL { url in
                     // A segue://add?url=<link> address, or a link handed over by the system.
                     if url.scheme == "segue" {

@@ -52,7 +52,7 @@ struct SideRail: View {
                 .frame(height: Shell.barHeight).background { WindowHandle() }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
-                LiveWordmark(letters: Space.xl).padding(.leading, Space.md)
+                LiveWordmark(letters: 28).padding(.leading, Space.md)
                 group("Workspace", [.studio, .home, .crate], due)
                 group("On the decks", [.practice, .playlists, .sets, .review, .learn], due)
                 VStack(alignment: .leading, spacing: 0) {
