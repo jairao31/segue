@@ -12,18 +12,21 @@ enum Artwork {
     /// Files without a picture, so they are not opened again.
     private static var without = Set<String>()
 
-    private static func key(_ path: String, large: Bool) -> NSString { "\(large ? "L" : "S")|\(path)" as NSString }
+    private static func key(_ path: String, _ pixels: Int) -> NSString { "\(pixels)|\(path)" as NSString }
 
-    static func cached(_ path: String, large: Bool) -> CGImage? { cache.object(forKey: key(path, large: large)) }
+    /// Rows, cards, and the full screen player.
+    static func pixels(for size: CGFloat) -> Int { size > 240 ? 1024 : size > 64 ? 480 : 128 }
 
-    static func load(_ path: String, large: Bool) async -> CGImage? {
-        if let saved = cached(path, large: large) { return saved }
+    static func cached(_ path: String, pixels: Int) -> CGImage? { cache.object(forKey: key(path, pixels)) }
+
+    static func load(_ path: String, pixels: Int) async -> CGImage? {
+        if let saved = cached(path, pixels: pixels) { return saved }
         guard !without.contains(path) else { return nil }
         // A row that scrolls past quickly never opens its file.
         try? await Task.sleep(for: .milliseconds(60))
         guard !Task.isCancelled else { return nil }
-        let image = await Task.detached(priority: .utility) { await read(path, pixels: large ? 480 : 128) }.value
-        if let image { cache.setObject(image, forKey: key(path, large: large)) } else { without.insert(path) }
+        let image = await Task.detached(priority: .utility) { await read(path, pixels: pixels) }.value
+        if let image { cache.setObject(image, forKey: key(path, pixels)) } else { without.insert(path) }
         return image
     }
 
@@ -52,12 +55,12 @@ struct Cover: View {
     init(track: Track, size: CGFloat = 40) { self.init(path: track.path, title: track.title, size: size) }
     init(path: String, title: String, size: CGFloat) { self.path = path; self.title = title; self.size = size }
 
-    private var large: Bool { size > 64 }
-    private var radius: CGFloat { large ? Space.md : size > 44 ? Space.sm : Space.sm * 0.75 }
+    private var pixels: Int { Artwork.pixels(for: size) }
+    private var radius: CGFloat { size > 240 ? Space.xl : size > 64 ? Space.md : size > 44 ? Space.sm : Space.sm * 0.75 }
 
     var body: some View {
         ZStack {
-            if let image = image ?? Artwork.cached(path, large: large) {
+            if let image = image ?? Artwork.cached(path, pixels: pixels) ?? (pixels > 480 ? Artwork.cached(path, pixels: 480) ?? Artwork.cached(path, pixels: 128) : nil) {
                 Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill)
             } else {
                 DrawnCover(title: title, size: size)
@@ -67,7 +70,7 @@ struct Cover: View {
         .clipShape(.rect(cornerRadius: radius))
         .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.18), lineWidth: 1) }
         .accessibilityHidden(true)
-        .task(id: path) { image = await Artwork.load(path, large: large) }
+        .task(id: path) { image = await Artwork.load(path, pixels: pixels) }
     }
 
 }

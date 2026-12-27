@@ -98,6 +98,7 @@ struct SegueApp: App {
             CommandMenu("Studio") {
                 Button("Play or Pause") {
                     if let field = NSApp.keyWindow?.firstResponder as? NSTextView, field.isEditable { field.insertText(" ", replacementRange: field.selectedRange()); return }
+                    if model.fullPlayer.isOpen { model.player.toggle(); return }
                     if model.songPreview.song != nil { model.songPreview.toggle() }
                     else if model.sidebar == .crate, let t = model.selectedTrack, t.uuid != model.player.id { model.preview(t) }
                     else if model.player.track == nil { if model.sidebar == .practice { model.playDeck(.a) } }
@@ -110,7 +111,9 @@ struct SegueApp: App {
                 Button("Next Phrase") { model.player.skipPhrase(1) }
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
                 Button("Show Playing Song in Crate") { model.showPlayingInCrate() }
-                    .keyboardShortcut("l", modifiers: [.command, .control]).disabled(model.songToShowInCrate == nil)
+                    .keyboardShortcut("l", modifiers: [.command, .control]).disabled(model.songToShowInCrate == nil && !model.fullPlayer.isOpen)
+                Button(model.fullPlayer.isOpen ? "Minimize Player" : "Full Screen Player") { model.toggleFullPlayer() }
+                    .keyboardShortcut("p", modifiers: [.command, .control]).disabled(!model.fullPlayer.isOpen && !model.canFillScreen)
                 Divider()
                 Button(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) Tracks…" : "Edit Track…") {
                     if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }

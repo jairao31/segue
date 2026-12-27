@@ -218,10 +218,17 @@ struct MonitorBar: View {
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
             .floatingGlass()
             .overlay(alignment: .topTrailing) {
-                Button("Close player", systemImage: "xmark") { model.player.close(); decks.isHidden = true }
-                    .buttonStyle(.plain).labelStyle(.iconOnly).font(.caption.bold()).foregroundStyle(.secondary)
-                    .frame(width: Space.xxl, height: Space.xxl).contentShape(.circle).padding(Space.xs)
-                    .help("Close the player")
+                HStack(spacing: 0) {
+                    if !isPair {
+                        Button { model.fullPlayer.open() } label: {
+                            Label("Full Screen Player", systemImage: "arrow.up.left.and.arrow.down.right").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)
+                        }.help("Fill the screen with this song (⌃⌘P)")
+                    }
+                    Button { model.player.close(); decks.isHidden = true } label: {
+                        Label("Close player", systemImage: "xmark").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)
+                    }.help("Close the player")
+                }
+                .buttonStyle(.plain).labelStyle(.iconOnly).font(.caption.bold()).foregroundStyle(.secondary).padding(Space.xs)
             }
             .padding(.horizontal, Space.lg).padding(.bottom, Space.lg).padding(.top, Space.sm)
             // The least width is 0, so the player takes the space there is and never pushes the page wider.
@@ -237,12 +244,7 @@ struct MonitorBar: View {
         let track = p.track
         return HStack(spacing: Space.md) {
             HStack(spacing: Space.md) {
-                Menu(p.loop == 0 ? "Loop" : "\(p.loop) beats") {
-                    Button("Release") { p.repeatBeats(0) }
-                    ForEach([4, 8, 16, 32], id: \.self) { beats in
-                        Button("\(beats) beats") { p.repeatBeats(beats) }
-                    }
-                }.disabled(track?.bpmValue == nil).fixedSize().foregroundStyle(p.loop == 0 ? Color.primary : Palette.accentText)
+                LoopMenu(player: p) { Text(p.loop == 0 ? "Loop" : "\(p.loop) beats") }.foregroundStyle(p.loop == 0 ? Color.primary : Palette.accentText)
                 CueMenu()
                 if room == .wide {
                     Menu {
@@ -275,6 +277,23 @@ struct MonitorBar: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.buttonStyle(.plain).labelStyle(.iconOnly)
+    }
+}
+
+/// Repeats a few beats from where the song is.
+struct LoopMenu<Name: View>: View {
+    let player: Monitor
+    @ViewBuilder var name: Name
+
+    var body: some View {
+        Menu {
+            Button("Release") { player.repeatBeats(0) }
+            ForEach([4, 8, 16, 32], id: \.self) { beats in
+                Button("\(beats) beats") { player.repeatBeats(beats) }
+            }
+        } label: { name }
+            .fixedSize().disabled(player.track?.bpmValue == nil)
+            .accessibilityLabel("Loop").accessibilityValue(player.loop == 0 ? "Off" : "\(player.loop) beats")
     }
 }
 

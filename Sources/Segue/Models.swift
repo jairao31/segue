@@ -314,6 +314,7 @@ final class AppModel {
     var learnSection: LearnSection = .deck
     /// The controller on the Learn page. It keeps its positions while Segue is open.
     let deckPanel = DeckPanel()
+    let fullPlayer = FullPlayer()
     /// The drill open on the Drills section, by `Drill.id`.
     var learnDrill: String? = Drills.all.first?.id
     /// Drills the person has marked as done, by `Drill.id`.

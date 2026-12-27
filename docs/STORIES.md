@@ -916,6 +916,25 @@ UX:
 - Access: ↑ and ↓ move the chosen control, ← and → choose the next one, Return presses it. VoiceOver reads the name and the position, and can adjust it.
 Status: done
 
+### S-081 Fill the screen with the song that plays
+As the user, I press a button in the player and the whole screen is about the song: its cover, its name, and the song as a big wave behind them. A small button brings me back.
+Screens: full-player-dark.png, full-player-light.png, full-player-paused-light.png, full-player-screen.png
+Depends: S-073, S-079
+Acceptance:
+- [snap] The cover is in the middle, then the title, one line with artist, key and BPM, where the song is, and five buttons. The wave has the key color and keeps clear of them.
+- [snap] A long title ends in "…" and does not move anything. Paused, the wave is low.
+- [self] Escape, ⌃⌘P and Minimize Player bring the page back. The song goes on.
+- [self] Show in Crate, another page, and closing the song leave it too. The pair on Practice does not have it.
+- [snap] full-screen: it takes the whole screen, and the window comes back with its old size and place.
+- [manual] The buttons fade after 3 seconds without the mouse while a song plays, and come back when it moves. Not with VoiceOver.
+UX:
+- Flow: player button, ⌃⌘P, Studio > Full Screen Player -> the song fills the screen -> Escape, ⌃⌘P or the button at the top right -> the same page and window as before
+- Surface: the window itself in full screen (one thing to look at, nothing to edit)
+- States: playing, paused, resting (buttons gone), no waveform yet, no cover in the file
+- Words: "Full Screen Player", "Minimize Player", tooltip "Fill the screen with this song (⌃⌘P)"
+- Access: Space plays, ⌥⌘← and ⌥⌘→ go one phrase. VoiceOver can change the position. With Reduce Motion the wave stays still.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

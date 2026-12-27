@@ -193,6 +193,7 @@ extension AppModel {
     }
 
     func showPlayingInCrate() {
+        fullPlayer.close()
         if let song = songToShowInCrate { showInCrate(song) }
     }
 
