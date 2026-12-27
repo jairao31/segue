@@ -192,13 +192,21 @@ private struct OpenPageView: View {
 
     private var details: String {
         let count = page.songs.isEmpty ? "" : "\(page.songs.count)\(page.more == nil ? "" : "+") \(page.songs.count == 1 ? "song" : "songs")"
-        return [page.collection.detail, count].filter { !$0.isEmpty }.joined(separator: " • ")
+        // A playlist's own line often gives its number of songs. Then that one is enough.
+        let own = page.collection.detail.components(separatedBy: " • ").filter { !$0.isEmpty }
+        let saysCount = own.contains { $0.first?.isNumber == true && ($0.hasSuffix(" songs") || $0.hasSuffix(" song")) }
+        let have = model.ownedCount(page.songs)
+        return (own + [saysCount ? "" : count, have > 0 ? "you have \(have)" : ""]).filter { !$0.isEmpty }.joined(separator: " • ")
     }
 
     private func gather() {
         gathering = true
         Task {
-            if let songs = await model.composer.allSongsOfPage() { everySong = songs; confirms = true }
+            if let songs = await model.composer.allSongsOfPage() {
+                everySong = songs
+                // With songs that are here already, the question about those is enough.
+                if model.ownedCount(songs) > 0 { model.downloadFound(songs, batchTitle: page.collection.title) } else { confirms = true }
+            }
             else if model.composer.pages.last?.id == page.id { model.problem = "Unable to read the whole list. Check your internet connection and try again." }
             gathering = false
         }

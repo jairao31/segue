@@ -107,8 +107,7 @@ extension AppModel {
         guard !seeds.isEmpty else { return }
         let owned = owned(in: [])
         await suggestions.load(from: seeds) { song in
-            let link = song.link.absoluteString
-            return owned.contains(link: link, title: song.fullName, seconds: song.seconds) || owned.contains(link: link, title: song.title, seconds: song.seconds)
+            owned.copy(link: song.link.absoluteString, artist: song.artist, title: song.title, seconds: song.seconds)?.isSame == true
         }
     }
 

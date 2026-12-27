@@ -12,9 +12,9 @@ struct AskAction {
 
 extension View {
     /// Asks a question in Segue's own look, in place of a system alert. Return picks the main action, Escape the cancel one.
-    /// With `name`, it also asks for a name.
-    func ask(_ title: String, isPresented: Binding<Bool>, message: String = "", name: Binding<String>? = nil, actions: [AskAction]) -> some View {
-        sheet(isPresented: isPresented) { AskCard(title: title, message: message, name: name, actions: actions, isPresented: isPresented) }
+    /// With `name`, it also asks for a name. `rows` are facts to decide on, like folders and how many songs each one has.
+    func ask(_ title: String, isPresented: Binding<Bool>, message: String = "", rows: [(name: String, detail: String)] = [], name: Binding<String>? = nil, actions: [AskAction]) -> some View {
+        sheet(isPresented: isPresented) { AskCard(title: title, message: message, rows: rows, name: name, actions: actions, isPresented: isPresented) }
     }
 }
 
@@ -22,6 +22,7 @@ private struct AskCard: View {
     // Kept from when the question opened: the data behind it can be gone while the card slides away.
     @State var title: String
     @State var message: String
+    @State var rows: [(name: String, detail: String)]
     let name: Binding<String>?
     @State var actions: [AskAction]
     @Binding var isPresented: Bool
@@ -33,6 +34,7 @@ private struct AskCard: View {
                 Text(title).font(.partTitle).accessibilityAddTraits(.isHeader)
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
             }.fixedSize(horizontal: false, vertical: true)
+            if !rows.isEmpty { facts }
             if let name {
                 TextField("Name", text: name).wellField().focused($isNaming).controlSize(.large).onAppear { isNaming = true }
             }
@@ -44,6 +46,19 @@ private struct AskCard: View {
         .padding(Space.xl).frame(width: 400, alignment: .leading)
         .sheetLook()
         .modifier(CalmUnlessNaming(isNaming: name != nil))
+    }
+
+    private var facts: some View {
+        VStack(spacing: Space.sm) {
+            ForEach(rows, id: \.name) { row in
+                Divider()
+                HStack(spacing: Space.md) {
+                    Text(row.name).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(row.detail).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                }.accessibilityElement(children: .combine)
+            }
+        }
     }
 
     /// Cancel comes first and the main action last, at the right edge.

@@ -39,7 +39,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Get Music**
 - Click a cover to hear a song before you download it, in For You and in search results. Click the arrow to download it.
 - Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
-- Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Segue asks first when you already have a song, and says which folder it is in.
+- Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Songs you already have carry a mark with their folder, like **In Melodic**, and other versions have a mark too. Before a playlist downloads, Segue says how many of its songs you have, and one click gets only the new ones.
 - Watch each song download right where you started it, with speed, time left and Cancel. When YouTube refuses a download, Segue tries again by itself.
 - See where each song is saved when you click Download, and send it to another folder right there. Segue remembers the folder.
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).

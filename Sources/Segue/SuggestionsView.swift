@@ -69,6 +69,7 @@ struct SuggestionsView: View {
 }
 
 private struct SongCard: View {
+    @Environment(AppModel.self) private var model
     static let width: CGFloat = 152
     let song: FoundSong
     let download: Download?
@@ -84,7 +85,13 @@ private struct SongCard: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .topTrailing) { DownloadMark(song: song, download: download, isOnCover: true).padding(Space.sm) }
+            .overlay(alignment: .top) {
+                HStack(spacing: Space.xs) {
+                    if download == nil, let copy = model.copy(of: song) { OwnedMark(copy: copy, isOnCover: true) }
+                    Spacer(minLength: 0)
+                    DownloadMark(song: song, download: download, isOnCover: true)
+                }.padding(Space.sm)
+            }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(song.title).fontWeight(.medium).lineLimit(1)
                 SongStatus(download: download, details: song.artist.isEmpty ? " " : song.artist)

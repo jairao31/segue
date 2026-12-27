@@ -189,3 +189,44 @@ import Testing
         #expect(abs(a[0].x - b[0].x) < 1e-6 && abs(a[0].z - b[0].z) < 1e-6)
     }
 }
+
+@Suite("Songs you already have") struct OwnedCopyTests {
+    private func crate() -> OwnedSongs {
+        var owned = OwnedSongs()
+        owned.add(artist: "Lane 8, Kasablanca", title: "Run", seconds: 230, track: UUID(), place: "Melodic")
+        owned.add(artist: "Fred again..", title: "i saw you", seconds: 221, track: UUID(), place: "House")
+        owned.add(artist: "This Never Happened", title: "Rinzen - Burnin' feat. Shallou", seconds: 341, place: "Melodic")
+        owned.add(artist: "Nova", title: "Drive (Extended Mix)", seconds: 380, place: "House")
+        return owned
+    }
+
+    @Test func namesTheFolder() {
+        #expect(crate().copy(link: "x", artist: "Lane 8, Kasablanca", title: "Run", seconds: 231)?.place == "Melodic")
+    }
+
+    @Test(arguments: ["Lane 8 - Run (feat. Kasablanca)", "Lane 8 & Kasablanca - Run [Official Audio]", "Lane 8 - Run ft. Kasablanca", "Lane 8 - Run [Night Records]"])
+    func knowsOtherSpellings(title: String) {
+        #expect(crate().copy(link: "x", title: title, seconds: 231)?.isSame == true)
+    }
+
+    @Test func tellsVersionsApart() {
+        let owned = crate()
+        for (artist, title, seconds) in [("Fred again.., Brian Eno", "I Saw You", 266), ("Lane 8, Kasablanca", "Run - Extended Mix", 341),
+                                         ("Rinzen", "Burnin' (feat. Shallou) [Tim Engelhardt Remix]", 316), ("Nova", "Drive", 200)] {
+            #expect(owned.copy(link: "x", artist: artist, title: title, seconds: seconds)?.isSame == false, "\(title)")
+        }
+        // The same length is not enough when the version has another name.
+        #expect(owned.copy(link: "x", artist: "Lane 8", title: "Run (Marsh Remix)", seconds: 230)?.isSame == false)
+    }
+
+    @Test func leavesOtherSongsAlone() {
+        #expect(crate().copy(link: "x", artist: "Foo Fighters", title: "Run", seconds: 323) == nil)
+        var mixes = OwnedSongs()
+        mixes.add(artist: "Label", title: "Dirty South - Glacier [Extended Mix]", seconds: 453)
+        #expect(mixes.copy(link: "x", artist: "Label", title: "Dirty South - Ravel [Extended Mix]", seconds: 453) == nil)
+        // One label, two artists.
+        #expect(crate().copy(link: "x", artist: "This Never Happened", title: "Yotto - Burnin'", seconds: 341) == nil)
+        #expect(crate().copy(link: "x", artist: "Lane 8", title: "Running", seconds: 230) == nil)
+        #expect(crate().copy(link: "x", title: "Run", seconds: nil) == nil)
+    }
+}

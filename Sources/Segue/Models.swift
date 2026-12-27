@@ -452,6 +452,8 @@ final class AppModel {
         /// The Crate's copy of a single song in another folder, and that folder's name.
         var track: UUID?
         var place: String?
+        /// Where the songs of a list are, the place with the most first.
+        var places: [(name: String, count: Int)] = []
     }
 
     enum DuplicateChoice { case replace, keepBoth, skip }
@@ -469,6 +471,8 @@ final class AppModel {
         let position: Int
         /// The title without the artist, when a search told them apart.
         var shortTitle: String?
+        /// The artist, or who posted it.
+        var artist = ""
     }
 
     private struct PendingStart {
@@ -483,17 +487,15 @@ final class AppModel {
 
     private var pending: PendingStart?
 
+    /// What the marks in Get Music know. `refreshOwned` fills it.
+    var ownedSongs = OwnedSongs()
+    /// Answers from `ownedSongs`, so a long list is not looked up again each time it is drawn.
+    @ObservationIgnored var ownedCopies: [String: OwnedSongs.Copy?] = [:]
+
     /// What is on this Mac already: finished downloads and every song in the Crate.
     func owned(in downloads: [Download]) -> OwnedSongs {
-        var owned = OwnedSongs()
-        for item in downloads where item.state == .done && !item.isOldVideo {
-            if let url = item.fileURL, FileManager.default.fileExists(atPath: url.path) { owned.add(link: item.urlString) }
-        }
-        for track in tracks where track.fileExists {
-            owned.add(link: track.source, track: track.uuid)
-            owned.add(artist: track.artist, title: track.title, seconds: track.durationSeconds, track: track.uuid)
-        }
-        return owned
+        Self.owned(tracks.map { ($0.uuid, $0.path, $0.source, $0.artist, $0.title, $0.durationSeconds) },
+                   downloads.filter { $0.state == .done && !$0.isOldVideo }.map { ($0.urlString, $0.filePath) })
     }
 
     /// Takes waiting songs off the list when they are on this Mac already, or are waiting twice. Returns how many.
@@ -522,21 +524,25 @@ final class AppModel {
             : "Skipped \(count) \(count == 1 ? "song" : "songs") you already have. The rest are still waiting."
     }
 
-    /// Which candidates are on this Mac already, are waiting in the queue, or are in the list twice.
-    private func duplicateIndexes(_ candidates: [Candidate], options: DownloadOptions) -> Set<Int> {
-        guard asksAboutDuplicates else { return [] }
+    /// Which candidates are on this Mac already, are waiting in the queue, or are in the list twice, and where each one is.
+    private func duplicates(in candidates: [Candidate], options: DownloadOptions) -> [Int: OwnedSongs.Copy] {
+        guard asksAboutDuplicates else { return [:] }
         let files = (try? FileManager.default.contentsOfDirectory(atPath: Preferences.saveFolder.path)) ?? []
         let all = (try? context.fetch(FetchDescriptor<Download>())) ?? []
-        var seen = Set(all.filter { $0.state.isActive }.map(\.urlString))
+        let active = Set(all.filter { $0.state.isActive }.map(\.urlString))
+        var seen = active
         let owned = owned(in: all)
         let onDisk = DuplicateFinder.Index(files, fileExtension: options.outputExtension)
-        var found = Set<Int>()
+        var found: [Int: OwnedSongs.Copy] = [:]
         for (index, candidate) in candidates.enumerated() {
             let link = candidate.url.absoluteString
-            if !seen.insert(link).inserted || owned.contains(link: link, title: candidate.title, seconds: candidate.duration)
-                || candidate.shortTitle.map({ owned.contains(link: link, title: $0, seconds: candidate.duration) }) == true
-                || onDisk.existing(title: candidate.title) != nil {
-                found.insert(index)
+            let isNew = seen.insert(link).inserted
+            if let copy = owned.copy(link: link, artist: candidate.artist, title: candidate.shortTitle ?? candidate.title, seconds: candidate.duration), copy.isSame {
+                found[index] = copy
+            } else if onDisk.existing(title: candidate.title) != nil {
+                found[index] = OwnedSongs.Copy(place: Preferences.saveFolder.lastPathComponent, seconds: 0)
+            } else if !isNew {
+                found[index] = OwnedSongs.Copy(place: active.contains(link) ? "Waiting in Downloads" : "Twice in this list", seconds: 0)
             }
         }
         return found
@@ -545,30 +551,29 @@ final class AppModel {
     /// Queues the candidates, or asks first when some already exist.
     @discardableResult
     private func begin(_ candidates: [Candidate], options: DownloadOptions, square: Bool, batchTitle: String?, keepsField: Bool = false) -> [Download] {
-        let duplicates = duplicateIndexes(candidates, options: options)
-        let start = PendingStart(candidates: candidates, duplicates: duplicates, options: options, square: square, batchTitle: batchTitle, keepsField: keepsField)
-        guard !duplicates.isEmpty else { return queue(start, choice: .keepBoth) }
+        let duplicates = duplicates(in: candidates, options: options)
+        let start = PendingStart(candidates: candidates, duplicates: Set(duplicates.keys), options: options, square: square, batchTitle: batchTitle, keepsField: keepsField)
+        guard let first = duplicates.keys.min() else { return queue(start, choice: .keepBoth) }
         pending = start
         var prompt = DuplicatePrompt(
             total: candidates.count, duplicates: duplicates.count,
-            firstTitle: candidates[duplicates.min()!].title,
+            firstTitle: candidates[first].title,
             folder: Preferences.saveFolder.lastPathComponent
         )
-        if candidates.count == 1, let copy = crateCopy(of: candidates[0]) {
-            let folder = URL(fileURLWithPath: copy.path).deletingLastPathComponent()
-            if folder.standardizedFileURL.path != Preferences.saveFolder.standardizedFileURL.path {
-                prompt.track = copy.uuid
-                prompt.place = folder.lastPathComponent
+        if candidates.count == 1 {
+            if let copy = duplicates[first]?.track.flatMap({ track($0) }) {
+                let folder = URL(fileURLWithPath: copy.path).deletingLastPathComponent()
+                if folder.standardizedFileURL.path != Preferences.saveFolder.standardizedFileURL.path {
+                    prompt.track = copy.uuid
+                    prompt.place = folder.lastPathComponent
+                }
             }
+        } else {
+            prompt.places = Dictionary(grouping: duplicates.values, by: \.place).map { (name: $0.key, count: $0.value.count) }
+                .sorted { ($1.count, $0.name) < ($0.count, $1.name) }
         }
         duplicatePrompt = prompt
         return []
-    }
-
-    private func crateCopy(of candidate: Candidate) -> Track? {
-        let owned = owned(in: []), link = candidate.url.absoluteString
-        return [candidate.title, candidate.shortTitle].lazy.compactMap { $0 }
-            .compactMap { owned.track(link: link, title: $0, seconds: candidate.duration) }.first.flatMap { track($0) }
     }
 
     /// Leaves the download and shows the copy that is here already.
@@ -624,7 +629,7 @@ final class AppModel {
     func queueEntries(_ entries: [PlaylistEntry], name: String) -> Int {
         let candidates = entries.enumerated().map { index, entry in
             Candidate(url: LinkParser.parse(entry.url.absoluteString)?.url ?? entry.url, title: entry.title, thumbnail: entry.thumbnail,
-                      duration: entry.durationSeconds, position: index)
+                      duration: entry.durationSeconds, position: index, artist: entry.channel ?? "")
         }
         return begin(candidates, options: composer.options, square: false, batchTitle: name).count
     }
@@ -656,7 +661,7 @@ final class AppModel {
         guard !chosen.isEmpty else { return 0 }
         let candidates = chosen.enumerated().map {
             Candidate(url: $0.element.url, title: $0.element.title, thumbnail: $0.element.thumbnail,
-                      duration: $0.element.durationSeconds, position: $0.offset)
+                      duration: $0.element.durationSeconds, position: $0.offset, artist: $0.element.channel ?? "")
         }
         return begin(candidates, options: composer.options, square: composer.isMusic, batchTitle: info.title).count
     }
@@ -669,7 +674,7 @@ final class AppModel {
     func downloadFound(_ songs: [FoundSong], batchTitle: String? = nil) -> [Download] {
         let candidates = songs.enumerated().map {
             Candidate(url: $0.element.link, title: $0.element.fullName, thumbnail: $0.element.cover,
-                      duration: $0.element.seconds, position: $0.offset, shortTitle: $0.element.title)
+                      duration: $0.element.seconds, position: $0.offset, shortTitle: $0.element.title, artist: $0.element.artist)
         }
         return begin(candidates, options: composer.options, square: true, batchTitle: batchTitle, keepsField: true)
     }

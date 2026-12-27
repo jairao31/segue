@@ -12,6 +12,8 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Audio | A download that keeps only sound (MP3 or M4A) | music, sound, MP3 as a general word |
 | Playlist | A list of Tracks the user makes. On the Get Music page: a YouTube link that points to many songs | list, collection, channel |
 | Skip Duplicates | Takes waiting Downloads off the list when the song is on this Mac already | Dedupe |
+| In <folder> | The mark on a song that is on this Mac already, in that folder | Owned, Duplicate, Downloaded |
+| Other version | The same song in another length or mix, like a remix | Similar, Variant |
 | Good Mix | Two Tracks that sound good together, with an optional note | match, favourite pair |
 | Good With… | Opens a search for the second Track of a Good Mix | Pair, Link |
 | Batch | The group of Downloads made from one Playlist | bulk job, set |

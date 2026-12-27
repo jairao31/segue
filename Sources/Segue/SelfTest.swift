@@ -520,6 +520,7 @@ enum SelfTest {
                 #"{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"\#(id)"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(title)"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"\#(artist)"},{"text":" • "},{"text":"Album"},{"text":" • "},{"text":"\#(time)"}]}}}]}}"#
             }
             let owned = tracks().first { $0.durationSeconds > 0 }
+            if owned?.artist.isEmpty == true { owned?.artist = "Stub Artist" }
             let time = StatusText.duration(owned?.durationSeconds ?? 0)
             let page = Data("[\(row("stubsearch1", "New Song", "New Artist", "3:20")),\(row("stubsearch2", owned?.title ?? "", owned?.artist ?? "", time)),\(row("stubsearch3", "Third Song", "New Artist", "3:30"))]".utf8)
             composer.answer = { _ in page }
@@ -531,6 +532,16 @@ enum SelfTest {
             _ = await waitUntil(10) { !results().isEmpty }
             check("a search lists songs with artist, album and length", results().count == 3 && results().first?.artist == "New Artist" && results().first?.album == "Album" && results().first?.seconds == 200)
             check("Download waits for a tick", !composer.canDownload)
+            // S-088: marks for songs that are here.
+            await model.refreshOwned()
+            let folder = owned.map { URL(fileURLWithPath: $0.path).deletingLastPathComponent().lastPathComponent }
+            let mark = results().count == 3 ? model.copy(of: results()[1]) : nil
+            check("a song that is here is marked with its folder, a new one is not", mark?.isSame == true && mark?.place == folder && model.copy(of: results()[0]) == nil && model.ownedCount(results()) == 1, "\(String(describing: mark))")
+            let remix = model.copy(of: FoundSong(id: "stubremix1", title: "\(owned?.title ?? "") (Extended Mix)", artist: owned?.artist ?? "", seconds: (owned?.durationSeconds ?? 0) + 90))
+            check("another version has its own mark", remix?.isSame == false && remix?.track == owned?.uuid, "\(String(describing: remix)) for \(owned?.artist ?? "") - \(owned?.title ?? "")")
+            if let mark { model.showInCrate(mark) }
+            check("a click on the mark shows the song in the Crate, and the results stay", model.sidebar == .crate && model.crateSelection == owned?.uuid && results().count == 3)
+            model.sidebar = .home
             let had = Set(((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).map(\.uuid))
             func fresh() -> [Download] { ((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).filter { !had.contains($0.uuid) } }
             if let first = results().first { model.download(first) }
@@ -1623,7 +1634,7 @@ enum SelfTest {
         model.resolveDuplicates(.skip)
         _ = await waitUntil(20) { all().filter { !batchesBefore.contains($0.batchID) }.allSatisfy { $0.state == .done } }
         let fresh = all().filter { !batchesBefore.contains($0.batchID) }
-        check("Skip Existing downloads only the other items", fresh.count == 2 && fresh.allSatisfy { $0.state == .done }, "\(fresh.count) items")
+        check("Download New gets only the other songs", fresh.count == 2 && fresh.allSatisfy { $0.state == .done }, "\(fresh.count) items")
 
         // The same link already waiting in the queue counts too.
         setenv("SEGUE_STUB_DELAY", "1", 1)
@@ -1665,9 +1676,10 @@ enum SelfTest {
         model.pauseQueue()
         model.queueEntries(list, name: "Owned")
         check("songs in other folders count as duplicates", model.duplicatePrompt?.duplicates == 2 && model.duplicatePrompt?.total == 4, "\(String(describing: model.duplicatePrompt?.duplicates))")
+        check("the question names the folders and how many songs each has", model.duplicatePrompt?.places.map(\.name) == ["Segue-owned-test"] && model.duplicatePrompt?.places.first?.count == 2, "\(String(describing: model.duplicatePrompt?.places))")
         model.resolveDuplicates(.skip)
         func queued() -> [Download] { all().filter { $0.batchTitle == "Owned" } }
-        check("Skip Existing leaves out songs in other folders", Set(queued().map(\.title)) == ["Other Name", "Fresh"])
+        check("Download New leaves out songs in other folders", Set(queued().map(\.title)) == ["Other Name", "Fresh"])
         model.queueEntries(list, name: "Owned")
         model.resolveDuplicates(.keepBoth)
         check("Skip Duplicates cleans a list that is waiting", queued().count == 6 && model.skipOwnedInQueue() == 4 && Set(queued().map(\.title)) == ["Other Name", "Fresh"], "\(queued().count)")

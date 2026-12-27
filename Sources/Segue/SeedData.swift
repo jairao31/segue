@@ -159,11 +159,11 @@ enum SeedData {
 
         if ProcessInfo.processInfo.environment["APP_SEED_PLAYLIST"] == "1" {
             let link = LinkParser.parse("https://www.youtube.com/playlist?list=PLstub123")!
-            let titles = ["Salt and Signal", "Cassia Rowe - Northbound", "First Light", "Neon Harbour", "Odd Hours - Second Floor", "Slow Orbit",
+            let titles = ["Salt and Signal", "Cassia Rowe - Northbound", "Pier 9 - Low Tide", "Neon Harbour", "Nova Lane - Glass Rooms (Extended Mix)", "Slow Orbit",
                           "Paper Lantern", "Copper Sky"]
             let entries = titles.enumerated().map { index, title in
                 PlaylistEntry(id: "seed\(index)", title: title, url: URL(string: "https://www.youtube.com/watch?v=seed\(index)")!,
-                              thumbnail: nil, durationSeconds: 300 + index * 97, isAvailable: index != 5)
+                              thumbnail: nil, durationSeconds: index == 2 ? 401 : 300 + index * 97, isAvailable: index != 5)
             }
             model.composer.setLookupForTesting(
                 .playlist(link, PlaylistInfo(title: "Late Night House", uploader: "Nova Lane", entries: entries)),

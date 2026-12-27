@@ -157,6 +157,12 @@ enum Snapshot {
                         model.duplicatePrompt = nil
                         try? await Task.sleep(for: .seconds(0.6))
                     }
+                    model.duplicatePrompt = AppModel.DuplicatePrompt(total: 60, duplicates: 14, firstTitle: "Neon Harbour", folder: "Segue",
+                                                                     places: [("Melodic", 9), ("Trance & Progressive", 4), ("House", 1)])
+                    try? await Task.sleep(for: .seconds(1))
+                    capture(to: "\(dir)/duplicate-list-\(mode).png", window: NSApp.windows.first { $0.canBecomeMain && !$0.isSheet })
+                    model.duplicatePrompt = nil
+                    try? await Task.sleep(for: .seconds(0.6))
                 }
             }
             if only == nil || only?.contains("tidy-sheet") == true {
@@ -258,6 +264,20 @@ enum Snapshot {
                     page.isLoading = false
                     model.composer.pages = [page]
                 }, { model.composer.clear(); model.composer.searchKind = .songs }),
+                ("playlist-page", .home, {
+                    model.composer.searchKind = .playlists
+                    let list = FoundCollection(id: "VLseed", title: "Progressive House Party", detail: "YouTube Music • 12 songs")
+                    model.composer.setLookupForTesting(.collections("house", [list]), text: "house")
+                    var page = OpenPage(collection: list)
+                    let mine = model.tracks.filter { ["Glass Rooms", "Low Tide", "Paper Planes"].contains($0.title) }
+                    page.songs = Array(sampleShelves[0].songs.prefix(8))
+                    for (index, track) in mine.enumerated() {
+                        page.songs.insert(FoundSong(id: "seedmine\(index)", title: track.title, artist: track.artist, seconds: track.durationSeconds), at: index * 2)
+                    }
+                    page.songs.insert(FoundSong(id: "seedversion", title: "Midnight Drive (Extended Mix)", artist: "Nova Lane", seconds: 512), at: 3)
+                    page.isLoading = false
+                    model.composer.pages = [page]
+                }, { model.composer.clear(); model.composer.searchKind = .songs }),
                 ("set-finder", .home, {
                     model.composer.text = "https://www.youtube.com/watch?v=stubset01"
                     model.composer.lookUpNow()
@@ -325,7 +345,7 @@ enum Snapshot {
     }
 
     private static var sampleShelves: [Suggestions.Shelf] {
-        let names = [("Soft Signal", "Mira Vale"), ("Night Ferry", "Tala Wren"), ("Every Window Lit on the Long Way Home", "The Long Name Orchestra, Cassia Rowe"), ("Undertow", "Kestrel"),
+        let names = [("Soft Signal", "Mira Vale"), ("Glass Rooms (Extended Mix)", "Nova Lane"), ("Every Window Lit on the Long Way Home", "The Long Name Orchestra, Cassia Rowe"), ("Undertow", "Kestrel"),
                      ("Low Season", "Pier 9"), ("Copper Sky", "Juno Hart"), ("Afterlight", "Cassia Rowe"), ("Two Rivers", "Ode North"), ("Static Bloom", "Nova Lane"), ("Slow Orbit", "Tala Wren")]
         func songs(_ shelf: Int) -> [FoundSong] {
             names.indices.map { index in

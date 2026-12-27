@@ -3,6 +3,8 @@ import SwiftData
 import SwiftUI
 import SegueKit
 
+private struct OwnedNeed: Equatable { let found: Date, page: UUID?, suggested: Date, done: Int }
+
 /// Get Music: search for a song or paste a link, and watch the queue.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
@@ -183,7 +185,9 @@ struct HomeView: View {
             }
         }
         .ask(duplicateTitle, isPresented: Binding(get: { model.duplicatePrompt != nil }, set: { if !$0 { model.cancelDuplicates() } }),
-             message: duplicateMessage, actions: duplicateActions)
+             message: duplicateMessage, rows: duplicatePlaces, actions: duplicateActions)
+        // The marks: read again when the page opens, new songs come up, or a download ends.
+        .task(id: OwnedNeed(found: model.composer.foundAt, page: model.composer.pages.last?.id, suggested: model.suggestions.loadedAt, done: downloads.count { $0.state == .done })) { await model.refreshOwned() }
         .sheet(isPresented: $model.showsBatch) { BatchImport().sheetLook() }
         .navigationTitle("Get Music")
         .gridArea("home")
@@ -192,30 +196,43 @@ struct HomeView: View {
     private var duplicateMessage: String {
         guard let prompt = model.duplicatePrompt else { return "" }
         if let place = prompt.place { return "It is in your “\(place)” folder. Download it again to save another copy in “\(prompt.folder)”." }
-        return prompt.isSingle
-            ? "Keep Both: download it again.\nReplace: a file with the same name in “\(prompt.folder)” goes to the Trash.\nSkip: download nothing."
-            : "Skip Existing: get only the other \(prompt.total - prompt.duplicates).\nKeep Both: download them again.\nReplace: files with the same name in “\(prompt.folder)” go to the Trash."
+        if prompt.isSingle { return "Keep Both: download it again.\nReplace: a file with the same name in “\(prompt.folder)” goes to the Trash.\nSkip: download nothing." }
+        let new = prompt.total - prompt.duplicates
+        return new == 0 ? "There is nothing new to download." : "Segue can download only the \(new) new \(new == 1 ? "one" : "ones") to “\(prompt.folder)”."
+    }
+
+    /// The folders of a list's songs. More than six would make the question too tall.
+    private var duplicatePlaces: [(name: String, detail: String)] {
+        let places = model.duplicatePrompt?.places ?? []
+        func songs(_ count: Int) -> String { "\(count) \(count == 1 ? "song" : "songs")" }
+        let shown = places.count > 6 ? 5 : places.count
+        let rest = places.dropFirst(shown)
+        return places.prefix(shown).map { ($0.name, songs($0.count)) }
+            + (rest.isEmpty ? [] : [("\(rest.count) other folders", songs(rest.reduce(0) { $0 + $1.count }))])
     }
 
     private var duplicateActions: [AskAction] {
         guard let prompt = model.duplicatePrompt else { return [] }
-        // For one song Return downloads it again. For many it skips the ones that are here.
-        var actions = prompt.place != nil
-            ? [AskAction(title: "Download Again", kind: prompt.isSingle ? .main : .plain) { model.resolveDuplicates(.keepBoth) },
+        if !prompt.isSingle {
+            // Return downloads the songs that are not here.
+            let new = prompt.total - prompt.duplicates
+            let all = AskAction(title: "Download All \(prompt.total)") { model.resolveDuplicates(.keepBoth) }
+            let rest = AskAction(title: "Download \(new) New", kind: .main) { model.resolveDuplicates(.skip) }
+            return (new == 0 ? [all] : [all, rest]) + [.cancel { model.cancelDuplicates() }]
+        }
+        let actions = prompt.place != nil
+            ? [AskAction(title: "Download Again", kind: .main) { model.resolveDuplicates(.keepBoth) },
                AskAction(title: "Show in Crate") { model.showDuplicateInCrate() }]
-            : [AskAction(title: "Keep Both", kind: prompt.isSingle ? .main : .plain) { model.resolveDuplicates(.keepBoth) },
+            : [AskAction(title: "Keep Both", kind: .main) { model.resolveDuplicates(.keepBoth) },
                AskAction(title: "Replace", kind: .destructive) { model.resolveDuplicates(.replace) }]
-        actions += prompt.isSingle
-            ? [.cancel("Skip") { model.resolveDuplicates(.skip) }]
-            : [AskAction(title: "Skip Existing", kind: .main) { model.resolveDuplicates(.skip) }, .cancel { model.cancelDuplicates() }]
-        return actions
+        return actions + [.cancel("Skip") { model.resolveDuplicates(.skip) }]
     }
 
     private var duplicateTitle: String {
-        guard let prompt = model.duplicatePrompt else { return "Already Downloaded" }
-        return prompt.isSingle
-            ? "You Already Have “\(prompt.firstTitle)”"
-            : "You Already Have \(prompt.duplicates) of These \(prompt.total) Items"
+        guard let prompt = model.duplicatePrompt else { return "You already have it" }
+        return prompt.isSingle ? "You already have “\(prompt.firstTitle)”"
+            : prompt.duplicates == prompt.total ? "You already have all \(prompt.total) songs"
+            : "You already have \(prompt.duplicates) of these \(prompt.total) songs"
     }
 }
 
@@ -462,7 +479,8 @@ struct PlaylistSheet: View {
                 if let uploader = info.uploader { Text(uploader).foregroundStyle(.secondary) }
             }
             Spacer()
-            Text("\(info.entries.count.formatted()) \(noun(info.entries.count)) in this playlist · \(model.composer.selection.count.formatted()) selected")
+            let have = model.ownedCount(info.entries)
+            Text("\(info.entries.count.formatted()) \(noun(info.entries.count)) in this playlist" + (have > 0 ? " · you have \(have.formatted())" : "") + " · \(model.composer.selection.count.formatted()) selected")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             Button("Close", systemImage: "xmark") { dismiss() }
@@ -504,6 +522,7 @@ struct PlaylistSheet: View {
     /// One click anywhere on the row ticks it. Shift-click ticks everything from the last click.
     private func row(_ entry: PlaylistEntry, number: Int) -> some View {
         let on = model.composer.selection.contains(entry.id)
+        let copy = model.copy(of: entry)
         return Button {
             tap(entry)
         } label: {
@@ -515,8 +534,9 @@ struct PlaylistSheet: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(entry.title).lineLimit(1)
                     if let channel = entry.channel { Text(channel).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
-                }
+                }.opacity(copy?.isSame == true ? OwnedSongs.Copy.dimmed : 1)
                 Spacer(minLength: Space.md)
+                if let copy { OwnedMark(copy: copy, opens: false).frame(maxWidth: 240, alignment: .trailing) }
                 Text(entry.isAvailable ? (entry.durationSeconds.map(StatusText.duration) ?? "") : "Unavailable")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -561,7 +581,8 @@ struct PlaylistSheet: View {
                     .help("Show the next 20 \(noun())")
                 Spacer()
                 Button("Download Entire Playlist") {
-                    if info.availableEntries.count > 50 { confirmAll = true } else { start(all: true) }
+                    // With songs that are here already, the question about those is enough.
+                    if info.availableEntries.count > 50, model.ownedCount(info.availableEntries) == 0 { confirmAll = true } else { start(all: true) }
                 }
                 .help("Queue every song in the playlist")
                 Button("Download Selected (\(composer.selection.count))") { start(all: false) }

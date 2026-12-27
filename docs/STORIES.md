@@ -662,10 +662,10 @@ As the user, I download a playlist and get only the songs that are not on this M
 Screens: duplicate-alert-light.png, home-light.png
 Acceptance:
 - [unit] A song counts as owned by its link, or by its name with a length within 2 seconds. A shared title alone does not count.
-- [self] Songs in other folders are found. Skip Existing leaves them out.
+- [self] Songs in other folders are found. Download New leaves them out.
 - [self] Skip Duplicates takes them out of a list that is already waiting. No file is touched.
 UX:
-- Flow: Download -> "You Already Have 85 of These 1497 Items" -> Skip Existing (Return). For a waiting list: Skip Duplicates on the header, the File menu, or Shift-Command-K -> message with the number
+- Flow: Download -> "You already have 85 of these 1497 songs", with the folders -> Download 1412 New (Return). For a waiting list: Skip Duplicates on the header, the File menu, or Shift-Command-K -> message with the number
 - States: nothing to skip says so
 Status: done
 
@@ -674,14 +674,14 @@ As the user, I type a song's name in Get Music, see what YouTube Music has, and 
 Screens: song-search-light.png, song-search-dark.png, duplicate-elsewhere-light.png
 Acceptance:
 - [unit] Words are told apart from links ("will.i.am" is a name). Artist, album, length and cover are read from the answer.
-- [self] Nothing is searched until Return. Songs on this Mac already look like the rest. Ticked songs download together and the results stay up.
+- [self] Nothing is searched until Return. Songs on this Mac already have a mark (S-088). Ticked songs download together and the results stay up.
 - [self] Download on a song that is on this Mac, in any folder, asks first and names the folder. Skip and Show in Crate download nothing.
 - [self] When the page does not answer, the Downloader searches instead, with titles only.
 - [snap] Long names are cut short. Rows show Download, progress, or Show in Crate once downloaded from these results.
 UX:
 - Flow: Shift-Command-F or click the field -> type -> Return -> Download on a row, or tick several and Command-Return -> progress on the row -> Show in Crate. Escape or Done goes back to the downloads
 - Surface: the results take the place of the queue on the page (a list people work through)
-- States: "Searching YouTube Music…"; "No songs found for “x”. Check the spelling, or paste a link."; "Unable to search YouTube Music. Check your internet connection and try again."; Retry on a failed row; "You Already Have “x”" with Download Again, Show in Crate, Skip
+- States: "Searching YouTube Music…"; "No songs found for “x”. Check the spelling, or paste a link."; "Unable to search YouTube Music. Check your internet connection and try again."; Retry on a failed row; "You already have “x”" with Download Again, Show in Crate, Skip
 - Words: the page is called Get Music (it was Downloads); button "Search", then "Download 2 Songs"
 Status: done
 
@@ -1002,6 +1002,23 @@ Acceptance:
 - [self] A bar stands on every kick, and it is taller than the bar after it.
 - [self] The ring around the wheel jumps on a kick and rests before it. The bars and the player's line keep their size.
 - [manual] Checked on 60 songs: of the 54 with a clear kick, the bars were within 0.04 seconds of it in 49 near the start and 51 near the end.
+Status: done
+
+### S-088 See which songs I already have
+As the user, I see in every list of songs which ones are on this Mac already and in which folder, so I never get the same song twice into rekordbox.
+Screens: song-search, playlist-page, artist-page, playlist-sheet, duplicate-list
+Acceptance:
+- [unit] The same song is found under other spellings: guests in the title, "Official Audio", "&" for a comma. Two artists of one label are not mixed up.
+- [unit] A remix, an extended mix or another length is another version, never the same song.
+- [self] A song that is here has a mark with its folder. A click shows it in the Crate, and the results stay.
+- [self] The question before a list downloads names the folders and how many songs each has.
+- [snap] Rows of songs that are here are dimmed. A playlist says how many you have, and its number of songs once.
+- [manual] Checked on a Crate of 2,060 songs: each one was recognised, and 106 pairs were other versions of one song.
+UX:
+- Flow: Search, or open an album, artist or playlist -> "In Melodic" on the row -> click -> the song in the Crate. Download All -> one question: "You already have 14 of these 60 songs" -> Download 46 New (Return), Download All 60, or Cancel
+- Surface: inline on the row; on a cover in For You; a question when songs would be here twice
+- States: "In Melodic"; "Other version in House", in outline and not dimmed; all here: "You already have all 12 songs"
+- Access: the mark is a button that reads "You already have this song, in “Melodic”. Show in Crate"
 Status: done
 
 ## Later
