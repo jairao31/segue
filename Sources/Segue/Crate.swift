@@ -66,7 +66,8 @@ extension AppModel {
                 let path = paths[next]
                 next += 1
                 group.addTask {
-                    let result = await ProcessRunner.run(ffprobe, arguments: TrackTags.probeArguments(path), toolsPath: toolsPath, timeout: 30)
+                    var result = await ProcessRunner.run(ffprobe, arguments: TrackTags.probeArguments(path), toolsPath: toolsPath, timeout: 30)
+                    if result.status != 0 { result = await ProcessRunner.run(ffprobe, arguments: TrackTags.probeArguments(path), toolsPath: toolsPath, timeout: 30) }
                     return TrackTags.parse(probeJSON: result.stdout, path: path)
                 }
             }
@@ -314,7 +315,7 @@ extension AppModel {
 
 extension AppModel {
     /// Bumps when the analysis learns something new. Tracks with an older number are looked at once more.
-    static let analysisVersion = 2
+    static let analysisVersion = 3
 
     /// Tracks that nobody has looked at yet, then the ones an older version of Segue analysed.
     var pendingTracks: [Track] {
@@ -322,6 +323,22 @@ extension AppModel {
         let new = all.filter { $0.analysisState == 0 && !$0.locked }.sorted { $0.addedAt < $1.addedAt }
         guard new.isEmpty else { return new }
         return all.filter { $0.analysisState != 2 && $0.analysisVersion < Self.analysisVersion && $0.fileExists }
+    }
+
+    /// Gives songs that failed before another chance, once per start: a song whose file could not be read is read
+    /// again, and one that could not be analysed goes back in the queue. Names and values someone typed stay.
+    func retryFailed() async {
+        guard tools.isReady else { return }
+        let unread = tracks.filter { $0.durationSeconds == 0 && $0.fileExists }
+        if !unread.isEmpty {
+            let byPath = Dictionary(unread.map { ($0.path, $0.uuid) }, uniquingKeysWith: { first, _ in first })
+            for info in await readTags(of: Array(byPath.keys)) where info.durationSeconds > 0 {
+                guard let id = byPath[info.path], let track = track(id), track.path == info.path else { continue }
+                track.fillIn(info)
+            }
+        }
+        for track in tracks where track.analysisState == 2 && !track.locked && track.fileExists { track.analysisState = 0 }
+        try? context.save()
     }
 
     /// Starts analysing every track that still needs it, unless that is already going on.
@@ -407,7 +424,9 @@ extension AppModel {
             track.keyCode = key.code
             track.keyConfidence = result.keyConfidence
         }
-        if let bpm = result.bpm, force || track.bpm == 0 { track.bpm = bpm }
+        // The same goes for the tempo.
+        let isOldTempo = upgrade && result.earlierBPM.map { abs($0 - track.bpm) < 0.011 } == true
+        if let bpm = result.bpm, force || track.bpm == 0 || isOldTempo { track.bpm = bpm }
         track.analysisState = 1
     }
 

@@ -618,6 +618,14 @@ private enum Synth {
 }
 
 @Suite("Audio analysis") struct AnalysisTests {
+    /// The answer used to stick to a few values: 139.68 for a song at 140.
+    @Test func tempoIsExact() {
+        for bpm in [92.0, 103.5, 126.4, 139.0, 140.0, 141.0, 174.0] {
+            let found = AudioAnalysis.analyse(Synth.dance(bpm: bpm, seconds: 60)).bpm
+            #expect(found != nil && abs(found! - bpm) <= 0.05, "wanted \(bpm), got \(String(describing: found))")
+        }
+    }
+
     @Test func findsTempoOfADanceLoop() {
         for bpm in [100.0, 124.0, 128.0, 140.0] {
             let found = AudioAnalysis.analyse(Synth.dance(bpm: bpm, seconds: 20)).bpm

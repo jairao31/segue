@@ -32,7 +32,11 @@ nonisolated enum ProcessRunner {
                     continuation.resume(returning: Result(status: -1, stdout: Data(), stderr: "\(error)"))
                     return
                 }
-                let watchdog = DispatchWorkItem { if box.process.isRunning { box.process.terminate() } }
+                // Weak, or the timer keeps the finished tool's pipes open until the time is up. With a thousand songs
+                // in a row the Mac then runs out of open files, and every tool after that fails.
+                let watchdog = DispatchWorkItem { [weak box] in
+                    if let process = box?.process, process.isRunning { process.terminate() }
+                }
                 DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: watchdog)
 
                 let group = DispatchGroup()
@@ -45,6 +49,8 @@ nonisolated enum ProcessRunner {
                 group.wait()
                 process.waitUntilExit()
                 watchdog.cancel()
+                try? out.fileHandleForReading.close()
+                try? err.fileHandleForReading.close()
                 continuation.resume(returning: Result(
                     status: process.terminationStatus, stdout: output,
                     stderr: String(decoding: box.errorData, as: UTF8.self)

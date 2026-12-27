@@ -962,6 +962,16 @@ Acceptance:
 - [manual] Marks, cue jumps and levels still work from the flag menu in the player.
 Status: done
 
+### S-084 Every song gets its details, and a tempo I can trust
+As the user, I fill the Crate with two thousand songs at once, and every one has its artist, length, key and tempo.
+Acceptance:
+- [self] Helper tools that finished leave no open files behind. (They did, and after about 1,200 songs in a row every tool failed.)
+- [self] When Segue opens, a song that came in without its details gets them, and one that could not be analysed is tried again.
+- [unit] The tempo is exact, also between whole numbers. It no longer sticks to values like 139.68.
+- [self] A better tempo replaces only what an older Segue worked out. Typed and locked values, and ones from the file, stay.
+- [manual] Checked against rekordbox on 2,018 songs: 93 in 100 have the same tempo (84 before), 96 in 100 the same or its exact double or half (89 before). The key is unchanged: 20 of 24 songs the same.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

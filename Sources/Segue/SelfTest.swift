@@ -440,8 +440,34 @@ enum SelfTest {
             await model.analyse([six], force: false)
             check("a key and energy someone chose stay", six.keyCode == "11A" && six.energy == 3, "\(six.keyCode) \(six.energy)")
             check("a looked-at track is not queued again", !model.pendingTracks.contains { $0.uuid == six.uuid })
+
+            // S-084 a better tempo replaces an old automatic one, and nothing else
+            model.analyseFile = { _, _ in AudioAnalysis.Result(bpm: 140, energy: 6, earlierBPM: 139.68) }
+            age(six, key: "5A", energy: 6)
+            six.bpm = 139.68
+            await model.analyse([six], force: false)
+            check("a tempo the older Segue worked out is replaced by the better one", six.bpm == 140 && six.keyCode == "5A", "\(six.bpm)")
+            age(six, key: "5A", energy: 6)
+            six.bpm = 70
+            await model.analyse([six], force: false)
+            check("a tempo that came from somewhere else stays", six.bpm == 70, "\(six.bpm)")
             six.keyCode = "5A"; six.bpm = 100; six.energy = 0; one.energy = 0
             model.analyseFile = saved
+
+            // S-084 songs that failed get another chance
+            one.title = one.fileURL.deletingPathExtension().lastPathComponent
+            one.artist = ""; one.durationSeconds = 0; one.keyCode = ""; one.bpm = 0; one.analysisState = 2
+            let five = named("Dee - Five")
+            await model.retryFailed()
+            check("a song that came in without its details gets them", one.title == "One" && one.artist == "Ana" && one.durationSeconds == 200 && one.keyCode == "8A" && one.bpm == 126, "\(one.title) \(one.artist) \(one.durationSeconds)")
+            check("a song that could not be analysed is tried again", five != nil && model.pendingTracks.contains { $0.uuid == five?.uuid })
+            five?.analysisState = 2
+
+            // A finished tool leaves no open files behind, even while its time limit still runs.
+            func openFiles() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? 0 }
+            let open = openFiles()
+            for _ in 0..<40 { _ = await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/true"), arguments: [], toolsPath: "/usr/bin", timeout: 60) }
+            check("tools that finished leave no open files", openFiles() < open + 20, "\(open) before, \(openFiles()) after")
 
             model.apply(TrackChanges(genre: "House", addTags: "opener, Sunset", energy: 7, stars: 4, favourite: true), to: [one, six])
             check("several tracks change together", [one, six].allSatisfy { $0.genre == "House" && $0.energy == 7 && $0.stars == 4 && $0.favourite && $0.tags.contains("Sunset") })

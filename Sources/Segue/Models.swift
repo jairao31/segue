@@ -126,6 +126,24 @@ nonisolated final class Track {
         self.analysisState = (info.key != nil && info.bpm != nil) ? 1 : 0
     }
 
+    /// Takes what the file says, for a track that was added when its file could not be read.
+    func fillIn(_ info: TrackInfo) {
+        let fileName = fileURL.deletingPathExtension().lastPathComponent
+        if title == fileName, artist.isEmpty { title = info.title }
+        if artist.isEmpty { artist = info.artist }
+        if genre.isEmpty { genre = info.genre }
+        durationSeconds = info.durationSeconds
+        codec = info.codec
+        bitrate = info.bitrate
+        guard !locked else { return }
+        // Without a length Segue listened to the intro, not the middle. So work the key and tempo out again.
+        keyCode = info.key?.code ?? ""
+        keyConfidence = info.key == nil ? nil : 1
+        bpm = info.bpm ?? 0
+        analysisState = (info.key != nil && info.bpm != nil) ? 1 : 0
+        analysisVersion = 0
+    }
+
     /// The genre without empty words like "Music".
     var shownGenre: String { TrackTags.usefulGenre(genre) }
 
