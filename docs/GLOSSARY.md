@@ -56,5 +56,5 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Deck A, Deck B | The two songs being mixed. A plays first, B comes in | left and right song, slot |
 | Control | A knob, fader, wheel, button or pad of the controller on the Learn page | widget, element |
 | Reset Controls | Puts every Control of the controller guide back where it started | Clear, Restore |
-| Full Screen Player | The player over the whole screen, with one song. Minimize Player brings the page back | now playing, cinema mode |
+| Full Player | The player over the whole window, with one song. The window keeps its size. Minimize Player brings the page back | now playing, cinema mode |
 | Best match | The song Segue puts on the other deck when you put a track on an empty one | recommendation, next song |

@@ -22,7 +22,7 @@ enum Light {
     /// Behind white marks on a picture, whatever the picture is.
     static let scrim = Color(lightMode: (0, 0.56), darkMode: (0, 0.56))
     static let scrimHover = Color(lightMode: (0, 0.78), darkMode: (0, 0.78))
-    /// Under the one large cover of the full screen player. Nothing else has a shadow.
+    /// Under the one large cover of the full player. Nothing else has a shadow.
     static let coverShadow = Color(lightMode: (0, 0.24), darkMode: (0, 0.36))
     /// The time the room takes to change color.
     static let fade = Animation.easeInOut(duration: 0.9)

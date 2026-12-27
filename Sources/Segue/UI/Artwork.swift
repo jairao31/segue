@@ -14,7 +14,7 @@ enum Artwork {
 
     private static func key(_ path: String, _ pixels: Int) -> NSString { "\(pixels)|\(path)" as NSString }
 
-    /// Rows, cards, and the full screen player.
+    /// Rows, cards, and the full player.
     static func pixels(for size: CGFloat) -> Int { size > 240 ? 1024 : size > 64 ? 480 : 128 }
 
     static func cached(_ path: String, pixels: Int) -> CGImage? { cache.object(forKey: key(path, pixels)) }

@@ -2,7 +2,7 @@ import QuartzCore
 import SwiftUI
 import SegueKit
 
-/// The song behind the full screen player. It comes in from the right and is faint once you have heard it.
+/// The song behind the full player. It comes in from the right and is faint once you have heard it.
 /// It keeps clear of the column in the middle, where the cover and the words are.
 struct FullWave: View {
     @Environment(\.accessibilityReduceMotion) private var still

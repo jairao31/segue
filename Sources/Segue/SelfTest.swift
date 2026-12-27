@@ -865,7 +865,7 @@ enum SelfTest {
                 model.refreshDecks()
                 check("the pair on Practice has no Show in Crate", model.playerShowsPair && model.songToShowInCrate == nil)
                 model.toggleFullPlayer()
-                check("the pair on Practice does not fill the screen", !model.canFillScreen && !model.fullPlayer.isOpen)
+                check("the pair on Practice does not fill the window", !model.canFillWindow && !model.fullPlayer.isOpen)
                 check("the player has the page's pair on Practice", model.playerShowsPair && model.decks.a?.id == pair.0 && model.decks.b?.id == pair.1)
                 try? model.player.load(alone, at: 0, autoPlay: false)
                 model.refreshDecks()
@@ -1240,11 +1240,11 @@ enum SelfTest {
 
     // MARK: Window
 
-    /// S-081 the player that fills the screen. In tests it fills the window only.
+    /// S-081 the player that fills the window.
     private static func checkFullPlayer(_ model: AppModel) async {
         let sound = URL(fileURLWithPath: "/tmp/Segue-full-player-test.wav"), before = model.sidebar
-        guard (try? writeSilence(to: sound, seconds: 30)) != nil else { check("there is a song for the full screen player", false); return }
-        let song = Track(TrackInfo(path: sound.path, title: "Full Screen Test", artist: "Nobody", genre: "House", bpm: 126, key: CamelotKey("8A"), durationSeconds: 30))
+        guard (try? writeSilence(to: sound, seconds: 30)) != nil else { check("there is a song for the full player", false); return }
+        let song = Track(TrackInfo(path: sound.path, title: "Full Player Test", artist: "Nobody", genre: "House", bpm: 126, key: CamelotKey("8A"), durationSeconds: 30))
         model.context.insert(song)
         try? model.context.save()
         defer {
@@ -1258,41 +1258,45 @@ enum SelfTest {
 
         model.player.close()
         model.toggleFullPlayer()
-        check("without a song there is no full screen player", !model.fullPlayer.isOpen)
+        check("without a song there is no full player", !model.fullPlayer.isOpen)
         model.sidebar = .studio
         try? model.player.load(song, at: 0)
+        // A new page closes the player, a moment after the change.
+        try? await Task.sleep(for: .milliseconds(500))
+        let window = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }, frame = window?.frame, style = window?.styleMask
         model.toggleFullPlayer()
-        check("the player fills the screen and the song goes on", model.fullPlayer.isOpen && model.player.playing)
+        try? await Task.sleep(for: .seconds(1.5))
+        check("the player fills the window and the song goes on", model.fullPlayer.isOpen && model.player.playing)
+        check("the window keeps its size and does not go to full screen", window != nil && window?.frame == frame && window?.styleMask == style)
         model.toggleFullPlayer()
         check("the same command brings the page back", !model.fullPlayer.isOpen && model.sidebar == .studio && model.player.playing)
 
         model.fullPlayer.open()
         model.crateSelection = nil
         model.showPlayingInCrate()
-        check("Show in Crate leaves the full screen player", !model.fullPlayer.isOpen && model.sidebar == .crate && model.crateSelection == song.uuid)
+        check("Show in Crate leaves the full player", !model.fullPlayer.isOpen && model.sidebar == .crate && model.crateSelection == song.uuid)
         try? await Task.sleep(for: .milliseconds(300))
         model.fullPlayer.open()
         model.sidebar = .studio
         let isBack = await waitUntil(2) { !model.fullPlayer.isOpen }
-        check("going to another page leaves the full screen player", isBack)
+        check("going to another page leaves the full player", isBack)
 
-        // Escape works too when the buttons have faded.
         NSApp.activate(ignoringOtherApps: true)
-        if let window = FullPlayer.mainWindow {
+        if let window {
             window.makeKeyAndOrderFront(nil)
             if await waitUntil(3, { window.isKeyWindow }) {
                 model.fullPlayer.open()
-                try? await Task.sleep(for: .seconds(4))
+                try? await Task.sleep(for: .seconds(1))
                 if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                                 context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) { NSApp.sendEvent(event) }
                 let isShut = await waitUntil(2) { !model.fullPlayer.isOpen }
                 check("Escape brings the page back, and the song goes on", isShut && model.player.playing)
-            } else { print("SKIP Escape in the full screen player: another app keeps the front") }
+            } else { print("SKIP Escape in the full player: another app keeps the front") }
         }
         model.fullPlayer.open()
         model.player.close()
         let isGone = await waitUntil(2) { !model.fullPlayer.isOpen }
-        check("closing the song closes the full screen player", isGone)
+        check("closing the song closes the full player", isGone)
     }
 
     /// Uses the controller on the Learn page with a real mouse and real keys.
@@ -1391,7 +1395,7 @@ enum SelfTest {
             }
             let first = off()
             for _ in 0..<20 where (off() ?? 99) >= 2 { try? await Task.sleep(for: .milliseconds(50)) }
-            check("the close button is in the middle of the top bar", (off() ?? 99) < 2, "off by \(first ?? -1), then \(off() ?? -1)")
+            check("the close button is in the middle of the top bar", (off() ?? 99) < 2, "off by \(first ?? -1), then \(off() ?? -1), full screen \(window.styleMask.contains(.fullScreen))")
         }
     }
 

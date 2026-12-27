@@ -221,8 +221,8 @@ struct MonitorBar: View {
                 HStack(spacing: 0) {
                     if !isPair {
                         Button { model.fullPlayer.open() } label: {
-                            Label("Full Screen Player", systemImage: "arrow.up.left.and.arrow.down.right").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)
-                        }.help("Fill the screen with this song (⌃⌘P)")
+                            Label("Full Player", systemImage: "arrow.up.left.and.arrow.down.right").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)
+                        }.help("Fill the window with this song (⌃⌘P)")
                     }
                     Button { model.player.close(); decks.isHidden = true } label: {
                         Label("Close player", systemImage: "xmark").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)

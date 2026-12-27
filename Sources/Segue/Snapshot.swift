@@ -451,13 +451,13 @@ enum Snapshot {
         fflush(stdout)
     }
 
-    /// The work of the full screen player against the small one on the same page.
+    /// The work of the full player against the small one on the same page.
     private static func playerCost(_ model: AppModel) async {
         model.sidebar = .crate
         playMuted(model)
         let small = await cost("player-cost", "small player")
         model.fullPlayer.open()
-        let full = await cost("player-cost", "full screen player")
+        let full = await cost("player-cost", "full player")
         print("\(full < 30 ? "PASS" : "FAIL") player-cost: \((full - small).formatted(.number.precision(.fractionLength(1))))% more than the small player")
         model.player.toggle()
         _ = await cost("player-cost", "paused")
@@ -516,48 +516,6 @@ enum Snapshot {
         }
         window.toggleFullScreen(nil)
         try? await Task.sleep(for: .seconds(2))
-        await fullPlayer(model, window: window, dir: dir)
-    }
-
-    /// The full screen player takes the window to full screen, and gives it back as it was.
-    private static func fullPlayer(_ model: AppModel, window: NSWindow, dir: String) async {
-        let before = window.frame
-        func isFull() -> Bool { window.styleMask.contains(.fullScreen) }
-        model.sidebar = .studio
-        // A new page closes the player, a moment after the change.
-        try? await Task.sleep(for: .seconds(1))
-        model.fullPlayer.takesScreen = true
-        playMuted(model)
-        model.fullPlayer.open()
-        try? await Task.sleep(for: .seconds(3))
-        print("\(isFull() ? "PASS" : "FAIL") full-player takes the whole screen")
-        capture(to: "\(dir)/full-player-screen.png", window: window)
-        try? await Task.sleep(for: .seconds(3))
-        capture(to: "\(dir)/full-player-screen-resting.png", window: window)
-        model.fullPlayer.close()
-        try? await Task.sleep(for: .seconds(2.5))
-        print("\(!isFull() && window.frame == before ? "PASS" : "FAIL") full-player gives the window back as it was")
-        // Minimize while macOS is still on its way to full screen.
-        model.fullPlayer.open()
-        try? await Task.sleep(for: .seconds(0.2))
-        model.fullPlayer.close()
-        try? await Task.sleep(for: .seconds(4))
-        print("\(!isFull() && window.frame == before ? "PASS" : "FAIL") full-player goes back when it is closed at once")
-        // And before macOS has even started.
-        model.fullPlayer.open()
-        model.fullPlayer.close()
-        try? await Task.sleep(for: .seconds(4))
-        print("\(!isFull() && window.frame == before ? "PASS" : "FAIL") full-player goes back when it is closed before macOS starts")
-        // Leaving full screen in macOS's own way.
-        model.fullPlayer.open()
-        try? await Task.sleep(for: .seconds(3))
-        window.toggleFullScreen(nil)
-        try? await Task.sleep(for: .seconds(2.5))
-        print("\(!isFull() && !model.fullPlayer.isOpen ? "PASS" : "FAIL") full-player closes when the window leaves full screen")
-        model.fullPlayer.takesScreen = false
-        model.player.close()
-        model.player.volume = 0.7
-        fflush(stdout)
     }
 
     /// Scrolls the list in the Mix Finder, which is the scroll view furthest to the right.

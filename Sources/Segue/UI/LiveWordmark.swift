@@ -18,7 +18,7 @@ struct LiveWordmark: View {
                 .frame(width: letters * WordmarkShape.size.width / 100, height: letters * WordmarkShape.size.height / 100)
                 .background {
                     LiveWheel(player: model.player, preview: model.songPreview, unit: letters / 100,
-                              // The full screen player covers it.
+                              // The full player covers it.
                               isPlaying: !model.fullPlayer.isOpen && (model.player.playing || model.songPreview.state == .playing),
                               hasSong: model.player.track != nil || model.songPreview.song != nil,
                               bars: NSColor(CamelotColor.bar(model.player.track?.key)), dot: NSColor(Palette.accentOnInk))

@@ -112,8 +112,8 @@ struct SegueApp: App {
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
                 Button("Show Playing Song in Crate") { model.showPlayingInCrate() }
                     .keyboardShortcut("l", modifiers: [.command, .control]).disabled(model.songToShowInCrate == nil && !model.fullPlayer.isOpen)
-                Button(model.fullPlayer.isOpen ? "Minimize Player" : "Full Screen Player") { model.toggleFullPlayer() }
-                    .keyboardShortcut("p", modifiers: [.command, .control]).disabled(!model.fullPlayer.isOpen && !model.canFillScreen)
+                Button(model.fullPlayer.isOpen ? "Minimize Player" : "Full Player") { model.toggleFullPlayer() }
+                    .keyboardShortcut("p", modifiers: [.command, .control]).disabled(!model.fullPlayer.isOpen && !model.canFillWindow)
                 Divider()
                 Button(model.crateMulti.count > 1 ? "Edit \(model.crateMulti.count) Tracks…" : "Edit Track…") {
                     if model.crateMulti.count > 1 { model.showsBatchEditor = true } else { model.editingTrack = model.selectedTrack }

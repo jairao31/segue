@@ -1,105 +1,26 @@
-import AppKit
 import SwiftUI
 import SegueKit
 
-/// Whether the player fills the screen. It takes the window to full screen, and gives the window back as it was.
+/// Whether the player fills Segue's window. The window itself stays as it is: same size, same place.
 @Observable final class FullPlayer {
     private(set) var isOpen = false
-    /// Off in tests, where the player only fills the window.
-    @ObservationIgnored var takesScreen = !Store.isOverridden
-    /// The window was not in full screen before, so it goes back.
-    @ObservationIgnored private var hasTakenScreen = false
-    @ObservationIgnored private var isMoving = false
-    @ObservationIgnored private var requests = 0
-    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
-    @ObservationIgnored private weak var window: NSWindow?
-
-    /// Settings can be open too, so the first window is not always the right one.
-    static var mainWindow: NSWindow? {
-        NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true } ?? NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-    }
-
-    func open() {
-        guard !isOpen else { return }
-        isOpen = true
-        guard takesScreen, let window = Self.mainWindow else { return }
-        watch(window)
-        if !hasTakenScreen { hasTakenScreen = !window.styleMask.contains(.fullScreen) }
-        settle()
-    }
-
-    func close() {
-        guard isOpen else { return }
-        isOpen = false
-        settle()
-    }
-
-    /// macOS ignores a request while its own animation runs, so this runs again when that ends.
-    private func settle() {
-        guard hasTakenScreen, !isMoving, let window else { return }
-        guard window.styleMask.contains(.fullScreen) != isOpen else {
-            if !isOpen { hasTakenScreen = false }
-            return
-        }
-        // From the request on, not from the first notice: that one comes a moment later, and the player can be closed before it.
-        isMoving = true
-        requests += 1
-        let request = requests
-        window.toggleFullScreen(nil)
-        // macOS sends no notice when it refuses. Then the next click must work again.
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            if let self, requests == request { isMoving = false }
-        }
-    }
-
-    /// macOS also ignores a request made while it sends the notice, so this waits a moment.
-    private func arrive() {
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(200))
-            self?.isMoving = false
-            self?.settle()
-        }
-    }
-
-    private func watch(_ window: NSWindow) {
-        guard self.window !== window else { return }
-        observers.forEach(NotificationCenter.default.removeObserver)
-        self.window = window
-        func on(_ name: Notification.Name, _ action: @escaping @MainActor (FullPlayer) -> Void) -> any NSObjectProtocol {
-            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { if let self { action(self) } }
-            }
-        }
-        observers = [
-            on(NSWindow.willEnterFullScreenNotification) { $0.isMoving = true },
-            on(NSWindow.didEnterFullScreenNotification) { $0.arrive() },
-            // Also when the person leaves full screen in another way, like the green button.
-            on(NSWindow.willExitFullScreenNotification) { $0.isMoving = true; $0.isOpen = false },
-            on(NSWindow.didExitFullScreenNotification) { $0.arrive() },
-        ]
-    }
+    func open() { isOpen = true }
+    func close() { isOpen = false }
 }
 
 extension AppModel {
     /// Only for one song. The pair on the Practice page stays in the small player.
-    var canFillScreen: Bool { player.track != nil && !playerShowsPair }
+    var canFillWindow: Bool { player.track != nil && !playerShowsPair }
 
     func toggleFullPlayer() {
-        if fullPlayer.isOpen { fullPlayer.close() } else if canFillScreen { fullPlayer.open() }
+        if fullPlayer.isOpen { fullPlayer.close() } else if canFillWindow { fullPlayer.open() }
     }
 }
 
-/// The song that plays, on the whole screen: its cover, its name, where it is, and the song itself as a wave behind them.
+/// The song that plays, over the whole window: its cover, its name, where it is, and the song itself as a wave behind them.
 struct FullPlayerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
-    /// The mouse has not moved for a while, so the buttons go.
-    @State private var isResting = false
-    @State private var lastMove = 0
-    @State private var mouse = CGPoint.zero
-    private static let patience = Duration.seconds(3)
 
     var body: some View {
         if let track = model.player.track {
@@ -117,40 +38,23 @@ struct FullPlayerView: View {
                     }
                     .lineLimit(1).padding(.top, Space.section)
                     SeekLine(player: model.player).padding(.top, Space.xxl)
-                    controls.padding(.top, Space.lg).opacity(hides ? 0 : 1)
+                    controls.padding(.top, Space.lg)
                 }
                 .frame(width: column)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            // The window can still be moved by its top.
+            .overlay(alignment: .top) { WindowHandle().frame(height: Shell.barHeight) }
             .overlay(alignment: .topTrailing) {
                 Button("Minimize Player", systemImage: "arrow.down.right.and.arrow.up.left") { model.fullPlayer.close() }
                     .buttonStyle(RoundButton(size: 44)).keyboardShortcut(.cancelAction)
                     .help("Go back to the page (Esc)")
-                    .padding(Space.xxl).opacity(hides ? 0 : 1)
+                    .padding(Space.xxl)
             }
-            .animation(still ? nil : Light.fade, value: hides)
             .background { Room() }
-            .contentShape(.rect)
-            .onContinuousHover { phase in
-                // The same place again is not a move: macOS also reports the mouse when the views under it change.
-                if case .active(let place) = phase, place != mouse { mouse = place; wake() }
-            }
-            .task(id: [lastMove, model.player.playing ? 1 : 0]) {
-                try? await Task.sleep(for: Self.patience)
-                guard !Task.isCancelled, model.player.playing, !isSpoken else { return }
-                isResting = true
-                NSCursor.setHiddenUntilMouseMoves(true)
-            }
             .noInitialFocus()
             .accessibilityElement(children: .contain).accessibilityLabel("Player")
         }
-    }
-
-    private var hides: Bool { isResting && model.player.playing }
-
-    private func wake() {
-        isResting = false
-        lastMove += 1
     }
 
     /// Almost half the height, on the grid.

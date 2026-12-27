@@ -41,14 +41,14 @@ struct ContentView: View {
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top).clipped()
                 }
                 .background { Room() }
-                // Behind the full screen player nothing can be clicked or read out.
+                // Behind the full player nothing can be clicked or read out.
                 .allowsHitTesting(!model.fullPlayer.isOpen).accessibilityHidden(model.fullPlayer.isOpen)
                 .overlay { ZStack { if model.fullPlayer.isOpen { FullPlayerView().transition(.opacity) } }.animation(Light.quick, value: model.fullPlayer.isOpen) }
                 .ignoresSafeArea()
                 // A command that leads to another place, or the end of the song's stay, brings the page back.
                 .onChange(of: model.sidebar) { model.fullPlayer.close() }
                 .onChange(of: model.crateSearchRequest) { model.fullPlayer.close() }
-                .onChange(of: model.canFillScreen) { if !model.canFillScreen { model.fullPlayer.close() } }
+                .onChange(of: model.canFillWindow) { if !model.canFillWindow { model.fullPlayer.close() } }
                 .sheet(item: $model.editingTrack) { TrackEditor(track: $0).sheetLook() }
                 .sheet(isPresented: $model.showsWatchedFolders) { WatchedFoldersSheet().sheetLook() }
                 .sheet(isPresented: $model.showsBatchEditor) { BatchEditor().sheetLook() }
