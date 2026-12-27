@@ -15,22 +15,20 @@ struct SaveNotice: Equatable, Identifiable {
 
 /// Where downloads go, and moving them somewhere else.
 extension AppModel {
-    /// The folders to offer: the ones used last, then the ones in the main music folder.
+    /// The folders used last, newest first. The menus offer them when there are no Watched Folders.
     var recentFolders: [URL] {
         FolderList.adding(saveFolder.path, to: Preferences.recentFolders)
             .filter { $0 == FolderList.clean(saveFolder.path) || FileManager.default.fileExists(atPath: $0) }
             .map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
-    /// The main music folder and the folders in it that are not in the recent ones.
-    var musicFolders: (name: String, folders: [URL])? {
-        guard let root = watched?.root else { return nil }
-        let main = URL(fileURLWithPath: root, isDirectory: true), recent = Set(recentFolders.map { FolderList.clean($0.path) })
-        let inside = ((try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])) ?? [])
-            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        let folders = ([main] + inside).filter { !recent.contains(FolderList.clean($0.path)) }
-        return folders.isEmpty ? nil : (main.lastPathComponent, folders)
+    /// The ticked folders of Watched Folders, as Finder has them now. The main folder itself when nothing in it is ticked.
+    /// Empty without Watched Folders.
+    var watchedChoices: [URL] {
+        guard let watched else { return [] }
+        let main = URL(fileURLWithPath: watched.root, isDirectory: true)
+        let names = watched.ticked(of: Self.folderNames(in: watched.root), hasLooseSongs: false)
+        return names.isEmpty ? [main] : names.map { main.appending(path: $0, directoryHint: .isDirectory) }
     }
 
     func pickFolder(message: String) -> URL? {
@@ -139,7 +137,8 @@ extension AppModel {
     }
 }
 
-/// The folders to choose from, for menus.
+/// The folders to choose from, for menus: the Watched Folders and nothing else, as the user asked.
+/// Without Watched Folders, the ones used last and any other.
 struct FolderChoices: View {
     @Environment(AppModel.self) private var model
     let current: URL?
@@ -147,14 +146,12 @@ struct FolderChoices: View {
     let pick: (URL) -> Void
 
     var body: some View {
-        let recent = model.recentFolders, music = model.musicFolders
-        let all = (recent + (music?.folders ?? [])).map(\.path)
-        Section("Recent") { ForEach(recent, id: \.path) { row($0, all) } }
-        if let music {
-            Section("In “\(music.name)”") { ForEach(music.folders, id: \.path) { row($0, all) } }
+        let watched = model.watchedChoices, folders = watched.isEmpty ? model.recentFolders : watched
+        ForEach(folders, id: \.path) { row($0, folders.map(\.path)) }
+        if watched.isEmpty {
+            Divider()
+            Button("Choose Other Folder…") { if let url = model.pickFolder(message: message) { pick(url) } }
         }
-        Divider()
-        Button("Choose Other Folder…") { if let url = model.pickFolder(message: message) { pick(url) } }
     }
 
     private func row(_ folder: URL, _ all: [String]) -> some View {

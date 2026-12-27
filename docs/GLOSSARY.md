@@ -37,7 +37,7 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Pause Queue / Resume Queue | Holds every Download, then continues them | Stop, Suspend |
 | Retry Failed | Queues again only the items of a Batch that failed | Retry All |
 | Check for Update | Ask whether a newer Downloader exists | Refresh, Upgrade |
-| Save to | The menu that picks the Save folder for every new Download | Output, Destination |
+| Save to | The menu that picks the Save folder for every new Download, from the Watched Folders | Output, Destination |
 | Move To | Puts one Download, running or finished, in another folder | Relocate |
 | Crate | Your DJ library of tracks with BPM and key | Library, collection |
 | Watched Folders | The main music folder and the subfolders ticked in it; new songs there join the Crate | tracked, monitored, synced folders |

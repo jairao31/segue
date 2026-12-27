@@ -1346,6 +1346,7 @@ enum SelfTest {
 
         rename("Main/Practice", "Main/Rehearsal")
         await settle()
+        check("Save to offers the ticked folders and no other", model.watchedChoices.map(\.lastPathComponent) == ["deep house", "Melodic", "Random"], "\(model.watchedChoices.map(\.lastPathComponent))")
         check("an unticked folder stays unticked under its new name", model.watched?.skipped == ["Rehearsal"] && titles() == all, "\(model.watched?.skipped ?? []) \(titles())")
 
         // Save to, and a download that is on its way.
@@ -1395,6 +1396,7 @@ enum SelfTest {
         model.problem = nil
 
         model.setWatched(nil)
+        check("without Watched Folders, Save to offers the folders used last", model.watchedChoices.isEmpty && !model.recentFolders.isEmpty)
         model.saveFolderMoved(to: saveBefore)
         Preferences.recentFolders = recent
         for track in inside() { model.removeFromCrate(track) }

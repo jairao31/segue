@@ -781,7 +781,7 @@ Acceptance:
 - [snap] "Save to" sits beside Format. The message fits above the player, also in a small window.
 UX:
 - Flow: Download anywhere -> "Saving “x” to House" for 8 seconds -> nothing to do, or Change Folder -> pick -> "Moved “x” to House". The message stays while the pointer is on it
-- Surface: a message over the bottom of the page, never a question. "Save to" is a menu: recent folders, folders in the main music folder, Choose Other Folder… (Control-Command-O)
+- Surface: a message over the bottom of the page, never a question. "Save to" is a menu with the ticked Watched Folders and nothing else. Any other folder: File > Choose Save Folder… (Control-Command-O). Without Watched Folders the menu has recent folders and Choose Other Folder…
 - States: "Unable to move the file to “x”. Check that you can write to that folder."
 - Words: "Save to", "Change Folder", "Move To" on a download (Control-Command-M), "Queued for House", "Done · 8.3 MB · in House"
 Status: done
