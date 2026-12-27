@@ -993,6 +993,17 @@ Acceptance:
 - [manual] Reading a song takes about 0.05 seconds longer.
 Status: done
 
+### S-087 See the beat you hear
+As the user, I see at a glance that the moving wave is the song I hear: each kick and each drop hits when I hear it.
+Screens: name-live, full-player
+Acceptance:
+- [snap] In the logo the brightest bar, right after the name, is what you hear. The next beats come in from the right, and heard ones go away behind the name.
+- [snap] In the Full Player the bars touch the cover as you hear them and come out on its other side.
+- [self] A bar stands on every kick, and it is taller than the bar after it.
+- [self] The wave and the player's line jump on a kick and rest before it.
+- [manual] Checked on 60 songs: of the 54 with a clear kick, the bars were within 0.04 seconds of it in 49 near the start and 51 near the end.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

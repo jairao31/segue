@@ -2,8 +2,8 @@ import QuartzCore
 import SwiftUI
 import SegueKit
 
-/// The song behind the full player. It comes in from the right and is faint once you have heard it.
-/// It keeps clear of the column in the middle, where the cover and the words are.
+/// The song behind the full player. Its beats come in from the right and touch the cover as you hear them, where they are brightest.
+/// Then they come out on the other side, faint. The whole wave jumps on each kick, so a drop looks like a drop.
 struct FullWave: View {
     @Environment(\.accessibilityReduceMotion) private var still
     let player: Monitor
@@ -34,12 +34,12 @@ private struct Wave: NSViewRepresentable {
 }
 
 private final class FullWaveView: NSView {
-    /// Seconds of the song in each bar, and the distance between two bars.
-    private static let slice = 0.2, step: CGFloat = 20, thickness: CGFloat = 10
-    /// How strong the bars are before and after you hear them.
-    private static let ahead: CGFloat = 0.45, heard: CGFloat = 0.2
+    /// The distance between two bars. `Envelope.steps` has their time.
+    private static let step: CGFloat = 20, thickness: CGFloat = 10
+    /// How strong the bars are when you hear them, before, just after, and later.
+    private static let now: CGFloat = 1, ahead: CGFloat = 0.45, after: CGFloat = 0.5, heard: CGFloat = 0.2
     /// The loudest bar, as a part of the height. It ends just under the top of the window.
-    private static let tallest: CGFloat = 0.6
+    private static let tallest: CGFloat = 0.44
     /// How much of the wave is left when the song rests, and how fast it goes there.
     private static let rest: CGFloat = 0.1, settle = 0.35
 
@@ -70,7 +70,7 @@ private final class FullWaveView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func show(column: CGFloat, isPlaying: Bool, still: Bool, colors: [NSColor]) {
-        if self.column != column { self.column = column; needsLayout = true }
+        if self.column != column { self.column = column; needsLayout = true; drawn = nil }
         self.isPlaying = isPlaying
         self.still = still
         self.colors = colors
@@ -85,10 +85,11 @@ private final class FullWaveView: NSView {
         quietly {
             fade.frame = bounds
             let width = max(1, bounds.width), middle = width / 2, clear = column / 2 + 8
-            // The bars fade at the edges of the screen and beside the column.
-            let soft = max(1, min(72, (middle - clear) / 3)), edge = max(1, min(320, (middle - clear) / 2))
-            let stops: [(CGFloat, CGFloat)] = [(0, 0), (edge, Self.heard), (middle - clear - soft, Self.heard), (middle - clear, 0),
-                                               (middle + clear, 0), (middle + clear + soft, Self.ahead), (width - edge, Self.ahead), (width, 0)]
+            // The bars fade at the edges of the screen, and stop at the column.
+            let soft = max(4, min(120, (middle - clear) / 3)), edge = max(1, min(320, (middle - clear) / 2))
+            let stops: [(CGFloat, CGFloat)] = [(0, 0), (edge, Self.heard), (middle - clear - soft, Self.heard), (middle - clear - 2, Self.after), (middle - clear, 0),
+                                               (middle + clear, 0), (middle + clear + 2, Self.now), (middle + clear + soft / 4, Self.now),
+                                               (middle + clear + soft, Self.ahead), (width - edge, Self.ahead), (width, 0)]
             fade.locations = stops.map { NSNumber(value: Double($0.0 / width)) }
             fade.colors = stops.map { NSColor.black.withAlphaComponent($0.1).cgColor }
         }
@@ -137,25 +138,26 @@ private final class FullWaveView: NSView {
 
     private func draw() {
         guard let wave = player.wave, bounds.width > 0 else { quietly { bands.forEach { $0.path = nil } }; drawn = nil; return }
-        let time = player.now, first = (time / Self.slice).rounded(.down)
+        let time = player.now, steps = wave.steps, place = (time - steps.start) / steps.length, first = place.rounded(.down)
         quietly {
-            bars.position = CGPoint(x: bounds.midX - CGFloat(time / Self.slice - first) * Self.step, y: bounds.midY)
+            bars.position = CGPoint(x: bounds.midX - CGFloat(place - first) * Self.step, y: bounds.midY)
+            bars.setAffineTransform(CGAffineTransform(scaleX: 1, y: 0.8 + 0.3 * wave.kick(at: time) * amount))
             guard drawn?.first != first || drawn?.amount != amount || drawn?.size != bounds.size else { return }
-            let paths = [CGMutablePath(), CGMutablePath(), CGMutablePath()], count = Int(bounds.width / 2 / Self.step) + 2, length = player.duration
-            @MainActor func level(_ time: Double) -> SIMD3<Double> { wave.bandPulse(at: time, of: length) }
+            let paths = [CGMutablePath(), CGMutablePath(), CGMutablePath()]
+            // The column hides no part of the song: a bar goes in on its right as it comes out on its left.
+            let side = column / 2 + 8 + Self.thickness, count = max(1, Int((bounds.width / 2 - side) / Self.step) + 2)
             for i in -count...count {
-                let moment = (first + Double(i)) * Self.slice
-                guard moment >= 0, moment <= length else { continue }
-                // Calm: each bar takes a little of its neighbours.
-                let near = level(moment - Self.slice / 2) + level(moment + Self.slice / 2)
-                let ends = level(moment - Self.slice) + level(moment + Self.slice)
-                let loud = (ends + 2 * near + 2 * level(moment)) / 8
+                let moment = steps.start + (first + Double(i)) * steps.length
+                guard moment >= -steps.length, moment <= player.duration else { continue }
+                let loud = wave.bar(at: moment, length: steps.length)
                 for (band, path) in paths.enumerated() {
                     // The lows are always there, at least as a dot. The others need room for their round ends.
                     let height = (band == 0 ? 12 : 0) + bounds.height * Self.tallest * CGFloat(loud[band]) * amount
                     guard height >= Self.thickness else { continue }
-                    path.addRoundedRect(in: CGRect(x: CGFloat(i) * Self.step - Self.thickness / 2, y: -height / 2, width: Self.thickness, height: height),
-                                        cornerWidth: Self.thickness / 2, cornerHeight: Self.thickness / 2)
+                    for x in [i >= -1 ? side : nil, i <= 1 ? -side : nil].compactMap(\.self) {
+                        path.addRoundedRect(in: CGRect(x: x + CGFloat(i) * Self.step - Self.thickness / 2, y: -height / 2, width: Self.thickness, height: height),
+                                            cornerWidth: Self.thickness / 2, cornerHeight: Self.thickness / 2)
+                    }
                 }
             }
             for (band, path) in zip(bands, paths) { band.path = path }

@@ -2,8 +2,8 @@ import QuartzCore
 import SwiftUI
 import SegueKit
 
-/// The name in the sidebar. While a song plays the wheel turns, the beat rings it, and the next seconds of the song
-/// run through behind it, faint at the letters and clear after them. It rests when the song does, and stays still with Reduce Motion.
+/// The name in the sidebar. While a song plays the wheel turns, the beat rings it, and the song runs by: the next beats come in
+/// from the right, are brightest at the last letter when you hear them, and go away behind the name. The wave jumps on each kick. It rests when the song does, and stays still with Reduce Motion.
 struct LiveWordmark: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
@@ -53,12 +53,12 @@ private final class LiveWheelView: NSView {
     /// How far the drawing goes past the name on every side, on the wordmark's canvas.
     static let reach: CGFloat = 40
     private static let hub = CGPoint(x: WordmarkShape.wheel.midX, y: WordmarkShape.wheel.midY)
-    /// The bars behind the name: seconds of the song in each, the distance between them, and the space they cross.
-    private static let slice = 0.16, step: CGFloat = 17
+    /// The bars: the distance between them, where you hear them, and the space they cross.
+    private static let step: CGFloat = 17, now: CGFloat = 546
     private static let from = WordmarkShape.nameStart - 8, to = WordmarkShape.size.width + reach
     private static let settle = 0.12
     /// How strong the bars are along the way, so the name stays clear: faint behind it, full after its last letter.
-    private static let strength: [(at: CGFloat, alpha: CGFloat)] = [(from, 0), (from + 16, 0.2), (516, 0.2), (580, 1), (650, 1), (to, 0)]
+    private static let strength: [(at: CGFloat, alpha: CGFloat)] = [(from, 0), (from + 16, 0.2), (512, 0.2), (now - 10, 1), (now + 10, 1), (now + 60, 0.7), (670, 0.55), (to, 0)]
     /// One turn, like a record at 33 turns a minute.
     private static let turn = 1.8
 
@@ -73,7 +73,6 @@ private final class LiveWheelView: NSView {
     private var drawn: (first: Double, amount: CGFloat)?
     /// The song that fades out after it was closed.
     private var wave: Envelope?
-    private var length = 0.0
     /// A song from YouTube tells its time only five times a second. The wheel turns on from the last one.
     private var heard = (time: 0.0, at: CACurrentMediaTime())
 
@@ -168,7 +167,7 @@ private final class LiveWheelView: NSView {
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        if let now = player.wave { wave = now; length = player.duration }
+        if let now = player.wave { wave = now }
         let goal: CGFloat = player.playing && player.wave != nil ? 1 : 0
         amount += (goal - amount) * min(1, (link.targetTimestamp - link.timestamp) / Self.settle)
         if abs(goal - amount) < 0.01 { amount = goal }
@@ -181,15 +180,16 @@ private final class LiveWheelView: NSView {
         quietly {
             arm.setAffineTransform(CGAffineTransform(rotationAngle: time.truncatingRemainder(dividingBy: Self.turn) / Self.turn * 2 * .pi))
             ring.opacity = Float(amount)
-            strip.opacity = Float(amount)
             guard amount > 0, let wave else { return }
             // While a song closes, its bars go down where they are.
             guard player.track != nil else { return }
             ring.path = beat(wave, time)
-            let first = (time / Self.slice).rounded(.down)
-            bars.position = CGPoint(x: -CGFloat(time / Self.slice - first) * Self.step, y: Self.reach)
+            let steps = wave.steps, place = (time - steps.start) / steps.length, first = place.rounded(.down), kick = wave.kick(at: time)
+            bars.position = CGPoint(x: Self.now - Self.from - CGFloat(place - first) * Self.step, y: Self.reach + Self.hub.y)
+            bars.setAffineTransform(CGAffineTransform(scaleX: 1, y: 0.75 + 0.35 * kick))
+            strip.opacity = Float(amount * (0.75 + 0.25 * kick))
             if drawn?.first != first || drawn?.amount != amount {
-                for (band, path) in zip(bands, song(wave, first)) { band.path = path }
+                for (band, path) in zip(bands, song(wave, steps.start + first * steps.length, steps.length)) { band.path = path }
                 drawn = (first, amount)
             }
         }
@@ -203,30 +203,28 @@ private final class LiveWheelView: NSView {
         return heard.time + min(1, now - heard.at)
     }
 
-    private func level(_ wave: Envelope, _ time: Double) -> CGFloat { wave.pulse(at: time, of: length) }
-
     /// The beat starts at the top of the wheel and runs down both sides.
     private func beat(_ wave: Envelope, _ time: Double) -> CGPath {
         let count = 40, inner: CGFloat = 70, path = CGMutablePath()
         for i in 0..<count {
             let away = Double(min(i, count - i)), angle = CGFloat(i) / CGFloat(count) * 2 * .pi - .pi / 2
-            let outer = inner + 1 + 20 * level(wave, time - away * 0.03) * amount
+            let outer = inner + 1 + 20 * wave.kick(at: time - away * 0.01) * amount
             path.move(to: CGPoint(x: Self.hub.x + inner * cos(angle), y: Self.hub.y + inner * sin(angle)))
             path.addLine(to: CGPoint(x: Self.hub.x + outer * cos(angle), y: Self.hub.y + outer * sin(angle)))
         }
         return path
     }
 
-    /// The song comes in from the right and reaches the wheel as you hear it.
-    private func song(_ wave: Envelope, _ first: Double) -> [CGPath] {
+    /// The bars around the one that stands at `time`, which you hear at the place `now`.
+    private func song(_ wave: Envelope, _ time: Double, _ length: Double) -> [CGPath] {
         let paths = [CGMutablePath(), CGMutablePath(), CGMutablePath()]
-        for i in 0...Int((Self.to - Self.from) / Self.step) + 1 {
-            let loud = wave.bandPulse(at: (first + Double(i)) * Self.slice, of: length)
+        for i in -Int((Self.now - Self.from) / Self.step)...Int((Self.to - Self.now) / Self.step) + 1 {
+            let loud = wave.bar(at: time + Double(i) * length, length: length)
             for (band, path) in paths.enumerated() {
                 // The lows are always there, at least as a dot. The others need room for their round ends.
                 let height = (band == 0 ? 8 : 0) + 124 * CGFloat(loud[band]) * amount
                 guard height >= 8 else { continue }
-                path.addRoundedRect(in: CGRect(x: CGFloat(i) * Self.step, y: Self.hub.y - height / 2, width: 8, height: height), cornerWidth: 4, cornerHeight: 4)
+                path.addRoundedRect(in: CGRect(x: CGFloat(i) * Self.step - 4, y: -height / 2, width: 8, height: height), cornerWidth: 4, cornerHeight: 4)
             }
         }
         return paths
@@ -241,28 +239,5 @@ extension Envelope {
         let place = time / length * Double(loudness.count - 1), low = Int(place), part = Float(place - Double(low))
         let loud = loudness[low] * (1 - part) + loudness[min(low + 1, loudness.count - 1)] * part
         return min(1, pow(CGFloat(loud / fullest) * 0.8, 1.6))
-    }
-
-    /// The same for the lows, mids and highs.
-    func bandPulse(at time: Double, of length: Double) -> SIMD3<Double> {
-        guard time >= 0, time < length, fullestBand > 0 else { return .zero }
-        return (bands.between(time / length * Double(bands.count - 1)) / fullestBand * 0.8).steeper(1.6)
-    }
-}
-
-extension [SIMD3<Float>] {
-    /// The value between two steps of the list.
-    func between(_ place: Double) -> SIMD3<Float> {
-        let low = Int(place), part = Float(place - Double(low))
-        return self[low] * (1 - part) + self[Swift.min(low + 1, count - 1)] * part
-    }
-}
-
-extension SIMD3<Float> {
-    /// Makes the difference between quiet and loud larger, up to 1. The bands keep their size against each other.
-    func steeper(_ power: Double) -> SIMD3<Double> {
-        let top = Double(self.max())
-        guard top > 0 else { return .zero }
-        return SIMD3<Double>(self) * (Swift.min(1, pow(top, power)) / top)
     }
 }

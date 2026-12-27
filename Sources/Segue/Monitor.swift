@@ -11,15 +11,23 @@ nonisolated struct Envelope: Sendable {
     /// The loudest stretch of about a second, which is lower than one loud beat. A whole song is drawn against this one.
     var fullest: Float = 0
     static let parts = 2880
-    /// The same for the lows, mids and highs apart. All three are drawn against the strongest of them.
-    var bands = [SIMD3<Float>](repeating: .zero, count: parts)
-    var loudestBand: Float = 0
+    /// The lows, mids and highs, fifty times a second whatever the length, so a beat stays a beat in a long song too.
+    var moments: [SIMD3<Float>] = []
+    static let perSecond = 50.0
+    /// The strongest band of the loudest second, for a whole song, and of a strong beat, for a moving wave.
     var fullestBand: Float = 0
+    var strong: Float = 0
+    /// What comes in new at each moment, mostly kicks, from 0 to 1.
+    var hits: [Float] = []
+    /// From the beat lines to where the kicks really are, in seconds.
+    var beatShift = 0.0
     var peak: Float = 0
     var rms: Double = 0
     var structure: TrackStructure?
     /// Longer than this is a recorded set, which has many tempos.
     static let longestTrack = 15.0 * 60
+
+    func average(_ range: Range<Int>) -> SIMD3<Float> { moments[range].reduce(.zero, +) / Float(max(1, range.count)) }
 
     static func read(_ url: URL, bpm: Double? = nil) throws -> Envelope {
         let file = try AVAudioFile(forReading: url)
@@ -36,7 +44,7 @@ nonisolated struct Envelope: Sendable {
         let wantsBeats = bpm != nil && Double(length) / rate <= longestTrack
         var mono: [Float] = [], piece: [Float] = []
         var splitter = BandSplitter(rate: rate / Double(step))
-        var bandPower = [SIMD3<Double>](repeating: .zero, count: parts), bandCounts = [Int](repeating: 0, count: parts)
+        var bandPower = [SIMD3<Double>](repeating: .zero, count: Int(Double(length) / rate * perSecond) + 1), bandCounts = bandPower.map { _ in 0 }
         if wantsBeats { mono.reserveCapacity(Int(length) / step + 1) }
         while file.framePosition < length {
             try Task.checkCancellation()
@@ -51,9 +59,9 @@ nonisolated struct Envelope: Sendable {
             }
             if wantsBeats { mono += piece }
             splitter.add(piece, to: &bandPower) { index in
-                let part = min(parts - 1, Int((start + Int64(index * step)) * Int64(parts) / length))
-                bandCounts[part] += 1
-                return part
+                let moment = min(bandCounts.count - 1, Int(Double(start + Int64(index * step)) / rate * perSecond))
+                bandCounts[moment] += 1
+                return moment
             }
             for c in 0..<channels {
                 for i in 0..<Int(buffer.frameLength) {
@@ -71,11 +79,13 @@ nonisolated struct Envelope: Sendable {
         result.loudest = result.loudness.max() ?? 0
         let stretch = 12
         result.fullest = stride(from: 0, to: parts, by: stretch).map { result.loudness[$0..<$0 + stretch].reduce(0, +) / Float(stretch) }.max() ?? 0
-        for i in 0..<parts where bandCounts[i] > 0 { result.bands[i] = SIMD3<Float>((bandPower[i] / Double(bandCounts[i])).squareRoot()) }
-        result.loudestBand = result.bands.map { $0.max() }.max() ?? 0
-        result.fullestBand = stride(from: 0, to: parts, by: stretch).map { (result.bands[$0..<$0 + stretch].reduce(.zero, +) / Float(stretch)).max() }.max() ?? 0
+        result.moments = zip(bandPower, bandCounts).map { SIMD3<Float>(($0 / Double(max(1, $1))).squareRoot()) }
+        let second = Int(perSecond), most = result.moments.map { $0.max() }.sorted()
+        result.strong = most[Int(Double(most.count - 1) * 0.98)]
+        result.fullestBand = stride(from: 0, to: result.moments.count, by: second).map { result.average($0..<min(result.moments.count, $0 + second)).max() }.max() ?? 0
         result.rms = sqrt(sum / Double(max(1,count)))
         if wantsBeats, let bpm { result.structure = TrackStructure.find(mono, rate: rate / Double(step), bpm: bpm) }
+        result.findHits()
         return result
     }
 }
@@ -523,13 +533,11 @@ enum WaveDrawing {
     }
 
     /// The same for the lows, mids and highs. How they compare stays as it is in the song.
-    static func bands(_ wave: Envelope?, at time: Double, over seconds: Double = 0, of length: Double) -> SIMD3<Double> {
-        guard let wave, wave.loudestBand > 0 else { return .zero }
-        let last = wave.bands.count - 1, scale = Double(last) / max(0.01, length)
-        let place = min(1, max(0, time / max(0.01, length))) * Double(last)
-        let low = Int(place), high = min(last, Int(place + seconds * scale))
-        let value = high > low + 1 ? wave.bands[low..<high].reduce(.zero, +) / Float(high - low) : wave.bands.between(place)
-        return high - low > 4 ? (value / wave.fullestBand).steeper(1.4) : (value / wave.loudestBand).steeper(1)
+    static func bands(_ wave: Envelope?, at time: Double, over seconds: Double) -> SIMD3<Double> {
+        guard let wave, wave.fullestBand > 0 else { return .zero }
+        let last = wave.moments.count - 1, first = min(last, max(0, Int(time * Envelope.perSecond)))
+        let end = min(last, max(first, Int((time + seconds) * Envelope.perSecond) - 1))
+        return (wave.average(first..<end + 1) / wave.fullestBand).steeper(1.4)
     }
 
     /// A waveform centered on `middle`. `value` gives the bands at a place, or nil where there is no song.
@@ -587,6 +595,7 @@ enum WaveDrawing {
 
 /// A whole song's waveform. The drawing stays; only the lit part and the line move with the time.
 private struct SongWave: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     let wave: Envelope?
     let duration: Double
     let key: CamelotKey?
@@ -601,7 +610,7 @@ private struct SongWave: View {
             Canvas { ctx, size in WaveDrawing.marks(ctx, size: size, wave: wave, duration: duration, cues: cues, mix: mix, key: key) }
             bars.opacity(player == nil ? 1 : 0.4)
             if let player { bars.mask { Head(player: player, duration: duration, isMask: true) } }
-            if let player { Head(player: player, duration: duration, isMask: false) }
+            if let player { Head(player: player, duration: duration, isMask: false, beat: isDeck || still ? nil : wave) }
         }
     }
 
@@ -612,7 +621,7 @@ private struct SongWave: View {
             if isDeck {
                 WaveDrawing.deck(ctx, from: 0, to: size.width, middle: middle, reach: middle - 4, key: key) { WaveDrawing.sample(wave, at: time($0), over: bar, of: duration) }
             } else {
-                WaveDrawing.bands(ctx, from: 0, to: size.width, middle: middle, reach: middle - 4, key: key) { WaveDrawing.bands(wave, at: time($0), over: bar, of: duration) }
+                WaveDrawing.bands(ctx, from: 0, to: size.width, middle: middle, reach: middle - 4, key: key) { WaveDrawing.bands(wave, at: time($0), over: bar) }
             }
         }
     }
@@ -621,11 +630,18 @@ private struct SongWave: View {
         let player: Monitor
         let duration: Double
         let isMask: Bool
+        /// The line stretches on each kick of this song.
+        var beat: Envelope?
         var body: some View {
             GeometryReader { proxy in
                 let x = proxy.size.width * min(1, player.time / max(0.01, duration))
                 if isMask { Rectangle().frame(width: x) }
-                else { Capsule().fill(.primary).frame(width: 2).offset(x: max(0, x - 1)) } // grid: ok the playhead follows the time
+                else {
+                    let kick = player.playing ? beat?.kick(at: player.time) : nil
+                    // The primary color turns gray on the player's glass, so the line has the shade of the highs.
+                    Capsule().fill(CamelotColor.wave(player.track?.key)[2]).frame(width: 2 + 2 * (kick ?? 0)).scaleEffect(y: 0.6 + 0.4 * (kick ?? 1))
+                        .frame(width: 4).offset(x: max(0, x - 2)) // grid: ok the playhead follows the time and the beat
+                }
             }.allowsHitTesting(false)
         }
     }

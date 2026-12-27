@@ -837,10 +837,24 @@ enum SelfTest {
             let loud = WaveDrawing.sample(wave, at: 0.1, over: 0.3, of: 1), quiet = WaveDrawing.sample(wave, at: 0.6, over: 0.3, of: 1)
             check("a quiet part is drawn lower than a loud one, even with a loud click in it", loud > 0.9 && quiet < 0.3, "\(loud) \(quiet)")
             // S-086 lows, mids and highs
-            let bands = WaveDrawing.bands(wave, at: 0.1, over: 0.3, of: 1), soft = WaveDrawing.bands(wave, at: 0.6, over: 0.3, of: 1)
+            let bands = WaveDrawing.bands(wave, at: 0.1, over: 0.3), soft = WaveDrawing.bands(wave, at: 0.6, over: 0.3)
             check("the bands of a quiet part are lower too, and none goes past the top", bands.max() > 0.8 && bands.max() <= 1 && soft.max() < 0.3, "\(bands) \(soft)")
-            check("the logo's wave rests outside the song", wave.map { $0.bandPulse(at: 2, of: 1) == .zero && $0.bandPulse(at: 0.1, of: 1).max() > 0 } == true)
             try? FileManager.default.removeItem(at: shape)
+
+            // S-087 the moving waves hit when the song does
+            let beats = URL(fileURLWithPath: "/tmp/Segue-beats-test.wav")
+            try? writeKicks(to: beats, bpm: 120, seconds: 70)
+            if let wave = try? Envelope.read(beats, bpm: 120), wave.structure != nil {
+                let (start, step) = wave.steps
+                let kicks = (30..<60).map { 0.1 + Double($0) * 0.5 }
+                let away = kicks.map { abs((($0 - start) / step).rounded() * step + start - $0) }.max() ?? 1
+                check("a bar stands on every kick", away < 0.03, "\(away)")
+                check("the bar of a kick is taller than the one after it", kicks.allSatisfy { wave.bar(at: $0, length: step).max() > 1.5 * wave.bar(at: $0 + step, length: step).max() })
+                let on = kicks.map { wave.kick(at: $0 + 0.04) }.sorted()[15], before = kicks.map { wave.kick(at: $0 - 0.04) }.sorted()[15]
+                check("the wave jumps on the kick and rests before it", on > 0.5 && before < on / 2, "\(on) \(before)")
+                check("the wave rests outside the song", wave.kick(at: -1) == 0 && wave.kick(at: 1e6) == 0 && wave.bar(at: 1e6, length: step) == .zero)
+            } else { check("a song with beats for the moving waves", false) }
+            try? FileManager.default.removeItem(at: beats)
 
             // S-078 the heart beats with the song
             if let wave {
@@ -1338,6 +1352,19 @@ enum SelfTest {
         guard let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: 44_100), let data = buffer.floatChannelData else { throw CocoaError(.fileWriteUnknown) }
         buffer.frameLength = buffer.frameCapacity
         for i in 0..<44_100 { data[0][i] = i == 33_000 ? 1 : Float(sin(Double(i) * 0.05)) * (i < 22_050 ? 0.9 : 0.2) }
+        try audio.write(from: buffer)
+    }
+
+    /// A kick on every beat, from a tenth of a second on, over a soft bass that never stops.
+    private static func writeKicks(to url: URL, bpm: Double, seconds: Int) throws {
+        try? FileManager.default.removeItem(at: url)
+        let audio = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(44_100 * seconds)), let data = buffer.floatChannelData else { throw CocoaError(.fileWriteUnknown) }
+        buffer.frameLength = buffer.frameCapacity
+        for i in 0..<Int(buffer.frameLength) {
+            let time = Double(i) / 44_100, since = (time - 0.1 + 60 / bpm).truncatingRemainder(dividingBy: 60 / bpm)
+            data[0][i] = Float(0.8 * sin(2 * .pi * 60 * since) * exp(-since / 0.06) + 0.1 * sin(2 * .pi * 90 * time))
+        }
         try audio.write(from: buffer)
     }
 
