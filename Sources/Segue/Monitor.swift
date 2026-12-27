@@ -11,6 +11,10 @@ nonisolated struct Envelope: Sendable {
     /// The loudest stretch of about a second, which is lower than one loud beat. A whole song is drawn against this one.
     var fullest: Float = 0
     static let parts = 2880
+    /// The same for the lows, mids and highs apart. All three are drawn against the strongest of them.
+    var bands = [SIMD3<Float>](repeating: .zero, count: parts)
+    var loudestBand: Float = 0
+    var fullestBand: Float = 0
     var peak: Float = 0
     var rms: Double = 0
     var structure: TrackStructure?
@@ -30,19 +34,26 @@ nonisolated struct Envelope: Sendable {
         // Beats need no more than about 22 kHz, so high rates are averaged down.
         let step = max(1, Int((rate / 22_050).rounded()))
         let wantsBeats = bpm != nil && Double(length) / rate <= longestTrack
-        var mono: [Float] = []
+        var mono: [Float] = [], piece: [Float] = []
+        var splitter = BandSplitter(rate: rate / Double(step))
+        var bandPower = [SIMD3<Double>](repeating: .zero, count: parts), bandCounts = [Int](repeating: 0, count: parts)
         if wantsBeats { mono.reserveCapacity(Int(length) / step + 1) }
         while file.framePosition < length {
             try Task.checkCancellation()
             let start = file.framePosition
             try file.read(into: buffer)
             guard buffer.frameLength > 0, let data = buffer.floatChannelData else { break }
-            if wantsBeats {
-                for i in stride(from: 0, to: Int(buffer.frameLength) - step + 1, by: step) {
-                    var sum: Float = 0
-                    for k in 0..<step { for c in 0..<channels { sum += data[c][i + k] } }
-                    mono.append(sum / Float(step * channels))
-                }
+            piece.removeAll(keepingCapacity: true)
+            for i in stride(from: 0, to: Int(buffer.frameLength) - step + 1, by: step) {
+                var sum: Float = 0
+                for k in 0..<step { for c in 0..<channels { sum += data[c][i + k] } }
+                piece.append(sum / Float(step * channels))
+            }
+            if wantsBeats { mono += piece }
+            splitter.add(piece, to: &bandPower) { index in
+                let part = min(parts - 1, Int((start + Int64(index * step)) * Int64(parts) / length))
+                bandCounts[part] += 1
+                return part
             }
             for c in 0..<channels {
                 for i in 0..<Int(buffer.frameLength) {
@@ -60,6 +71,9 @@ nonisolated struct Envelope: Sendable {
         result.loudest = result.loudness.max() ?? 0
         let stretch = 12
         result.fullest = stride(from: 0, to: parts, by: stretch).map { result.loudness[$0..<$0 + stretch].reduce(0, +) / Float(stretch) }.max() ?? 0
+        for i in 0..<parts where bandCounts[i] > 0 { result.bands[i] = SIMD3<Float>((bandPower[i] / Double(bandCounts[i])).squareRoot()) }
+        result.loudestBand = result.bands.map { $0.max() }.max() ?? 0
+        result.fullestBand = stride(from: 0, to: parts, by: stretch).map { (result.bands[$0..<$0 + stretch].reduce(.zero, +) / Float(stretch)).max() }.max() ?? 0
         result.rms = sqrt(sum / Double(max(1,count)))
         if wantsBeats, let bpm { result.structure = TrackStructure.find(mono, rate: rate / Double(step), bpm: bpm) }
         return result
@@ -489,7 +503,7 @@ struct SeamDrawing: View {
     }
 }
 
-/// Draws a waveform in the color of its key: a rich body with a bright core.
+/// Draws a waveform in the color of its key: in three shades for the lows, mids and highs, or on a deck as a rich body with a bright core.
 enum WaveDrawing {
     /// Loudness from 0 to 1 at a moment, or on average over the seconds after it. Quiet parts look clearly lower than loud ones.
     static func sample(_ wave: Envelope?, at time: Double, over seconds: Double = 0, of length: Double) -> CGFloat {
@@ -508,8 +522,35 @@ enum WaveDrawing {
         return high - low > 4 ? min(1, pow(CGFloat(value / wave.fullest), 1.4)) : min(1, CGFloat(value / wave.loudest))
     }
 
-    /// The part of a song in `range`, centered on `middle`. `level` makes it louder or softer along the way.
-    static func bands(_ ctx: GraphicsContext, from: CGFloat, to: CGFloat, middle: CGFloat, reach: CGFloat, key: CamelotKey?, value: (CGFloat) -> CGFloat?) {
+    /// The same for the lows, mids and highs. How they compare stays as it is in the song.
+    static func bands(_ wave: Envelope?, at time: Double, over seconds: Double = 0, of length: Double) -> SIMD3<Double> {
+        guard let wave, wave.loudestBand > 0 else { return .zero }
+        let last = wave.bands.count - 1, scale = Double(last) / max(0.01, length)
+        let place = min(1, max(0, time / max(0.01, length))) * Double(last)
+        let low = Int(place), high = min(last, Int(place + seconds * scale))
+        let value = high > low + 1 ? wave.bands[low..<high].reduce(.zero, +) / Float(high - low) : wave.bands.between(place)
+        return high - low > 4 ? (value / wave.fullestBand).steeper(1.4) : (value / wave.loudestBand).steeper(1)
+    }
+
+    /// A waveform centered on `middle`. `value` gives the bands at a place, or nil where there is no song.
+    static func bands(_ ctx: GraphicsContext, from: CGFloat, to: CGFloat, middle: CGFloat, reach: CGFloat, key: CamelotKey?, value: (CGFloat) -> SIMD3<Double>?) {
+        var lows = Path(), mids = Path(), highs = Path()
+        for x in stride(from: from, to: to, by: 3) {
+            guard let value = value(x) else { continue }
+            func add(_ level: Double, to path: inout Path, atLeast least: CGFloat = 0) {
+                let height = max(least, level * reach)
+                guard height >= 0.5 else { return }
+                path.addRoundedRect(in: CGRect(x: x, y: middle - height, width: 2, height: height * 2), cornerSize: CGSize(width: 1, height: 1))
+            }
+            add(value.x, to: &lows, atLeast: 1)
+            add(value.y, to: &mids)
+            add(value.z, to: &highs)
+        }
+        for (path, color) in zip([lows, mids, highs], CamelotColor.wave(key)) { ctx.fill(path, with: .color(color)) }
+    }
+
+    /// The same on the Practice page, without the bands.
+    static func deck(_ ctx: GraphicsContext, from: CGFloat, to: CGFloat, middle: CGFloat, reach: CGFloat, key: CamelotKey?, value: (CGFloat) -> CGFloat?) {
         var body = Path(), core = Path()
         for x in stride(from: from, to: to, by: 3) {
             guard let value = value(x) else { continue }
@@ -517,7 +558,7 @@ enum WaveDrawing {
             body.addRoundedRect(in: CGRect(x: x, y: middle - height, width: 2, height: height * 2), cornerSize: CGSize(width: 1, height: 1))
             core.addRect(CGRect(x: x, y: middle - height * 0.42, width: 2, height: height * 0.84))
         }
-        let color = CamelotColor.wave(key)
+        let color = CamelotColor.deck(key)
         ctx.fill(body, with: .color(color.body))
         ctx.fill(core, with: .color(color.core))
     }
@@ -551,6 +592,7 @@ private struct SongWave: View {
     let key: CamelotKey?
     var cues: [Double] = []
     var mix: ClosedRange<Double>?
+    var isDeck = false
     /// Nil when another song plays.
     let player: Monitor?
 
@@ -565,8 +607,12 @@ private struct SongWave: View {
 
     private var bars: some View {
         Canvas { ctx, size in
-            WaveDrawing.bands(ctx, from: 0, to: size.width, middle: size.height / 2, reach: size.height / 2 - 4, key: key) {
-                WaveDrawing.sample(wave, at: Double($0 / size.width) * duration, over: duration * 3 / Double(size.width), of: duration)
+            let middle = size.height / 2, bar = duration * 3 / Double(size.width)
+            func time(_ x: CGFloat) -> Double { Double(x / size.width) * duration }
+            if isDeck {
+                WaveDrawing.deck(ctx, from: 0, to: size.width, middle: middle, reach: middle - 4, key: key) { WaveDrawing.sample(wave, at: time($0), over: bar, of: duration) }
+            } else {
+                WaveDrawing.bands(ctx, from: 0, to: size.width, middle: middle, reach: middle - 4, key: key) { WaveDrawing.bands(wave, at: time($0), over: bar, of: duration) }
             }
         }
     }
@@ -612,7 +658,7 @@ struct DeckWave: View {
     var body: some View {
         let playing = model.player.id == track.uuid
         GeometryReader { proxy in
-            SongWave(wave: wave, duration: Double(track.durationSeconds), key: track.key, cues: track.markers, mix: mix, player: playing ? model.player : nil)
+            SongWave(wave: wave, duration: Double(track.durationSeconds), key: track.key, cues: track.markers, mix: mix, isDeck: true, player: playing ? model.player : nil)
                 .contentShape(.rect)
                 .onTapGesture { point in
                     let time = point.x / max(1, proxy.size.width) * Double(track.durationSeconds)
@@ -708,7 +754,7 @@ private struct LaneDrawing: View {
                 ctx.fill(Path(CGRect(x: x(blend.start + blend.length * Double(step) / 4), y: 0, width: 1, height: h)), with: .color(.primary.opacity(step == 0 || step == 4 ? 0.3 : 0.07)))
             }
             for (side, wave, key, middle) in [(Blend.Side.a, a, keyA, h * 0.32), (.b, b, keyB, h * 0.82)] {
-                WaveDrawing.bands(ctx, from: 0, to: w, middle: middle, reach: h * 0.16, key: key) { place in
+                WaveDrawing.deck(ctx, from: 0, to: w, middle: middle, reach: h * 0.16, key: key) { place in
                     let position = range.lowerBound + Double(place / w) * span
                     guard let time = blend.time(side, at: position) else { return nil }
                     return WaveDrawing.sample(wave, at: time, of: side == .a ? blend.aLength : blend.bLength) * blend.level(side, at: position)

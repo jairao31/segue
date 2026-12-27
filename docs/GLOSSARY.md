@@ -50,6 +50,7 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Energy Boost | Advanced move: up two steps (8A to 10A) | key boost |
 | Energy | How hard a Track pushes, 1 (calm) to 10 (peak time), worked out from its sound | intensity, power |
 | Phrase | 8 bars (32 beats); most dance music changes on these lines | section, block |
+| Lows, mids, highs | The kick and bass, the vocals and chords, and the hats and claps of a song. In a waveform each has its own shade of the key color | bands, bass, treble |
 | Mix zone | The shaded part of a waveform where two Tracks overlap | blend area |
 | Songs in a set | The list a DJ set's page gives, each matched with a recording | tracklist, setlist |
 | Practice Pair | Two Tracks with close tempos and compatible keys, for beatmatching practice | exercise, match |

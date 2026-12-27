@@ -17,6 +17,7 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 - **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
 - **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
 - **Key, BPM and energy** for every track, worked out on your Mac.
+- **Lows, mids and highs at a glance.** The player's waveform shows them in three shades of the song's key color.
 - **A player for one song.** Fill the window with the cover and the song's waveform behind it.
 - **Your controller on screen.** Turn the knobs, push the faders and spin the wheels of a DDJ-FLX4, and read what each one does.
 - **Color you can mix by.** Songs and waveforms take the color of their musical key, so keys that go together look alike.
@@ -85,7 +86,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Look**
 - Segue takes the key color of the song that plays, or one accent color you pick.
 - Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
-- The jog wheel in the name turns while a song plays, and the song's waveform runs past the name. Both stay still with Reduce Motion on.
+- The jog wheel in the name turns while a song plays, and the song's waveform runs past, faint behind the name. Both stay still with Reduce Motion on.
 
 ## Explore the app
 

@@ -981,6 +981,18 @@ Acceptance:
 - [manual] Of the keys with a "?", about 6 in 10 differ from rekordbox. Of the others, 8 in 10 are the same.
 Status: done
 
+### S-086 Lows, mids and highs in the waveform
+As the user, I see the lows, mids and highs of a song in three shades of its key color, and the name stays easy to read.
+Screens: crate-playing, full-player, name-live
+Acceptance:
+- [unit] A bass tone, a voice tone and a hat tone each land in their own band.
+- [snap] The player and the Full Player show three shades. On dark the highs are the lightest, on light the darkest.
+- [snap] The wave in the logo is faint behind the name and strong after its last letter. The ring around the wheel keeps one color.
+- [snap] On the Practice page each deck keeps its color, as before.
+- [self] The bands of a quiet part are lower than those of a loud one.
+- [manual] Reading a song takes about 0.05 seconds longer.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

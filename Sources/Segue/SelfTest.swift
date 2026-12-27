@@ -836,6 +836,10 @@ enum SelfTest {
             let wave = try? Envelope.read(shape)
             let loud = WaveDrawing.sample(wave, at: 0.1, over: 0.3, of: 1), quiet = WaveDrawing.sample(wave, at: 0.6, over: 0.3, of: 1)
             check("a quiet part is drawn lower than a loud one, even with a loud click in it", loud > 0.9 && quiet < 0.3, "\(loud) \(quiet)")
+            // S-086 lows, mids and highs
+            let bands = WaveDrawing.bands(wave, at: 0.1, over: 0.3, of: 1), soft = WaveDrawing.bands(wave, at: 0.6, over: 0.3, of: 1)
+            check("the bands of a quiet part are lower too, and none goes past the top", bands.max() > 0.8 && bands.max() <= 1 && soft.max() < 0.3, "\(bands) \(soft)")
+            check("the logo's wave rests outside the song", wave.map { $0.bandPulse(at: 2, of: 1) == .zero && $0.bandPulse(at: 0.1, of: 1).max() > 0 } == true)
             try? FileManager.default.removeItem(at: shape)
 
             // S-078 the heart beats with the song

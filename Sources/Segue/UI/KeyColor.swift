@@ -18,6 +18,14 @@ struct KeyColor: Hashable {
         return (key.isMinor ? minor : major)[key.number - 1]
     }
 
+    /// The two ends of a waveform's shades: nearly white, and nearly black.
+    var pale: UInt32 { Self.middle(light, 0xFFFFFF) }
+    var ink: UInt32 { Self.middle(deep, 0) }
+    /// Between fills and text, to be seen on light.
+    var firm: UInt32 { Self.middle(base, rich) }
+
+    private static func middle(_ a: UInt32, _ b: UInt32) -> UInt32 { ((a >> 1) & 0x7F7F7F) + ((b >> 1) & 0x7F7F7F) }
+
     /// A song without a key.
     static let none = KeyColor(light: 0xD5D9DE, base: 0xA9AFB7, rich: 0x5D646D, deep: 0x4A5058)
 
@@ -63,9 +71,15 @@ enum CamelotColor {
     }
     /// Bars that stand alone, on light and dark.
     static func bar(_ key: CamelotKey?) -> Color { let c = KeyColor.of(key); return Color(light: c.rich, dark: c.base) }
-    /// The body and the core of a waveform.
-    static func wave(_ key: CamelotKey?) -> (body: Color, core: Color) {
+    /// The body and the core of a waveform on the Practice page, where one color means one deck.
+    static func deck(_ key: CamelotKey?) -> (body: Color, core: Color) {
         let c = KeyColor.of(key)
         return (Color(light: c.deep, dark: c.rich), Color(light: c.base, dark: c.light))
+    }
+    /// The lows, mids and highs of a waveform: three shades of one color. The highs stand out most from the page:
+    /// nearly white on dark, nearly black on light. `tinted` keeps them in color, beside white letters or when faint.
+    static func wave(_ key: CamelotKey?, tinted: Bool = false) -> [Color] {
+        let c = KeyColor.of(key)
+        return [Color(light: c.firm, dark: c.rich), Color(light: c.deep, dark: c.base), Color(light: c.ink, dark: tinted ? c.light : c.pale)]
     }
 }

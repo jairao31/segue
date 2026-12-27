@@ -161,3 +161,31 @@ import Testing
         #expect(SongMatcher.best(for: SetSong(id: 1, start: 0, artist: "ID", title: "ID"), in: results) == nil)
     }
 }
+
+@Suite("Lows, mids and highs") struct BandTests {
+    /// The strength of each band for a steady tone.
+    private func bands(of hertz: Double, rate: Double = 22_050) -> SIMD3<Double> {
+        var splitter = BandSplitter(rate: rate), power = [SIMD3<Double>](repeating: .zero, count: 1)
+        splitter.add((0..<Int(rate)).map { Float(sin(2 * .pi * hertz * Double($0) / rate)) }, to: &power) { _ in 0 }
+        return power[0]
+    }
+
+    @Test func eachToneLandsInItsBand() {
+        for rate in [22_050.0, 24_000] {
+            let kick = bands(of: 60, rate: rate), voice = bands(of: 800, rate: rate), hat = bands(of: 8_000, rate: rate)
+            #expect(kick.x > 20 * max(kick.y, kick.z), "\(kick)")
+            #expect(voice.y > 20 * max(voice.x, voice.z), "\(voice)")
+            #expect(hat.z > 20 * max(hat.x, hat.y), "\(hat)")
+        }
+    }
+
+    @Test func piecesGiveTheSameAsTheWhole() {
+        let sound = (0..<20_000).map { Float(sin(Double($0) * 0.02) + sin(Double($0) * 1.9) * 0.3) }
+        var whole = BandSplitter(rate: 22_050), parts = whole
+        var a = [SIMD3<Double>](repeating: .zero, count: 1), b = a
+        whole.add(sound, to: &a) { _ in 0 }
+        parts.add(Array(sound[..<7_001]), to: &b) { _ in 0 }
+        parts.add(Array(sound[7_001...]), to: &b) { _ in 0 }
+        #expect(abs(a[0].x - b[0].x) < 1e-6 && abs(a[0].z - b[0].z) < 1e-6)
+    }
+}
