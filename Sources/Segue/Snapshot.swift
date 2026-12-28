@@ -204,8 +204,11 @@ enum Snapshot {
                     model.fullPlayer.open()
                 }, { model.player.close(); renameNext(model, nil, nil) }),
                 // The folders beside the songs, with a long name.
-                ("crate-folder", .crate, { sampleFolders(model); model.crateFolder = "House" }, { model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
-                ("crate-folders", .crate, { sampleFolders(model); model.crateFolder = nil }, { model.watched = nil; model.crateFolders = [] }),
+                ("crate-folder", .crate, {
+                    sampleFolders(model); model.crateFolder = "House"
+                    if let song = model.tracks.first(where: { $0.title == "Backseat" }) { try? model.player.load(song, at: 60, autoPlay: false) }
+                }, { model.player.close(); model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
+                ("crate-folders", .crate, { sampleFolders(model) }, { model.watched = nil; model.crateFolders = [] }),
                 // The menu above the list has them when the column is hidden or has no room.
                 ("crate-folder-menu", .crate, { sampleFolders(model); model.showsCrateFolders = false; model.crateFolder = model.crateFolders.last },
                  { model.watched = nil; model.crateFolders = []; model.showsCrateFolders = true; model.resetCrateFilter() }),

@@ -283,7 +283,9 @@ final class AppModel {
     // MARK: Crate state (the logic is in Crate.swift)
 
     /// The selected Track, by `Track.uuid`.
-    var crateSelection: UUID?
+    var crateSelection: UUID? { didSet { if let crateSelection { crateFocus = crateSelection } } }
+    /// The song the person last played or selected. Its folder is marked beside the songs.
+    var crateFocus: UUID?
     /// A Track the Crate should scroll to. The Crate clears it.
     var crateReveal: UUID?
     /// More than one selected Track, for editing them together.

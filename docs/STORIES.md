@@ -1141,12 +1141,13 @@ Acceptance:
 Status: done
 
 ### S-099 See which folder a song is in
-As the user, I select a song in All Songs and see at once which of my folders it is in.
+As the user, I play or select a song in All Songs and see at once which of my folders it is in.
 Screens: crate-folders, crate
 Depends: S-095
 Acceptance:
 - [snap] The song's folder gets an outline and a filled icon in the column. The folder that is open keeps its own look.
 - [snap] The panel of the selected song names the folder under its key and BPM, also when the column is hidden.
+- [self] The mark follows the song last played or selected, and goes along when the next song plays by itself. In an open folder, a selected song from another folder gives way to the one that plays.
 - [self] A song in a deeper folder names the watched folder it is in. A song outside them has no mark.
 - [self] A click on the name shows that folder's songs, with the song still selected.
 UX:

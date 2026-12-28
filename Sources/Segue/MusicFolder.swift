@@ -129,6 +129,14 @@ extension AppModel {
         watched.flatMap { Self.subfolder(of: track.path, in: $0) }.flatMap { crateFolders.contains($0) ? $0 : nil }
     }
 
+    /// The song whose folder is marked: the one last played or selected. In an open folder, a selected song from another one
+    /// is not on screen, so the song that plays goes first there.
+    var folderSong: Track? {
+        let focus = crateFocus == player.id || crateFocus == crateSelection ? crateFocus : nil
+        let songs = [focus, player.id, crateSelection].compactMap { $0.flatMap(track) }
+        return songs.first(where: isInCrateFolder) ?? player.id.flatMap(track)
+    }
+
     /// The Crate with only the songs of this song's folder, and the song still selected. A folder that is not watched opens in Finder.
     func openFolder(of track: Track) {
         guard let folder = crateFolder(of: track) else { revealTrack(track); return }

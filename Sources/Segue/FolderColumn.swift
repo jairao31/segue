@@ -14,7 +14,7 @@ struct FolderColumn: View {
     private struct Need: Equatable { let songs: Int, folders: [String], moved: Int, edition: Int }
 
     var body: some View {
-        let songFolder = model.selectedTrack.flatMap(model.crateFolder(of:))
+        let song = model.folderSong, songFolder = song.flatMap(model.crateFolder(of:))
         ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -30,7 +30,7 @@ struct FolderColumn: View {
                 ForEach(model.crateFolders, id: \.self) { folder in
                     let isOn = model.crateFolder == folder
                     FolderRow(title: folder.isEmpty ? "Not in a Subfolder" : folder, symbol: folder.isEmpty ? "tray" : isOn ? "folder.fill" : "folder",
-                              count: counts[folder] ?? 0, isOn: isOn, hasSong: songFolder == folder) { model.crateFolder = folder }
+                              count: counts[folder] ?? 0, isOn: isOn, song: songFolder == folder ? song?.title : nil) { model.crateFolder = folder }
                         .id(folder)
                         .contextMenu {
                             Button("Show in Finder") { if let url = url(folder) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
@@ -39,7 +39,7 @@ struct FolderColumn: View {
             }
             .padding(Space.sm)
         }
-        // With many folders, bring the one of the selected song into view.
+        // With many folders, bring the one of the marked song into view.
         .onChange(of: songFolder) { if let songFolder { scroll.scrollTo(songFolder) } }
         }
         .frame(width: Self.width)
@@ -65,12 +65,13 @@ private struct FolderRow: View {
     let symbol: String
     let count: Int
     let isOn: Bool
-    /// The selected song is in this folder.
-    var hasSong = false
+    /// The title of the song in use, when it is in this folder.
+    var song: String?
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
+        let hasSong = song != nil
         Button(action: action) {
             HStack(spacing: Space.sm) {
                 Image(systemName: hasSong && symbol == "folder" ? "folder.fill" : symbol)
@@ -85,7 +86,7 @@ private struct FolderRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .help(hasSong ? "\(title): the selected song is here" : title)
-        .accessibilityLabel("\(title), \(count) \(count == 1 ? "song" : "songs")\(hasSong ? ", has the selected song" : "")").accessibilityAddTraits(isOn ? .isSelected : [])
+        .help(song.map { "“\($0)” is in \(title)" } ?? title)
+        .accessibilityLabel("\(title), \(count) \(count == 1 ? "song" : "songs")\(song.map { ", has “\($0)”" } ?? "")").accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

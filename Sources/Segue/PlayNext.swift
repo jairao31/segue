@@ -24,6 +24,7 @@ extension AppModel {
         // A missing or broken file is skipped.
         for track in list[next.indices] where track.fileExists {
             guard (try? start(track)) != nil else { continue }
+            if crateFocus == ended.uuid { crateFocus = track.uuid }
             // The selection goes along, unless the person is looking at another song.
             guard crateSelection == ended.uuid else { return }
             let wasInView = list.firstIndex { $0 === ended }.map { NSApp.pageTable?.shows(row: $0) == true } ?? false

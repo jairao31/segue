@@ -805,7 +805,8 @@ enum SelfTest {
             let page = model.sidebar, volume = model.player.volume
             var made: [Track] = [], files: [URL] = []
             for (index, name) in ["Next A", "Next B", "Next C", "Next D", "Other"].enumerated() {
-                let file = URL(fileURLWithPath: "/tmp/Segue-next-\(index).wav")
+                let file = URL(fileURLWithPath: AppModel.resolved("/tmp")).appending(path: "Segue-next/\(index == 0 ? "Hindi" : "House")/\(index).wav")
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? writeSilence(to: file, seconds: 2)
                 let track = Track(TrackInfo(path: file.path, title: name, artist: "Play Next Test", genre: "House", bpm: name == "Other" ? 90 : 124, key: CamelotKey("8A"), durationSeconds: 2))
                 model.context.insert(track)
@@ -835,6 +836,30 @@ enum SelfTest {
             let ended = await waitUntil(6) { model.player.id == made[3].uuid && !model.player.playing }
             try? await Task.sleep(for: .milliseconds(300))
             check("the end of the list is the end", ended && model.player.id == made[3].uuid && !model.player.playing)
+            // S-099 the folder of the song that plays, beside the one of a selected song
+            let watched = model.watched, folders = model.crateFolders
+            model.watched = WatchedFolder(root: AppModel.resolved("/tmp") + "/Segue-next")
+            model.crateFolders = ["Hindi", "House"]
+            var marked: String? { model.folderSong.flatMap(model.crateFolder(of:)) }
+            model.playsNext = false
+            model.crateSelection = made[1].uuid
+            check("selecting a song marks its folder", marked == "House", marked ?? "none")
+            model.preview(made[0])
+            check("playing a song marks its folder, with another song still selected", marked == "Hindi" && model.crateSelection == made[1].uuid, marked ?? "none")
+            model.crateSelection = made[3].uuid
+            check("selecting a song while another plays marks the selected one", marked == "House", marked ?? "none")
+            model.crateFolder = "Hindi"
+            check("in an open folder the mark is on the song that plays there, not on a selected one elsewhere", marked == "Hindi", marked ?? "none")
+            model.player.close()
+            check("in an open folder nothing is marked for a song that is not on screen", marked == nil, marked ?? "none")
+            model.crateFolder = nil
+            model.playsNext = true
+            model.preview(made[0])
+            let along = await waitUntil(6) { model.player.id == made[1].uuid }
+            check("the mark goes along to the next song", along && marked == "House" && model.crateSelection == made[3].uuid, marked ?? "none")
+            model.player.close()
+            model.watched = watched
+            model.crateFolders = folders
             model.playsNext = false
             model.preview(made[0])
             _ = await waitUntil(6) { !model.player.playing }
@@ -854,6 +879,7 @@ enum SelfTest {
             for track in made { model.context.delete(track) }
             try? model.context.save()
             for file in files { try? FileManager.default.removeItem(at: file) }
+            model.crateFocus = nil
             model.sidebar = page
         }
 

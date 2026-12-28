@@ -80,7 +80,7 @@ extension AppModel {
 
     func preview(_ t: Track, at seconds: Double = 0) {
         followsCrate = sidebar == .crate
-        do { try start(t, at: seconds) } catch { problem = "Can’t play \(t.title). Check its location and audio format. \(error.localizedDescription)" }
+        do { try start(t, at: seconds); crateFocus = t.uuid } catch { problem = "Can’t play \(t.title). Check its location and audio format. \(error.localizedDescription)" }
     }
 
     func relink(_ t: Track) {
