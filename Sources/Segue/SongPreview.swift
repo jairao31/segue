@@ -152,36 +152,22 @@ struct PreviewBar: View {
         @State private var room = PlayerRoom.wide
 
         var body: some View {
-            HStack(spacing: Space.lg) {
-                HStack(spacing: Space.md) {
-                    SongArt(song: song, size: room.cover)
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(song.title).font(.headline).lineLimit(room == .wide ? 2 : 1).help(song.title)
-                        Text(song.artist.isEmpty ? "Not downloaded" : song.artist).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                    }.frame(width: room.name, alignment: .leading)
-                }
-                VStack(spacing: Space.sm) {
-                    controls
-                    line
-                }.frame(maxWidth: .infinity)
-            }
-            .playerBar(room: $room)
-            .accessibilityElement(children: .contain).accessibilityLabel("Player")
-        }
-
-        private var controls: some View {
             @Bindable var preview = preview
             let download = downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString]
-            return PlayerControls(room: room) {
-                HStack(spacing: Space.sm) {
-                    // Where the song will go. Once it is on its way, the message about it has the folder.
-                    if download?.state.isActive != true, download?.state != .done { SaveFolderMenu(showsTitle: false, maxNameWidth: room == .wide ? 144 : room == .middle ? 96 : 48) }
-                    SongAction(song: song, download: download)
-                }.buttonStyle(QuietButton()).fixedSize()
+            SongPlayer(room: $room) {
+                PlayerSong(title: song.title, artist: song.artist.isEmpty ? "Not downloaded" : song.artist, room: room, titleLines: 2) { SongArt(song: song, size: $0) } details: {}
             } main: {
                 Button { preview.toggle() } label: {
                     PlayDisc { PlayMark(state: preview.state) }
                 }.buttonStyle(.plain).help("Play or pause (Space)")
+            } line: {
+                line
+            } tools: {
+                // Where the song will go. Once it is on its way, the message about it has the folder.
+                if download?.state.isActive != true, download?.state != .done {
+                    SaveFolderMenu(showsTitle: false, maxNameWidth: room == .wide ? 144 : room == .middle ? 96 : 48).buttonStyle(QuietButton())
+                }
+                SongAction(song: song, download: download)
             } places: {
                 MusicPageButton(song: song, look: .icon)
                 LikeButton(title: song.title, look: .icon) { model.moreLike(song) }
@@ -192,7 +178,7 @@ struct PreviewBar: View {
 
         @ViewBuilder private var line: some View {
             if case .failed(let message) = preview.state {
-                Label(message, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary).lineLimit(1).help(message)
+                Label(message, systemImage: "exclamationmark.triangle").labelStyle(.titleAndIcon).font(.callout).foregroundStyle(.secondary).lineLimit(2).help(message)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: Space.md) {

@@ -220,74 +220,87 @@ struct MonitorBar: View {
     @State private var room = PlayerRoom.wide
 
     var body: some View {
-        let decks = model.decks, isPair = model.playerShowsPair
-        if isPair ? !decks.isHidden : model.player.track != nil, model.songPreview.song == nil {
-            HStack(spacing: Space.lg) {
-                if isPair, let a = decks.a { DeckEnd(song: a, side: .a, room: room) }
-                else if let song = model.player.track { DeckEnd(song: DeckSong(song), side: nil, room: room) }
-                VStack(spacing: Space.sm) {
-                    controls(isPair)
-                    if isPair {
-                        Seam()
-                        if room != .small { Verdict() }
-                    } else {
-                        HStack(spacing: Space.md) {
-                            Clock(player: model.player)
-                            WaveStrip(player: model.player, height: 40)
-                        }
-                    }
-                }.frame(maxWidth: .infinity)
-                if isPair, let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
-            }
-            // Beside two songs, the corner says that it closes both.
-            .overlay(alignment: .topTrailing) {
-                if isPair { closeButton.buttonStyle(BarIcon()).labelStyle(.iconOnly).font(.caption.bold()).padding(.trailing, -Space.md).padding(.top, -Space.sm) }
-            }
-            .playerBar(room: $room)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Player")
+        if model.songPreview.song == nil {
+            if model.playerShowsPair {
+                if !model.decks.isHidden { pair }
+            } else if let song = model.player.track { single(song) }
         }
     }
 
-    private func controls(_ isPair: Bool) -> some View {
+    private func single(_ song: Track) -> some View {
         @Bindable var p = model.player
-        let track = p.track
-        return PlayerControls(room: room) {
-            LoopMenu(player: p) { LoopMark(beats: p.loop) }.help("Repeat a few beats")
-            CueMenu()
-            if room == .wide {
-                Menu {
-                    ForEach([0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.25], id: \.self) { v in
-                        Button(String(format: "%.2f×", v)) { p.rate = v }
-                    }
-                } label: { Text(String(format: "%.2f×", p.rate)).monospacedDigit() }.fixedSize().help("Playing speed").disabled(track == nil)
-            }
+        return SongPlayer(room: $room) {
+            DeckEnd(song: DeckSong(song), side: nil, room: room)
         } main: {
-            Button("Previous phrase", systemImage: "backward.end.fill") { p.skipPhrase(-1) }.help("Go back one phrase (⌥⌘←)").disabled(track == nil)
-            // The circle is part of the button's label, so a click anywhere inside it works.
-            Button { if track == nil { model.playDeck(.a) } else { p.toggle() } } label: {
-                PlayDisc { Label(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill") }
-            }.buttonStyle(.plain).help("Play or pause (Space)")
-            Button("Next phrase", systemImage: "forward.end.fill") { p.skipPhrase(1) }.help("Go to the next phrase (⌥⌘→)").disabled(track == nil)
+            transport
+        } line: {
+            HStack(spacing: Space.md) {
+                Clock(player: p)
+                WaveStrip(player: p, height: 40)
+            }
+        } tools: {
+            tools
         } places: {
-            if isPair {
-                Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.swapDecks() }.help("Put each song on the other deck (⌃⌘X)")
-                if let a = model.decks.a.flatMap({ model.track($0.id) }), let b = model.decks.b.flatMap({ model.track($0.id) }) {
-                    GoodMixButton(a: a, b: b)
-                }
-            } else if let song = p.id.flatMap(model.track) {
-                if model.songToShowInCrate != nil {
-                    Button("Show in Crate", systemImage: "music.note.list") { model.showPlayingInCrate() }
-                        .help("See the songs that mix well with this one (⌃⌘L)")
-                }
-                LikeButton(title: song.title, look: .icon) { model.moreLike(song) }
+            if model.songToShowInCrate != nil {
+                Button("Show in Crate", systemImage: "music.note.list") { model.showPlayingInCrate() }
+                    .help("See the songs that mix well with this one (⌃⌘L)")
             }
+            LikeButton(title: song.title, look: .icon) { model.moreLike(song) }
             if room == .wide { VolumeFader(volume: $p.volume) }
-            if !isPair {
-                Button("Full Player", systemImage: "arrow.up.left.and.arrow.down.right") { model.fullPlayer.open() }.help("Fill the window with this song (⌃⌘P)")
-                closeButton
-            }
+            Button("Full Player", systemImage: "arrow.up.left.and.arrow.down.right") { model.fullPlayer.open() }.help("Fill the window with this song (⌃⌘P)")
+            closeButton
         }
+    }
+
+    /// The two songs of the Practice page, with the seam between them.
+    private var pair: some View {
+        @Bindable var p = model.player
+        let decks = model.decks
+        return HStack(spacing: Space.lg) {
+            if let a = decks.a { DeckEnd(song: a, side: .a, room: room) }
+            VStack(spacing: Space.sm) {
+                HStack(spacing: Space.sm) {
+                    HStack(spacing: Space.xs) { tools }.frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: Space.sm) { transport }
+                    HStack(spacing: Space.xs) {
+                        Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.swapDecks() }.help("Put each song on the other deck (⌃⌘X)")
+                        if let a = decks.a.flatMap({ model.track($0.id) }), let b = decks.b.flatMap({ model.track($0.id) }) { GoodMixButton(a: a, b: b) }
+                        if room == .wide { VolumeFader(volume: $p.volume) }
+                    }.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                Seam()
+                if room != .small { Verdict() }
+            }.frame(maxWidth: .infinity)
+            if let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
+        }
+        // Beside two songs, the corner says that it closes both.
+        .overlay(alignment: .topTrailing) { closeButton.font(.caption.bold()).padding(.trailing, -Space.md).padding(.top, -Space.sm) }
+        .buttonStyle(BarIcon()).labelStyle(.iconOnly).menuIndicator(.hidden)
+        .playerBar(room: $room, isPair: true)
+        .accessibilityElement(children: .contain).accessibilityLabel("Player")
+    }
+
+    @ViewBuilder private var tools: some View {
+        let p = model.player
+        LoopMenu(player: p) { LoopMark(beats: p.loop) }.help("Repeat a few beats")
+        CueMenu()
+        if room == .wide || room == .middle && !model.playerShowsPair {
+            Menu {
+                ForEach([0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.25], id: \.self) { v in
+                    Button(String(format: "%.2f×", v)) { p.rate = v }
+                }
+            } label: { Text(String(format: "%.2f×", p.rate)).monospacedDigit() }.fixedSize().help("Playing speed").disabled(p.track == nil)
+        }
+    }
+
+    @ViewBuilder private var transport: some View {
+        let p = model.player, isEmpty = p.track == nil
+        Button("Previous phrase", systemImage: "backward.end.fill") { p.skipPhrase(-1) }.help("Go back one phrase (⌥⌘←)").disabled(isEmpty)
+        // The circle is part of the button's label, so a click anywhere inside it works.
+        Button { if isEmpty { model.playDeck(.a) } else { p.toggle() } } label: {
+            PlayDisc { Label(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill") }
+        }.buttonStyle(.plain).help("Play or pause (Space)")
+        Button("Next phrase", systemImage: "forward.end.fill") { p.skipPhrase(1) }.help("Go to the next phrase (⌥⌘→)").disabled(isEmpty)
     }
 
     private var closeButton: some View {
@@ -356,27 +369,37 @@ private struct DeckEnd: View {
     @State private var hovering = false
 
     var body: some View {
-        let isOn = model.player.id == song.id, isA = side != .b
-        let cover = room.cover
-        HStack(spacing: Space.md) {
-            if isA { art(cover, isOn) }
-            if room != .small || side == nil {
-                VStack(alignment: isA ? .leading : .trailing, spacing: Space.xs) {
-                    VStack(alignment: isA ? .leading : .trailing, spacing: 0) {
-                        Text(song.title).font(.headline).help(song.title)
-                        Text(song.artist.isEmpty ? "Unknown artist" : song.artist).font(.callout).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: Space.sm) {
-                        KeyBadge(key: song.key, unsure: song.isUnsure).fixedSize()
-                        if room == .wide, let bpm = song.bpm {
-                            Text("\((bpm * (isOn ? model.player.rate : 1)).formatted(.number.precision(.fractionLength(0...1)))) BPM")
-                                .font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+        let isOn = model.player.id == song.id
+        if side == nil {
+            PlayerSong(title: song.title, artist: artist, room: room) { art($0, isOn) } details: { details(isOn) }
+        } else {
+            let isA = side == .a, cover: CGFloat = room == .wide ? 64 : 48
+            HStack(spacing: Space.md) {
+                if isA { art(cover, isOn) }
+                if room != .small {
+                    VStack(alignment: isA ? .leading : .trailing, spacing: Space.xs) {
+                        VStack(alignment: isA ? .leading : .trailing, spacing: 0) {
+                            Text(song.title).font(.headline).help(song.title)
+                            Text(artist).font(.callout).foregroundStyle(.secondary)
                         }
-                    }
-                }.lineLimit(1).frame(width: room.name, alignment: isA ? .leading : .trailing)
+                        details(isOn)
+                    }.lineLimit(1).frame(width: room == .wide ? 168 : 96, alignment: isA ? .leading : .trailing)
+                }
+                if !isA { art(cover, isOn) }
             }
-            if !isA { art(cover, isOn) }
         }
+    }
+
+    private var artist: String { song.artist.isEmpty ? "Unknown artist" : song.artist }
+
+    private func details(_ isOn: Bool) -> some View {
+        HStack(spacing: Space.sm) {
+            KeyBadge(key: song.key, unsure: song.isUnsure).fixedSize()
+            if room == .wide || room == .middle && side == nil, let bpm = song.bpm {
+                Text("\((bpm * (isOn ? model.player.rate : 1)).formatted(.number.precision(.fractionLength(0...1)))) BPM")
+                    .font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            }
+        }.lineLimit(1)
     }
 
     private func art(_ size: CGFloat, _ isOn: Bool) -> some View {

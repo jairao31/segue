@@ -1125,8 +1125,8 @@ Screens: song-playing, song-downloading, crate-playing, studio-playing, practice
 Depends: S-093, S-096
 Acceptance:
 - [snap] Nothing of the page shows through the player or the message above it, in light and dark.
-- [snap] Get Music and the Crate have the same order: tools at the left, play in the middle, then More Like This, volume and close. YouTube Music is in Get Music only: the user saves a song to a playlist when finding it. The line of the song is below, over the whole width.
-- [snap] In the smallest window every icon still fits.
+- [snap] Get Music and the Crate have everything on one center line, over the width of the page: cover, name, play, the time and the line of the song, and all other controls together in the right corner. YouTube Music is in Get Music only: the user saves a song to a playlist when finding it.
+- [snap] In the smallest window every icon still fits, and the line of the song goes below.
 Status: done
 
 ## Later

@@ -171,7 +171,7 @@ struct SongStatus: View {
     }
 }
 
-/// Download with its word, for the player.
+/// Download, and what becomes of it, in the player.
 struct SongAction: View {
     @Environment(AppModel.self) private var model
     let song: FoundSong
@@ -180,12 +180,12 @@ struct SongAction: View {
     var body: some View {
         if let download, download.state.isActive {
             HStack(spacing: Space.sm) {
-                if download.state.isRunning { DownloadBar(download: download).frame(minWidth: 48, idealWidth: 48) }
+                if download.state.isRunning { DownloadBar(download: download).frame(width: 64) }
                 Text(download.shortStatus).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize()
             }
         } else if let download, download.isHere {
-            Button("Show in Crate") { Task { await model.showInCrate(download) } }
-                .help("Select this track in the Crate and see what mixes with it")
+            Button("Show in Crate", systemImage: "music.note.list") { Task { await model.showInCrate(download) } }
+                .help("Show in Crate: select this track and see what mixes with it")
         } else if let download, download.state == .failed {
             Button("Retry", systemImage: "exclamationmark.triangle") { model.retry(download) }
                 .help(download.errorMessage.isEmpty ? FailureMessage.generic : download.errorMessage)
