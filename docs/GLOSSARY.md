@@ -62,4 +62,7 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Control | A knob, fader, wheel, button or pad of the controller on the Learn page | widget, element |
 | Reset Controls | Puts every Control of the controller guide back where it started | Clear, Restore |
 | Full Player | The player over the whole window, with one song. The window keeps its size. Minimize Player brings the page back | now playing, cinema mode |
+| More Like This | A list of new songs that go with one song. Its icon is a record with two more behind it | radio, similar songs, recommendations |
+| Play Next Song | When a song from the Crate ends, the one below it in the list plays | autoplay, queue |
+| Folders | The watched folders beside the Crate's songs | file manager, tree |
 | Best match | The song Segue puts on the other deck when you put a track on an empty one | recommendation, next song |

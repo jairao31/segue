@@ -10,16 +10,17 @@ struct SearchResultsView: View {
     var body: some View {
         let composer = model.composer
         VStack(spacing: 0) {
-            HStack(spacing: Space.sm) {
-                ForEach(SearchKind.allCases) { kind in
-                    Chip(title: kind.title, isOn: composer.searchKind == kind) { composer.show(kind) }
+            // Songs like one song were not searched for, so there is no other kind to choose.
+            if composer.isSearch {
+                HStack(spacing: Space.sm) {
+                    ForEach(SearchKind.allCases) { kind in
+                        Chip(title: kind.title, isOn: composer.searchKind == kind) { composer.show(kind) }
+                    }
+                    Spacer(minLength: Space.md)
+                    done
                 }
-                Spacer(minLength: Space.md)
-                Button("Done") { composer.clear() }
-                    .controlSize(.small)
-                    .help("Close the results and go back to For You and Downloads (⎋)")
+                .padding(.horizontal, Space.margin).padding(.bottom, Space.md)
             }
-            .padding(.horizontal, Space.margin).padding(.bottom, Space.md)
             if let page = composer.pages.last {
                 OpenPageView(page: page, downloads: downloads).id(page.id)
             } else {
@@ -40,6 +41,12 @@ struct SearchResultsView: View {
                 }
             }
         }
+    }
+
+    private var done: some View {
+        Button("Done") { model.composer.clear() }
+            .controlSize(.small)
+            .help("Close the results and go back to For You and Downloads (⎋)")
     }
 
     private func title(_ query: String, _ count: Int) -> some View {
@@ -156,8 +163,9 @@ private struct OpenPageView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
-                Button("Back", systemImage: "chevron.left") { model.composer.closePage() }.labelStyle(.iconOnly).help("Go back (⌘[)")
-                CollectionArt(collection: page.collection, size: 56)
+                Button("Back", systemImage: "chevron.left") { model.closeMusicPage() }.labelStyle(.iconOnly)
+                    .help(page.cameFrom == .crate ? "Go back to the Crate (⌘[)" : "Go back (⌘[)")
+                if let track = page.track.flatMap(model.track) { Cover(track: track, size: 56) } else { CollectionArt(collection: page.collection, size: 56) }
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(page.collection.title).font(.partTitle).lineLimit(1).help(page.collection.title).accessibilityAddTraits(.isHeader)
                     Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(1)

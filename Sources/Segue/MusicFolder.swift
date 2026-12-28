@@ -124,6 +124,11 @@ extension AppModel {
         return Self.subfolder(of: track.path, in: watched) == crateFolder
     }
 
+    /// How many songs each folder has, for the folders beside the Crate's songs.
+    nonisolated static func songs(_ paths: [String], perFolderOf folder: WatchedFolder) -> [String: Int] {
+        paths.reduce(into: [:]) { counts, path in if let name = subfolder(of: path, in: folder) { counts[name, default: 0] += 1 } }
+    }
+
     /// Most paths are resolved already. Only the others cost a look at the disk.
     nonisolated private static func subfolder(of path: String, in folder: WatchedFolder) -> String? {
         folder.subfolder(of: path) ?? folder.subfolder(of: resolved(path))

@@ -765,6 +765,96 @@ enum SelfTest {
             model.composer.options = kept
             suggestions.answer = nil
             suggestions.setForTesting([])
+
+            // S-093 songs like one song
+            func loaded() async { _ = await waitUntil(10) { model.composer.pages.last?.isLoading == false } }
+            if let here {
+                model.composer.clear()
+                model.composer.answer = { request in request.url?.path().hasSuffix("/next") == true ? list : search }
+                model.sidebar = .crate
+                model.crateSelection = here.uuid
+                model.moreLikeThis()
+                await loaded()
+                let page = model.composer.pages.last
+                check("More Like This opens songs like the selected track", model.sidebar == .home && model.composer.showsSearch && page?.songs.count == 9 && page?.collection.title == "More Like “\(here.title)”",
+                      "\(page?.songs.map(\.title) ?? []) \(page?.problem ?? "")")
+                check("a song that is here is not among them", page?.songs.contains { $0.id == "stubowned01" } == false)
+                if let first = page?.songs.first {
+                    model.composer.toggleSong(first.id)
+                    check("a ticked song can be downloaded", model.composer.canDownload && model.composer.songsToDownload == [first])
+                    model.moreLike(first)
+                    await loaded()
+                    check("a song in that list opens its own list, without itself", model.composer.pages.count == 2 && model.composer.pages.last?.songs.contains { $0.id == first.id } == false && model.composer.chosenSongs.isEmpty)
+                    model.closeMusicPage()
+                    check("Back goes to the first list", model.sidebar == .home && model.composer.pages.count == 1)
+                }
+                model.closeMusicPage()
+                check("Back goes to the track in the Crate", model.sidebar == .crate && model.crateSelection == here.uuid && !model.composer.showsSearch)
+                model.composer.answer = { _ in nil }
+                model.moreLike(here)
+                await loaded()
+                check("without internet the list says why", model.composer.pages.last?.problem?.hasPrefix("Unable to reach YouTube Music") == true)
+                model.composer.answer = nil
+                model.composer.clear()
+                model.crateSelection = nil
+            }
+        }
+
+        // S-094 the next song in the Crate's list
+        do {
+            let page = model.sidebar, volume = model.player.volume
+            var made: [Track] = [], files: [URL] = []
+            for (index, name) in ["Next A", "Next B", "Next C", "Next D", "Other"].enumerated() {
+                let file = URL(fileURLWithPath: "/tmp/Segue-next-\(index).wav")
+                try? writeSilence(to: file, seconds: 2)
+                let track = Track(TrackInfo(path: file.path, title: name, artist: "Play Next Test", genre: "House", bpm: name == "Other" ? 90 : 124, key: CamelotKey("8A"), durationSeconds: 2))
+                model.context.insert(track)
+                made.append(track); files.append(file)
+            }
+            try? model.context.save()
+            // The third song's file is gone.
+            try? FileManager.default.removeItem(at: files[2])
+            model.player.volume = 0
+            model.resetCrateFilter()
+            model.crateFilter.search = "Play Next Test"
+            model.crateFilter.minBPM = 120
+            model.sidebar = .crate
+            let listed = await waitUntil(5) { model.crateList.tracks.map(\.title) == ["Next A", "Next B", "Next C", "Next D"] }
+            check("Play Next follows the search and filters of the Crate", listed, "\(model.crateList.tracks.map(\.title))")
+            model.sidebar = .home
+            try? await Task.sleep(for: .milliseconds(400))
+            model.sidebar = .crate
+            try? await Task.sleep(for: .milliseconds(600))
+            check("the Crate keeps its search while another page is open", model.crateFilter.search == "Play Next Test" && model.crateList.tracks.count == 4)
+            model.crateSelection = made[0].uuid
+            model.preview(made[0])
+            let second = await waitUntil(6) { model.player.id == made[1].uuid && model.player.playing }
+            check("when a song ends, the one below it plays and is selected", second && model.crateSelection == made[1].uuid)
+            let fourth = await waitUntil(6) { model.player.id == made[3].uuid && model.player.playing }
+            check("a song without its file is skipped", fourth && model.problem == nil, model.problem ?? "")
+            let ended = await waitUntil(6) { model.player.id == made[3].uuid && !model.player.playing }
+            try? await Task.sleep(for: .milliseconds(300))
+            check("the end of the list is the end", ended && model.player.id == made[3].uuid && !model.player.playing)
+            model.playsNext = false
+            model.preview(made[0])
+            _ = await waitUntil(6) { !model.player.playing }
+            try? await Task.sleep(for: .milliseconds(300))
+            check("switched off, the player stops after the song", model.player.id == made[0].uuid && !model.player.playing)
+            model.playsNext = true
+            model.sidebar = .home
+            model.preview(made[0])
+            _ = await waitUntil(6) { !model.player.playing }
+            try? await Task.sleep(for: .milliseconds(300))
+            check("a song from another page has no next one", model.player.id == made[0].uuid && !model.player.playing)
+            model.player.close()
+            model.player.volume = volume
+            model.resetCrateFilter()
+            model.crateSelection = nil
+            model.crateList.tracks = []
+            for track in made { model.context.delete(track) }
+            try? model.context.save()
+            for file in files { try? FileManager.default.removeItem(at: file) }
+            model.sidebar = page
         }
 
         // S-067 play a song before downloading it
@@ -1163,6 +1253,7 @@ enum SelfTest {
         let listed = await waitUntil(20) { model.crateFolders == ["Added Later", "Empty Now", "House"] }
         check("the folder menu has every ticked folder and no other", listed, "\(model.crateFolders)")
         model.crateFolder = "House"
+        check("the folders beside the songs count them", AppModel.songs(model.tracks.map(\.path), perFolderOf: model.watched ?? WatchedFolder(root: ""))["House"] == 2)
         check("a folder shows its songs and the ones in its subfolders", model.tracks.filter(model.isInCrateFolder).map(\.title).sorted() == ["Alpha", "Beta"])
         model.crateFolder = "Empty Now"
         check("an empty folder shows no songs", !model.tracks.contains(where: model.isInCrateFolder))

@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// The icon of More Like This: a record, and the edges of two more behind it.
+struct LikeMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius: CGFloat = 4.75, step: CGFloat = 3.1, gap: CGFloat = 1, middle: CGFloat = 8
+        func circle(_ x: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: middle - r, width: r * 2, height: r * 2)) }
+        var mark = circle(5, radius).subtracting(circle(5, 1.5))
+        for x in [5 + step, 5 + step * 2] { mark.addPath(circle(x, radius).subtracting(circle(x - step, radius + gap))) }
+        let scale = min(rect.width, rect.height) / 16
+        return mark.applying(CGAffineTransform(translationX: rect.midX - 8 * scale, y: rect.midY - 8 * scale).scaledBy(x: scale, y: scale))
+    }
+}
+
+/// Opens songs like one song. The same button on every song of Get Music and the Crate.
+struct LikeButton: View {
+    /// In a row with a disc behind it, quiet beside a name, or among other plain icons.
+    enum Look { case row, bare, icon }
+
+    let title: String
+    var look = Look.row
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let size: CGFloat = look == .row ? 32 : 28
+        Button(action: action) {
+            LikeMark().fill(look == .bare && !hovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .frame(width: 20, height: 20)
+                .frame(width: size, height: size)
+                .background(hovering ? Light.raisedHover : look == .row ? Light.raised : .clear, in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain).onHover { hovering = $0 }
+        .help("More like this: find songs that go with it (⌃⌘Y)").accessibilityLabel("More Like \(title)")
+    }
+}

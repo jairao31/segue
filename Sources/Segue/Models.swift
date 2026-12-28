@@ -328,6 +328,15 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    /// The folders beside the Crate's songs (FolderColumn.swift). Without room for them, a menu above the list has them.
+    var showsCrateFolders = true
+    var lacksFolderRoom = false
+    var hasFolderColumn: Bool { showsCrateFolders && !lacksFolderRoom && !crateFolders.isEmpty }
+    /// When a song from the Crate ends, the next one in the list plays (PlayNext.swift).
+    var playsNext = Preferences.playsNext { didSet { Preferences.playsNext = playsNext } }
+    /// The song in the player was started on the Crate page.
+    @ObservationIgnored var followsCrate = false
+    @ObservationIgnored let crateList = CrateList()
     var showsSidebar = true
     /// Goes up when a menu command asks for the Crate's search field.
     var crateSearchRequest = 0
@@ -391,6 +400,7 @@ final class AppModel {
         songPreview.tools = tools
         songPreview.onStart = { [weak self] in self?.player.close() }
         player.onStart = { [weak self] in self?.songPreview.close() }
+        player.onEnd = { [weak self] in self?.playNext() }
         engine.onChange = { [weak self] in self?.pump() }
         engine.beforePlacing = { [weak self] in self?.followFolders() }
         engine.onFinished = { [weak self] download in self?.addDownloadToCrate(download) }
@@ -909,6 +919,11 @@ enum Preferences {
         set { if Store.isOverridden { testAutoUpdate = newValue } else { UserDefaults.standard.set(newValue, forKey: "tools.autoUpdate") } }
     }
     static var testAutoUpdate = true
+    /// Play Next in the Crate. On unless switched off. Tests leave the saved value alone.
+    static var playsNext: Bool {
+        get { Store.isOverridden ? true : (UserDefaults.standard.object(forKey: "crate.playsNext") as? Bool ?? true) }
+        set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "crate.playsNext") } }
+    }
     /// The self-test sets this to check the limit.
     static var testLimit: Int?
 

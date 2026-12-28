@@ -110,6 +110,8 @@ final class Composer {
     var pages: [OpenPage] = []
     /// Answers a question to YouTube Music. Nil goes to the internet; the self-test swaps in a fake.
     @ObservationIgnored var answer: (@Sendable (URLRequest) async -> Data?)?
+    /// Leaves out the songs that are on this Mac.
+    @ObservationIgnored var onlyNew: (([FoundSong]) async -> [FoundSong])?
     /// Bumps when the Search command wants the field focused.
     var focusRequests = 0
 
@@ -167,7 +169,8 @@ final class Composer {
         case .loaded: true
         case .playlist: true
         case .songs, .collections: !chosenSongs.isEmpty
-        default: false
+        // A list of songs like one song has no search above it.
+        default: !pages.isEmpty && !chosenSongs.isEmpty
         }
     }
 

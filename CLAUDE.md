@@ -38,6 +38,9 @@ SwiftData database and no server.
 - The player shows the one song that plays. The two-song view is only for the Practice page (`AppModel.playerShowsPair`).
 - The full player: `FullPlayer.swift`. It fills Segue's window and never puts the window in full screen: the user asked for that. The wave behind it is in `UI/FullWave.swift`, in Core Animation layers. Measure it with `APP_SNAPSHOT_PAGES=player-cost tools/snap.sh`. Its cover is the only thing with a shadow.
 - Songs that are here already carry `OwnedMark` in every list of Get Music (`Owned.swift`). The rules for "the same song" and "another version" are in `OwnedSongs` and `SongName` (SegueKit). The marks and the question before a download use the same rules.
+- More Like This has one icon, drawn in `UI/LikeMark.swift`, and one button, `LikeButton`. It is on every song of Get Music and the Crate.
+- What plays next in the Crate is `crateList` (`PlayNext.swift`): the list on screen. A new filter in `CrateView.rows` counts there by itself.
+- The Crate's folders are a column (`FolderColumn.swift`) when `hasFolderColumn`, else a menu in the filter bar. Keep both working.
 - Color means the musical key and nothing else: `UI/KeyColor.swift`, `CamelotColor`. Energy is the height or length of a bar, in the key's color.
 - Waveforms of one song show the lows, mids and highs in three shades of the key color (`CamelotColor.wave`, split by `BandSplitter`). The highs stand out most: lightest on dark, darkest on light. The decks on the Practice page keep `CamelotColor.deck`, because one color there means one deck.
 - What you hear now is always where a wave is brightest, never hidden: after the last letter of the name (`now` in `UI/LiveWordmark.swift`), at both edges of the cover in the Full Player. `UI/SongPulse.swift` puts the bars on the beats and gives the ring around the wheel its push on each kick. The bars never bounce: the user asked for that.

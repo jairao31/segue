@@ -28,6 +28,8 @@ struct CrateView: View {
     }
 
     @State private var searchText = ""
+    /// The field shows the search that was set. Until then its empty text must not clear it.
+    @State private var hasSearchText = false
     @State private var multi = Set<PersistentIdentifier>()
     @SceneStorage("crate.columns") private var columns = TableColumnCustomization<Track>()
     private var selection: Binding<Set<PersistentIdentifier>> {
@@ -46,6 +48,8 @@ struct CrateView: View {
     var body: some View {
         @Bindable var model = model
         let shown = rows
+        // What plays after a song follows the list on screen.
+        let _ = model.crateList.tracks = shown
         let hasMixFinder = model.showsMixFinder && !model.lacksMixFinderRoom
         HStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -73,24 +77,37 @@ struct CrateView: View {
                         .padding(.vertical, Space.md)
                         .gridProbe("filter-bar", area: "crate", edge: nil)
                     Divider()
-                    table(shown)
-                        .task(id: model.crateReveal) {
-                            guard let id = model.crateReveal, let row = shown.firstIndex(where: { $0.uuid == id }) else { return }
-                            // The table can still be building its rows, so look at the result and try again.
-                            for _ in 0..<20 {
-                                try? await Task.sleep(for: .milliseconds(50))
-                                guard !Task.isCancelled else { return }
-                                if NSApp.pageTable?.center(row: row) == true { break }
+                    HStack(spacing: 0) {
+                        if model.hasFolderColumn { FolderColumn(tracks: tracks) }
+                        table(shown)
+                            .task(id: model.crateReveal) {
+                                guard let id = model.crateReveal, let row = shown.firstIndex(where: { $0.uuid == id }) else { return }
+                                // The table can still be building its rows, so look at the result and try again.
+                                for _ in 0..<20 {
+                                    try? await Task.sleep(for: .milliseconds(50))
+                                    guard !Task.isCancelled else { return }
+                                    if NSApp.pageTable?.center(row: row) == true { break }
+                                }
+                                model.crateReveal = nil
                             }
-                            model.crateReveal = nil
-                        }
-                        // A new filter or sort order makes a new table. Without this the old one slides every row in or out
-                        // around the selected track, and with a thousand songs that never ends.
-                        .id(filterID)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                                Task {
+                                    // The table gets its new size a moment later.
+                                    for _ in 0..<4 {
+                                        NSApp.pageTable?.fitFirstColumn()
+                                        try? await Task.sleep(for: .milliseconds(50))
+                                    }
+                                }
+                            }
+                            // A new filter or sort order makes a new table. Without this the old one slides every row in or out
+                            // around the selected track, and with a thousand songs that never ends.
+                            .id(filterID)
+                    }
                 }
             }
         }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: Bool.self) { $0.size.width < FolderColumn.width + FolderColumn.listWidth } action: { model.lacksFolderRoom = $0 }
             if hasMixFinder {
                 MixFinderPanel()
                     .frame(width: Self.mixFinderWidth)
@@ -99,13 +116,14 @@ struct CrateView: View {
         }
         // Search after a short pause in the typing, not on every letter. Clearing the field works at once.
         .task(id: searchText) {
-            guard searchText != model.crateFilter.search else { return }
+            guard hasSearchText, searchText != model.crateFilter.search else { return }
             if !searchText.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
             guard !Task.isCancelled else { return }
             model.crateFilter.search = searchText
         }
         .onChange(of: model.crateFilter.search, initial: true) { old, new in
             searchText = new
+            hasSearchText = true
             // Back in the full list, show where the selected track is.
             if new.isEmpty, !old.isEmpty { model.crateReveal = model.crateSelection }
         }
@@ -141,6 +159,10 @@ struct CrateView: View {
             Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }
                 .help("Add music files or a folder to the Crate (⇧⌘O)")
             Menu {
+                Toggle("Play Next Song", systemImage: "text.line.first.and.arrowtriangle.forward", isOn: Bindable(model).playsNext)
+                Button(model.showsCrateFolders ? "Hide Folders" : "Show Folders", systemImage: "sidebar.squares.left") { model.showsCrateFolders.toggle() }
+                    .disabled(model.lacksFolderRoom || model.crateFolders.isEmpty)
+                Divider()
                 Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
                 Button("Check for New Songs", systemImage: "arrow.clockwise") { Task { await model.checkFoldersNow() } }
                 Divider()
@@ -196,10 +218,12 @@ struct CrateView: View {
     private func filters(hasActive: Bool) -> some View {
         @Bindable var model = model
         return HStack(spacing: Space.md) {
-            PillPicker(title: "Folder", selection: $model.crateFolder,
-                       options: [(nil, "All folders")] + model.crateFolders.map { ($0, $0.isEmpty ? "Songs not in a subfolder" : $0) },
-                       showsTitle: false, maxNameWidth: 180, more: ("Watched Folders…", { model.showsWatchedFolders = true }))
-                .help(model.crateFolder ?? "Show one of your watched folders")
+            if !model.hasFolderColumn {
+                PillPicker(title: "Folder", selection: $model.crateFolder,
+                           options: [(nil, "All folders")] + model.crateFolders.map { ($0, $0.isEmpty ? "Songs not in a subfolder" : $0) },
+                           showsTitle: false, maxNameWidth: 180, more: ("Watched Folders…", { model.showsWatchedFolders = true }))
+                    .help(model.crateFolder ?? "Show one of your watched folders")
+            }
             Text("BPM").foregroundStyle(.secondary).fixedSize()
             TextField("Min", value: $model.crateFilter.minBPM, format: .number)
                 .wellField()
@@ -294,6 +318,7 @@ struct CrateView: View {
                 Button("Show in Finder") { model.revealTrack(track) }
                     .disabled(!track.fileExists)
                 Button("Good With…") { model.beginGoodMix(with: track) }
+                Button("More Like This") { model.moreLike(track) }
                 PlaylistMenu(model: model, tracks: [track])
                 Menu("Add to Set") {
                     ForEach(model.sets) { set in
@@ -335,8 +360,8 @@ private struct TitleCell: View {
         HStack(spacing: Space.md) {
             Button { model.preview(track) } label: {
                 Cover(track: track, size: 36).overlay {
-                    if hovering {
-                        Image(systemName: "play.fill").foregroundStyle(.white).frame(width: 36, height: 36)
+                    if hovering || isPlaying {
+                        Image(systemName: hovering ? "play.fill" : "waveform").foregroundStyle(.white).frame(width: 36, height: 36)
                             .background(.black.opacity(0.5), in: .rect(cornerRadius: Space.sm))
                     }
                 }
@@ -349,20 +374,29 @@ private struct TitleCell: View {
                 }
                 .contentShape(.rect)
             }.buttonStyle(.plain).accessibilityLabel("Play \(track.title)")
-            VStack(alignment: .leading, spacing: 0) {
-                Text(track.title).fontWeight(.medium).help(track.title)
-                HStack(spacing: Space.sm) {
-                    if !track.artist.isEmpty { Text(track.artist) }
-                    if track.stars > 0 { Text(String(repeating: "★", count: track.stars)).accessibilityLabel("\(track.stars) stars") }
-                }.font(.callout).foregroundStyle(.secondary)
-            }.lineLimit(1)
-            Spacer(minLength: 0)
-            if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText).accessibilityLabel("Favourite") }
+            HStack(spacing: Space.md) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(track.title).fontWeight(isPlaying ? .bold : .medium).foregroundStyle(isPlaying ? Palette.accentText : .primary).help(track.title)
+                        .accessibilityValue(isPlaying ? "In the player" : "")
+                    HStack(spacing: Space.sm) {
+                        if !track.artist.isEmpty { Text(track.artist) }
+                        if track.stars > 0 { Text(String(repeating: "★", count: track.stars)).accessibilityLabel("\(track.stars) stars") }
+                    }.font(.callout).foregroundStyle(.secondary)
+                }.lineLimit(1)
+                Spacer(minLength: 0)
+                if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText).accessibilityLabel("Favourite") }
+            }
+            .overlay(alignment: .trailing) { if hovering { deckButtons } }
+            // In a small window the name needs the space, so the icon waits for the pointer.
+            if !model.isNarrow || hovering {
+                LikeButton(title: track.title, look: .bare) { model.moreLike(track) }
+            }
         }
-        .overlay(alignment: .trailing) { if hovering { deckButtons } }
         .padding(.vertical, Space.xs)
         .onHover { hovering = $0 }
     }
+
+    private var isPlaying: Bool { model.player.id == track.uuid }
 
     private var deck: DeckSide? {
         guard let pair = model.practicePair else { return nil }
@@ -482,6 +516,7 @@ struct MixFinderPanel: View {
                 PlaylistMenu(tracks: [track]).menuIndicator(.hidden).fixedSize().help("Add this track to a playlist, or make a new one (⇧⌘L)")
                 Button("Good With…", systemImage: "hand.thumbsup") { model.beginGoodMix(with: track) }
                     .help("Note a track that mixes well with this one (⇧⌘G)")
+                LikeButton(title: track.title, look: .icon) { model.moreLike(track) }
                 Button("Edit Track", systemImage: "slider.horizontal.3") { model.editingTrack = track }
                     .help("Edit the track's details (⌘I)")
             }.buttonStyle(QuietButton(isBare: true)).labelStyle(.iconOnly).controlSize(.large)

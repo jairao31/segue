@@ -79,13 +79,8 @@ extension AppModel {
     }
 
     func preview(_ t: Track, at seconds: Double = 0) {
-        do {
-            try player.load(t, at: seconds)
-            // A changed track makes the whole Crate load again, which stops the app for half a second.
-            // So while the Crate is open, the time waits until its page closes or something else is saved.
-            played[t.uuid] = .now
-            if sidebar != .crate { notePlayed() }
-        } catch { problem = "Can’t play \(t.title). Check its location and audio format. \(error.localizedDescription)" }
+        followsCrate = sidebar == .crate
+        do { try start(t, at: seconds) } catch { problem = "Can’t play \(t.title). Check its location and audio format. \(error.localizedDescription)" }
     }
 
     func relink(_ t: Track) {

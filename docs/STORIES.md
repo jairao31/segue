@@ -1065,6 +1065,47 @@ UX:
 - States: "Your music folder is now “#DJ”"; "Segue can't find your music folder “#DJ”. Connect its drive, or choose it again in Crate > Watched Folders."
 Status: done
 
+### S-093 More songs like one song
+As the user, I press the records icon on any song and get songs that go with that one, instead of with the whole Crate.
+Screens: more-like, home, song-search, crate-folders
+Depends: S-066, S-088
+Acceptance:
+- [self] From a track in the Crate, or a song in Get Music, a list of songs like it opens. Songs that are here already are left out.
+- [self] Back goes to the list before, or to the same track in the Crate, with its search and filters.
+- [self] Without internet, the list says why and has Try Again.
+- [snap] The icon is on every song: in For You, in results, in the Crate and beside the selected track.
+UX:
+- Flow: records icon, right-click > More Like This, or Control-Command-Y -> list in Get Music -> play, download, or ask again on a song in it -> Back (Command-[)
+- Surface: a page in Get Music, like an album or a playlist
+- States: loading; "YouTube Music has no songs to go with this one."; "You already have every song YouTube Music suggests for this one."
+- Access: each button reads "More Like <title>"
+Status: done
+
+### S-094 The next song plays by itself
+As the user, I play a song in the Crate, and when it ends the next one in the list plays.
+Screens: crate-playing
+Acceptance:
+- [unit] The song below is next. The last song ends the list. When the list changed and the song is no longer in it, the list starts from its top.
+- [self] The list is the one on screen: search, filters, folder and order count.
+- [self] A song without its file is skipped. A song started on another page has no next one.
+- [self] The selection goes along, unless another track is selected.
+- [snap] The song in the player has a mark on its cover and its name in the accent color.
+UX:
+- Flow: play a song in the Crate -> it ends -> the next one plays. Studio > Play Next Song in Crate (Control-Command-N) or the Crate's ... menu switches it off
+Status: done
+
+### S-095 Folders beside the songs
+As the user, I see my watched folders beside the Crate's songs and click one to see its songs, like in a file manager.
+Screens: crate-folders, crate-folder, crate-folder-menu
+Depends: S-069
+Acceptance:
+- [self] Each folder says how many songs it has, with the ones in its subfolders.
+- [snap] The columns of the list all stay in view beside the folders.
+- [snap] In a window without room for them, or when they are hidden, the menu above the list has the folders.
+UX:
+- Flow: click a folder -> its songs; All Songs -> everything. Right-click > Show in Finder. View > Hide Folders in Crate (Control-Command-E)
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

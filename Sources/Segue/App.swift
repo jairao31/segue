@@ -57,6 +57,8 @@ struct SegueApp: App {
                     .keyboardShortcut("s", modifiers: [.command, .control])
                 Button(model.showsMixFinder ? "Hide Mix Finder" : "Show Mix Finder") { model.showsMixFinder.toggle() }
                     .keyboardShortcut("i", modifiers: [.command, .control]).disabled(model.sidebar != .crate || model.lacksMixFinderRoom)
+                Button(model.showsCrateFolders ? "Hide Folders in Crate" : "Show Folders in Crate") { model.showsCrateFolders.toggle() }
+                    .keyboardShortcut("e", modifiers: [.command, .control]).disabled(model.sidebar != .crate || model.lacksFolderRoom || model.crateFolders.isEmpty)
                 Divider()
                 Button("Studio") { model.sidebar = .studio }.keyboardShortcut("0")
                 Button("Practice") { model.sidebar = .practice }.keyboardShortcut("5")
@@ -109,6 +111,8 @@ struct SegueApp: App {
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
                 Button("Next Phrase") { model.player.skipPhrase(1) }
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(model.player.track == nil)
+                Toggle("Play Next Song in Crate", isOn: Bindable(model).playsNext)
+                    .keyboardShortcut("n", modifiers: [.command, .control])
                 Button("Show Playing Song in Crate") { model.showPlayingInCrate() }
                     .keyboardShortcut("l", modifiers: [.command, .control]).disabled(model.songToShowInCrate == nil && !model.fullPlayer.isOpen)
                 Button(model.fullPlayer.isOpen ? "Minimize Player" : "Full Player") { model.toggleFullPlayer() }
@@ -149,8 +153,10 @@ struct SegueApp: App {
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 4)")), modifiers: [.command, .option])
                     }
                 }
-                Button("Back to Results") { model.composer.closePage() }
+                Button("Back to Results") { model.closeMusicPage() }
                     .keyboardShortcut("[", modifiers: .command).disabled(model.composer.pages.isEmpty)
+                Button("More Like This") { model.moreLikeThis() }
+                    .keyboardShortcut("y", modifiers: [.command, .control]).disabled(!model.canFindMoreLikeThis)
                 Button("Show Suggestions") { model.showMusic(.forYou) }
                     .keyboardShortcut("y", modifiers: [.command, .option])
                 Button("Show Downloads") { model.showMusic(.downloads) }

@@ -255,7 +255,7 @@ struct ComposerView: View {
                     .accessibilityLabel("Song or link")
                     .focused($fieldFocused)
                     .onSubmit { submit() }
-                    .onExitCommand { if !composer.pages.isEmpty { composer.closePage() } else { composer.clear() } }
+                    .onExitCommand { if !composer.pages.isEmpty { model.closeMusicPage() } else { composer.clear() } }
                 if !composer.text.isEmpty {
                     Button("Clear", systemImage: "xmark.circle.fill") { composer.clear() }
                         .labelStyle(.iconOnly)
@@ -377,6 +377,8 @@ struct ComposerView: View {
 
     /// Return downloads when the link is ready, and looks the link up when it is not.
     private func submit() {
+        // A list of songs like one song stays when there are no words to search for.
+        if !model.composer.pages.isEmpty, model.composer.text.isEmpty { return }
         // With results up, Return searches. Downloading the ticked songs takes the button or Command-Return.
         if model.composer.hasResults { model.composer.lookUpNow(); return }
         if model.composer.canDownload {

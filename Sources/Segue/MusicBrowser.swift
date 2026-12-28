@@ -14,7 +14,7 @@ nonisolated enum YouTubeMusic {
     }
 }
 
-/// An album, artist, or playlist that was opened from the results.
+/// An album, artist, or playlist that was opened from the results, or songs like one song.
 struct OpenPage: Equatable, Identifiable {
     let id = UUID()
     let collection: FoundCollection
@@ -24,20 +24,26 @@ struct OpenPage: Equatable, Identifiable {
     var more: MoreResults?
     var isLoading = true
     var problem: String?
+    /// Set on a More Like This page: the song it is about, its track in the Crate, and the page Back goes to.
+    var seed: SuggestionSeed?
+    var track: UUID?
+    var cameFrom: SidebarItem?
 }
 
 /// The search's kinds, further pages, and opened albums, artists, and playlists.
 extension Composer {
-    /// Songs, or albums and the like, from a search are listed.
+    /// Songs, or albums and the like, are listed.
     var hasResults: Bool {
         switch lookup {
         case .songs, .collections: true
-        default: false
+        default: !pages.isEmpty
         }
     }
 
-    /// The page shows the search: its results, or that it is running or found nothing.
-    var showsSearch: Bool {
+    /// The page shows a list of songs like one song, or the search: its results, or that it is running or found nothing.
+    var showsSearch: Bool { !pages.isEmpty || isSearch }
+
+    var isSearch: Bool {
         switch lookup {
         case .songs, .collections: true
         case .searching, .failed: MusicSearch.query(from: text) != nil
@@ -106,10 +112,11 @@ extension Composer {
         more = added == 0 ? nil : MusicSearch.more(in: data, from: .search)
     }
 
-    func open(_ collection: FoundCollection) {
+    func open(_ collection: FoundCollection) { open(OpenPage(collection: collection)) }
+
+    func open(_ page: OpenPage) {
         untickSongs()
         if pages.isEmpty { foundAt = .now }
-        let page = OpenPage(collection: collection)
         pages.append(page)
         Task { await load(page.id) }
     }
@@ -126,8 +133,14 @@ extension Composer {
 
     /// Fills an opened page. Also the Try Again button.
     func load(_ id: UUID) async {
-        guard let collection = pages.first(where: { $0.id == id })?.collection else { return }
+        guard let page = pages.first(where: { $0.id == id }) else { return }
+        let collection = page.collection
         change(id) { $0.isLoading = true; $0.problem = nil }
+        if let seed = page.seed {
+            let found = await loadSongs(like: seed)
+            change(id) { $0.songs = found.songs; $0.problem = found.problem; $0.isLoading = false }
+            return
+        }
         guard let data = await ask(MusicSearch.pageRequest(for: collection.id)) else {
             change(id) { $0.isLoading = false; $0.problem = "Unable to open this. Check your internet connection and try again." }
             return

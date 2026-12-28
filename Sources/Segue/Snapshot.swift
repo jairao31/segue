@@ -203,13 +203,21 @@ enum Snapshot {
                     try? model.player.load(song, at: 86, autoPlay: false)
                     model.fullPlayer.open()
                 }, { model.player.close(); renameNext(model, nil, nil) }),
-                // A long folder name, and a list that Show in Crate made.
-                ("crate-folder", .crate, {
-                    let root = model.suggestedMusicFolder ?? ""
-                    model.watched = WatchedFolder(root: root, skipped: ["Practice Loops"])
-                    model.crateFolders = ["Deep House", "House", "Techno", "Trance & Progressive 2026 Extended"]
-                    model.crateFolder = model.crateFolders.last
-                }, { model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
+                // The folders beside the songs, with a long name.
+                ("crate-folder", .crate, { sampleFolders(model); model.crateFolder = "House" }, { model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
+                ("crate-folders", .crate, { sampleFolders(model) }, { model.watched = nil; model.crateFolders = [] }),
+                // The menu above the list has them when the column is hidden or has no room.
+                ("crate-folder-menu", .crate, { sampleFolders(model); model.showsCrateFolders = false; model.crateFolder = model.crateFolders.last },
+                 { model.watched = nil; model.crateFolders = []; model.showsCrateFolders = true; model.resetCrateFilter() }),
+                ("more-like", .home, {
+                    guard let track = model.tracks.first(where: { $0.title == "Midnight Drive" }) else { return }
+                    var page = OpenPage(collection: FoundCollection(id: "like-seed", title: "More Like “Midnight Drive”", detail: track.artist))
+                    page.songs = sampleShelves[0].songs
+                    page.isLoading = false
+                    page.track = track.uuid
+                    page.cameFrom = .crate
+                    model.composer.pages = [page]
+                }, { model.composer.clear() }),
                 ("crate-filters", .crate, { model.collection = "Stub Set at the Lake, Extended Closing Hours"; model.wheelKey = CamelotKey("8A") }, { model.resetCrateFilter() }),
                 ("crate-long-title", .crate, {
                     guard let track = model.tracks.first(where: { $0.title == "Untitled 4" }) else { return }
@@ -461,6 +469,13 @@ enum Snapshot {
         titles = [(first, first.title), (second, second.title)]
         first.title = a
         second.title = b
+    }
+
+    private static func sampleFolders(_ model: AppModel) {
+        let watched = WatchedFolder(root: model.suggestedMusicFolder ?? "", skipped: ["Practice Loops"])
+        model.watched = watched
+        let used = AppModel.songs(model.tracks.map(\.path), perFolderOf: watched).keys
+        model.crateFolders = watched.ticked(of: used + ["Trance & Progressive 2026 Extended"], hasLooseSongs: false)
     }
 
     private static func playMuted(_ model: AppModel) {

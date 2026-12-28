@@ -69,9 +69,10 @@ final class Suggestions {
         self.problem = problem
     }
 
-    private enum Radio: Equatable { case songs([FoundSong]), unknown, unreachable }
+    enum Radio: Equatable { case songs([FoundSong]), unknown, unreachable }
 
-    private nonisolated static func radio(for seed: SuggestionSeed, ask: @Sendable (URLRequest) async -> Data?) async -> Radio {
+    /// The songs YouTube Music plays after this one.
+    nonisolated static func radio(for seed: SuggestionSeed, ask: @Sendable (URLRequest) async -> Data?) async -> Radio {
         var id = seed.videoID
         if id == nil {
             guard let page = await ask(MusicSearch.request(for: seed.query)) else { return .unreachable }

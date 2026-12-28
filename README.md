@@ -39,6 +39,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Get Music**
 - Click a cover to hear a song before you download it, in For You, in search results, and on a pasted link. Click the arrow to download it.
 - Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
+- Press the records icon on any song, here or in the Crate, for **More Like This**: a list of songs that go with that one (⌃⌘Y).
 - Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Songs you already have carry a mark with their folder, like **In Melodic**, and other versions have a mark too. Click a mark to see the file you have, listen to it, or show it in the Crate. Before a playlist downloads, Segue says how many of its songs you have, and one click gets only the new ones.
 - Watch each song download right where you started it, with speed, time left and Cancel. When YouTube refuses a download, Segue tries again by itself.
 - See where each song is saved when you click Download, and send it to another folder right there. Segue remembers the folder.
@@ -50,11 +51,12 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Player**
 - Play a song on any page. The player shows its waveform with phrase marks, and has loops, cue marks, speed and volume.
 - Open the **Full Player** with the arrows in the player or ⌃⌘P. The song fills Segue's window, with its waveform moving behind the cover. Press Esc to go back to the page.
+- When a song from the Crate ends, the next one in the list plays, with your search, filters and order. Studio > **Play Next Song in Crate** (⌃⌘N) switches it off.
 - Press **Show in Crate** (⌃⌘L) to see what goes with the song that plays.
 
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
-- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Pick a folder above the list to see only its songs. Rename or move a folder in Finder, and Segue follows it.
+- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Your folders stand beside the songs, like in a file manager: click one to see only its songs (⌃⌘E hides them). Rename or move a folder in Finder, and Segue follows it.
 - Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
 - Shows the cover stored in each file. Point at it to play the track.
 - Deleted songs in Finder? Segue notices and offers to take them out of the Crate in one click, with Undo. Songs in your playlists, sets and Good Mixes stay.
@@ -169,7 +171,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
-- Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate. Neither uses an account.
+- Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 
 ## Fair use

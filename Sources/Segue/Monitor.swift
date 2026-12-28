@@ -123,6 +123,8 @@ nonisolated struct Envelope: Sendable {
     var waves = Waves()
     /// Runs when a track is loaded, so two songs never play together.
     @ObservationIgnored var onStart: (() -> Void)?
+    /// Runs when a song has played to its end.
+    @ObservationIgnored var onEnd: (() -> Void)?
     private(set) var track: Track?
     var id: UUID? { track?.uuid }
     private(set) var time = 0.0
@@ -181,7 +183,13 @@ nonisolated struct Envelope: Sendable {
            audio.currentTime >= start + length || !audio.isPlaying {
             audio.currentTime = start
             if !audio.isPlaying { playing = audio.play() }
-        } else if !audio.isPlaying { playing = false; time = duration; return }
+        } else if !audio.isPlaying {
+            // Sound can also stop halfway, when the speakers are unplugged. That is not the end of the song.
+            let isEnd = time > duration - 2
+            playing = false; time = duration
+            if isEnd { onEnd?() }
+            return
+        }
         time = audio.currentTime
     }
 
