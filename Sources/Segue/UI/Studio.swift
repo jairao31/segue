@@ -5,6 +5,8 @@ import SegueKit
 enum StudioStyle {
     static let floor = Color(light: 0xF0F1F4, dark: 0x131418)
     static let panel = Color(light: 0xFFFFFF, dark: 0x1B1B24)
+    /// What floats over a page: a step lighter than the page, and solid.
+    static let bar = Color(light: 0xFFFFFF, dark: 0x2C2E37)
     static let line = Color.primary.opacity(0.08)
     static let hover = Color.primary.opacity(0.06)
     /// The empty part of a bar.

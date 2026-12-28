@@ -31,11 +31,12 @@ SwiftData database and no server.
 
 ## Design rules
 
-- The look is sleek and flat, in the colors of the two songs on the decks. The user found the first glass version heavy and too 3D: no gradients, bright rims, shadows, or tilting on parts of a page. The pieces are in `UI/Glass.swift`: `Light` (every tone), `Room` (the light behind every page), `.surface()` (cards), `.gel()` (a flat fill), `.floatingGlass()` (bars over a page), `PlayDisc`, `.mainAction()` (the one main button).
+- The look is sleek and flat, in the colors of the two songs on the decks. The user found the first glass version heavy and too 3D: no gradients, bright rims, shadows, or tilting on parts of a page. The pieces are in `UI/Glass.swift`: `Light` (every tone), `Room` (the light behind every page), `.surface()` (cards), `.gel()` (a flat fill), `.floatingBar()` (bars over a page), `PlayDisc`, `.mainAction()` (the one main button).
 - The light is even: no side of the window is bright while another is black. The sidebar is a step quieter than the page.
 - Controls on pages and sheets are Segue's own, in `UI/Controls.swift`: `QuietButton` (from `.quietControls()`), `Segments`, `PillPicker`, `MenuName`, `.wellField()`, `CoverDisc`. `Steps`, `Fader`, `QuietSwitch`, `TickBox`. Give every sheet `.sheetLook()`. Ask questions with `.ask()` (`UI/Ask.swift`), never `.alert` or `.confirmationDialog`.
 - Never add a system toolbar: in full screen macOS moves it to a gray window of its own. `UI/Shell.swift` has Segue's window: `.topBar { }` on every page, `SearchField`, `SidebarButton`. The app must look the same in full screen: check with `APP_SNAPSHOT_PAGES=full-screen tools/snap.sh` (it takes the whole screen for some seconds).
 - The player shows the one song that plays. The two-song view is only for the Practice page (`AppModel.playerShowsPair`).
+- Both players, `MonitorBar` and `PreviewBar`, are built from `UI/PlayerBar.swift`: `PlayerControls` keeps the same order in both, `.playerBar(room:)` is the bar. A new icon goes there, and must fit at 784x560.
 - The full player: `FullPlayer.swift`. It fills Segue's window and never puts the window in full screen: the user asked for that. The wave behind it is in `UI/FullWave.swift`, in Core Animation layers. Measure it with `APP_SNAPSHOT_PAGES=player-cost tools/snap.sh`. Its cover is the only thing with a shadow.
 - Songs that are here already carry `OwnedMark` in every list of Get Music (`Owned.swift`). The rules for "the same song" and "another version" are in `OwnedSongs` and `SongName` (SegueKit). The marks and the question before a download use the same rules.
 - More Like This has one icon, drawn in `UI/LikeMark.swift`, and one button, `LikeButton`. It is on every song of Get Music and the Crate. `SongIcon` there is the button behind it and behind `MusicPageButton` (Open in YouTube Music).
@@ -62,7 +63,7 @@ SwiftData database and no server.
 - Every action has a menu bar item and a keyboard shortcut.
 - `Label` for icon and text pairs. SF Symbols for icons.
 - `ContentUnavailableView` for empty states.
-- Real Liquid Glass (`glassEffect`) belongs to what floats: the bars at the bottom. Everything else is drawn, so long lists stay smooth.
+- No Liquid Glass (`glassEffect`): the user found the see-through player hard to use. The bars at the bottom are solid (`StudioStyle.bar`).
 
 ## Skills
 

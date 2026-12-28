@@ -1,7 +1,7 @@
 import SwiftUI
 import SegueKit
 
-/// Flat tones on an evenly lit page. Real Liquid Glass (`glassEffect`) is only for what floats: the player, notices and the toolbar.
+/// Flat tones on an evenly lit page. What floats over a page, the player and the notices, is solid: glass there let the covers show through the controls.
 /// Everything else is one flat tone with a hairline: no gradients, bright rims, or shadows on small parts.
 enum Light {
     /// Cards on a page.
@@ -100,9 +100,10 @@ extension View {
     func gel(_ shape: some InsettableShape = Capsule(), tint: Color? = nil, isShown: Bool = true) -> some View {
         modifier(Gel(shape: shape, tint: tint, isShown: isShown))
     }
-    /// The glass of the bars that float over a page.
-    func floatingGlass() -> some View {
-        glassEffect(.regular, in: .rect(cornerRadius: Space.xxl))
+    /// The bars that float over a page. Solid, so nothing of the page shows through the controls.
+    func floatingBar() -> some View {
+        let shape = RoundedRectangle(cornerRadius: Space.xxl)
+        return background(StudioStyle.bar, in: shape).overlay { shape.strokeBorder(Light.line, lineWidth: 1).allowsHitTesting(false) }
     }
     /// The one main action of a page.
     func mainAction() -> some View { buttonStyle(MainAction()) }

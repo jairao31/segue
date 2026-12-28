@@ -226,7 +226,7 @@ struct SaveNoticeBar: View {
                 Button("Close", systemImage: "xmark") { model.saveNotice = nil }.labelStyle(.iconOnly).buttonStyle(.plain).help("Close this message")
             }
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
-            .floatingGlass()
+            .floatingBar()
             .frame(maxWidth: 640)
             .padding(.horizontal, Space.lg).padding(.bottom, Space.sm)
             .onHover { model.holdNotice($0) }

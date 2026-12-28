@@ -216,10 +216,8 @@ nonisolated struct Envelope: Sendable {
 
 /// The player floats over every page. It shows the song that plays. On the Practice page it shows the pair: Deck A, the blend, Deck B.
 struct MonitorBar: View {
-    nonisolated enum Room { case small, middle, wide }
-
     @Environment(AppModel.self) private var model
-    @State private var room = Room.wide
+    @State private var room = PlayerRoom.wide
 
     var body: some View {
         let decks = model.decks, isPair = model.playerShowsPair
@@ -241,25 +239,11 @@ struct MonitorBar: View {
                 }.frame(maxWidth: .infinity)
                 if isPair, let b = decks.b { DeckEnd(song: b, side: .b, room: room) }
             }
-            .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
-            .floatingGlass()
+            // Beside two songs, the corner says that it closes both.
             .overlay(alignment: .topTrailing) {
-                HStack(spacing: 0) {
-                    if !isPair {
-                        Button { model.fullPlayer.open() } label: {
-                            Label("Full Player", systemImage: "arrow.up.left.and.arrow.down.right").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)
-                        }.help("Fill the window with this song (⌃⌘P)")
-                    }
-                    Button { model.player.close(); decks.isHidden = true } label: {
-                        Label("Close player", systemImage: "xmark").frame(width: Space.xxl, height: Space.xxl).contentShape(.circle)
-                    }.help("Close the player")
-                }
-                .buttonStyle(.plain).labelStyle(.iconOnly).font(.caption.bold()).foregroundStyle(.secondary).padding(Space.xs)
+                if isPair { closeButton.buttonStyle(BarIcon()).labelStyle(.iconOnly).font(.caption.bold()).padding(.trailing, -Space.md).padding(.top, -Space.sm) }
             }
-            .padding(.horizontal, Space.lg).padding(.bottom, Space.lg).padding(.top, Space.sm)
-            // The least width is 0, so the player takes the space there is and never pushes the page wider.
-            .frame(minWidth: 0, maxWidth: 1040)
-            .onGeometryChange(for: Room.self) { $0.size.width < 632 ? .small : $0.size.width < 892 ? .middle : .wide } action: { room = $0 }
+            .playerBar(room: $room)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Player")
         }
@@ -268,41 +252,59 @@ struct MonitorBar: View {
     private func controls(_ isPair: Bool) -> some View {
         @Bindable var p = model.player
         let track = p.track
-        return HStack(spacing: Space.md) {
-            HStack(spacing: Space.md) {
-                LoopMenu(player: p) { Text(p.loop == 0 ? "Loop" : "\(p.loop) beats") }.foregroundStyle(p.loop == 0 ? Color.primary : Palette.accentText)
-                CueMenu()
-                if room == .wide {
-                    Menu {
-                        ForEach([0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.25], id: \.self) { v in
-                            Button(String(format: "%.2f×", v)) { p.rate = v }
-                        }
-                    } label: { Text(String(format: "%.2f×", p.rate)).monospacedDigit() }.fixedSize().help("Playing speed").disabled(track == nil)
-                }
-            }.frame(maxWidth: .infinity, alignment: .trailing)
+        return PlayerControls(room: room) {
+            LoopMenu(player: p) { LoopMark(beats: p.loop) }.help("Repeat a few beats")
+            CueMenu()
+            if room == .wide {
+                Menu {
+                    ForEach([0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.25], id: \.self) { v in
+                        Button(String(format: "%.2f×", v)) { p.rate = v }
+                    }
+                } label: { Text(String(format: "%.2f×", p.rate)).monospacedDigit() }.fixedSize().help("Playing speed").disabled(track == nil)
+            }
+        } main: {
             Button("Previous phrase", systemImage: "backward.end.fill") { p.skipPhrase(-1) }.help("Go back one phrase (⌥⌘←)").disabled(track == nil)
             // The circle is part of the button's label, so a click anywhere inside it works.
             Button { if track == nil { model.playDeck(.a) } else { p.toggle() } } label: {
                 PlayDisc { Label(p.playing ? "Pause" : "Play", systemImage: p.playing ? "pause.fill" : "play.fill") }
-            }.help("Play or pause (Space)")
+            }.buttonStyle(.plain).help("Play or pause (Space)")
             Button("Next phrase", systemImage: "forward.end.fill") { p.skipPhrase(1) }.help("Go to the next phrase (⌥⌘→)").disabled(track == nil)
-            HStack(spacing: Space.md) {
-                if isPair {
-                    Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.swapDecks() }.help("Put each song on the other deck (⌃⌘X)")
-                    if let a = model.decks.a.flatMap({ model.track($0.id) }), let b = model.decks.b.flatMap({ model.track($0.id) }) {
-                        GoodMixButton(a: a, b: b)
-                    }
-                } else if model.songToShowInCrate != nil {
-                    let button = Button("Show in Crate", systemImage: "music.note.list") { model.showPlayingInCrate() }
+        } places: {
+            if isPair {
+                Button("Swap Decks", systemImage: "arrow.left.arrow.right") { model.swapDecks() }.help("Put each song on the other deck (⌃⌘X)")
+                if let a = model.decks.a.flatMap({ model.track($0.id) }), let b = model.decks.b.flatMap({ model.track($0.id) }) {
+                    GoodMixButton(a: a, b: b)
+                }
+            } else if let song = p.id.flatMap(model.track) {
+                if model.songToShowInCrate != nil {
+                    Button("Show in Crate", systemImage: "music.note.list") { model.showPlayingInCrate() }
                         .help("See the songs that mix well with this one (⌃⌘L)")
-                    if room == .small { button } else { button.labelStyle(.titleAndIcon).buttonStyle(QuietButton()).controlSize(.small).fixedSize() }
                 }
-                if room == .wide {
-                    Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)
-                    Fader(title: "Volume", value: $p.volume).frame(width: 56)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }.buttonStyle(.plain).labelStyle(.iconOnly)
+                MusicPageButton(track: song, look: .icon)
+                LikeButton(title: song.title, look: .icon) { model.moreLike(song) }
+            }
+            if room == .wide { VolumeFader(volume: $p.volume) }
+            if !isPair {
+                Button("Full Player", systemImage: "arrow.up.left.and.arrow.down.right") { model.fullPlayer.open() }.help("Fill the window with this song (⌃⌘P)")
+                closeButton
+            }
+        }
+    }
+
+    private var closeButton: some View {
+        Button("Close player", systemImage: "xmark") { model.player.close(); model.decks.isHidden = true }.help("Close the player")
+    }
+}
+
+/// The icon of the loop, with its number of beats while it is on.
+struct LoopMark: View {
+    let beats: Int
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "repeat")
+            if beats > 0 { Text("\(beats)").monospacedDigit().fontWeight(.semibold) }
+        }.foregroundStyle(beats == 0 ? Color.primary : Palette.accentText)
     }
 }
 
@@ -351,12 +353,12 @@ private struct DeckEnd: View {
     @Environment(AppModel.self) private var model
     let song: DeckSong
     let side: Blend.Side?
-    let room: MonitorBar.Room
+    let room: PlayerRoom
     @State private var hovering = false
 
     var body: some View {
         let isOn = model.player.id == song.id, isA = side != .b
-        let cover: CGFloat = room == .wide ? 64 : 48
+        let cover = room.cover
         HStack(spacing: Space.md) {
             if isA { art(cover, isOn) }
             if room != .small || side == nil {
@@ -372,7 +374,7 @@ private struct DeckEnd: View {
                                 .font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                         }
                     }
-                }.lineLimit(1).frame(width: room == .wide ? 168 : 96, alignment: isA ? .leading : .trailing)
+                }.lineLimit(1).frame(width: room.name, alignment: isA ? .leading : .trailing)
             }
             if !isA { art(cover, isOn) }
         }

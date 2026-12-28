@@ -1119,6 +1119,17 @@ UX:
 - Access: each button reads "Open <title> in YouTube Music"
 Status: done
 
+### S-097 One solid player, with the icons of the song
+As the user, I read the player at a glance over any page, and go from the song I hear to its page on YouTube Music or to songs like it.
+Screens: song-playing, song-downloading, crate-playing, studio-playing, practice
+Depends: S-093, S-096
+Acceptance:
+- [snap] Nothing of the page shows through the player or the message above it, in light and dark.
+- [snap] Get Music and the Crate have the same order: tools at the left, play in the middle, then YouTube Music, More Like This, volume and close. The line of the song is below, over the whole width.
+- [snap] In the smallest window every icon still fits.
+- [self] A track in the Crate opens the page it was downloaded from. A track from somewhere else opens a search for it.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

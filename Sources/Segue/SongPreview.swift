@@ -149,65 +149,60 @@ struct PreviewBar: View {
         let song: FoundSong
         let preview: SongPreview
         @State private var dragged: Double?
+        @State private var room = PlayerRoom.wide
 
         var body: some View {
-            // A small window leaves out the volume, and then the seek bar.
-            ViewThatFits(in: .horizontal) {
-                controls(hasVolume: true, hasSeek: true)
-                controls(hasVolume: false, hasSeek: true)
-                controls(hasVolume: false, hasSeek: false)
+            HStack(spacing: Space.lg) {
+                HStack(spacing: Space.md) {
+                    SongArt(song: song, size: room.cover)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(song.title).font(.headline).lineLimit(room == .wide ? 2 : 1).help(song.title)
+                        Text(song.artist.isEmpty ? "Not downloaded" : song.artist).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    }.frame(width: room.name, alignment: .leading)
+                }
+                VStack(spacing: Space.sm) {
+                    controls
+                    line
+                }.frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
-            .floatingGlass()
-            .padding(.horizontal, Space.lg).padding(.bottom, Space.lg).padding(.top, Space.sm)
-            .frame(maxWidth: 1040)
+            .playerBar(room: $room)
+            .accessibilityElement(children: .contain).accessibilityLabel("Player")
         }
 
-        private func controls(hasVolume: Bool, hasSeek: Bool) -> some View {
+        private var controls: some View {
+            @Bindable var preview = preview
             let download = downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString]
-            return HStack(spacing: Space.md) {
-                SongArt(song: song, size: 40)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(song.title).font(.headline).help(song.title)
-                    Text(song.artist.isEmpty ? "Not downloaded" : song.artist).font(.callout).foregroundStyle(.secondary)
-                }.lineLimit(1).frame(minWidth: 88, idealWidth: 88, maxWidth: hasVolume ? 200 : 88, alignment: .leading)
-                Button { preview.toggle() } label: {
-                    PlayDisc { PlayMark(state: preview.state) }
-                }.help("Play or pause (Space)")
-                if hasSeek { middle.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
-                if hasVolume { volume }
+            return PlayerControls(room: room) {
                 HStack(spacing: Space.sm) {
                     // Where the song will go. Once it is on its way, the message about it has the folder.
-                    if download?.state.isActive != true, download?.state != .done { SaveFolderMenu(showsTitle: false, maxNameWidth: hasVolume ? 144 : 96) }
-                    SongAction(song: song, download: download).labelStyle(.iconOnly)
+                    if download?.state.isActive != true, download?.state != .done { SaveFolderMenu(showsTitle: false, maxNameWidth: room == .wide ? 144 : room == .middle ? 96 : 48) }
+                    SongAction(song: song, download: download)
                 }.buttonStyle(QuietButton()).fixedSize()
-                Button("Close player", systemImage: "xmark") { preview.close() }.labelStyle(.iconOnly).help("Stop and close the player (⌥⌘.)")
+            } main: {
+                Button { preview.toggle() } label: {
+                    PlayDisc { PlayMark(state: preview.state) }
+                }.buttonStyle(.plain).help("Play or pause (Space)")
+            } places: {
+                MusicPageButton(song: song, look: .icon)
+                LikeButton(title: song.title, look: .icon) { model.moreLike(song) }
+                if room == .wide { VolumeFader(volume: $preview.volume) }
+                Button("Close player", systemImage: "xmark") { preview.close() }.help("Stop and close the player (⌥⌘.)")
             }
         }
 
-        @ViewBuilder private var middle: some View {
+        @ViewBuilder private var line: some View {
             if case .failed(let message) = preview.state {
-                Label(message, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary).lineLimit(2).help(message)
-                    .frame(minWidth: 120, idealWidth: 160, maxWidth: .infinity, alignment: .leading)
+                Label(message, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary).lineLimit(1).help(message)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                HStack(spacing: Space.sm) {
+                HStack(spacing: Space.md) {
                     SongTime(now: dragged ?? preview.time, length: preview.duration)
                     Fader(title: "Seek", value: Binding(get: { min(dragged ?? preview.time, max(preview.duration, 1)) }, set: { dragged = $0 }), range: 0...max(preview.duration, 1)) {
                         if let dragged { preview.seek(dragged); self.dragged = nil }
                     }
                     .disabled(preview.state == .loading || preview.duration == 0)
-                    .frame(minWidth: 64, idealWidth: 64)
                 }
             }
-        }
-
-        private var volume: some View {
-            @Bindable var preview = preview
-            return HStack(spacing: Space.sm) {
-                Image(systemName: "speaker.wave.2").foregroundStyle(.secondary).accessibilityHidden(true)
-                Fader(title: "Volume", value: $preview.volume).frame(width: 64)
-            }.fixedSize()
         }
     }
 }
