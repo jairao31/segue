@@ -892,6 +892,15 @@ enum SelfTest {
             model.openInYouTubeMusic(song)
             check("a paused song stays paused", opened.count == 2 && preview.state == .paused)
             model.openLink = opens
+            // S-098 the browser for links
+            let browsers = Browser.installed()
+            check("the Mac's browsers are found, each one once", !browsers.isEmpty && Set(browsers.map(\.id)).count == browsers.count && !browsers.contains { $0.app.path.contains("/Caches/") }, browsers.map(\.name).joined(separator: ", "))
+            check("links go to the Mac's default until a browser is picked", Browser.chosen == nil)
+            Preferences.browser = browsers.last?.id
+            check("a picked browser gets the links", Browser.chosen == browsers.last && Browser.chosen != nil)
+            Preferences.browser = "com.example.removed"
+            check("a browser that is gone gives way to the Mac's default", Browser.chosen == nil)
+            Preferences.browser = nil
             preview.toggle()
             _ = await waitUntil(8) { preview.state == .paused }
             check("a song stops at its end and can start again", preview.state == .paused && preview.time == 0, "\(preview.state) \(preview.time)")

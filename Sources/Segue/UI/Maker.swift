@@ -3,7 +3,7 @@ import SegueKit
 
 /// Who made Segue, in Settings > About. The README ends with the same line.
 struct MakerCredit: View {
-    @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var model
 
     static let name = "Jaiganesh Rao"
     static let gitHub = URL(string: "https://github.com/jairao31")!
@@ -18,8 +18,8 @@ struct MakerCredit: View {
             }
             .accessibilityElement().accessibilityLabel("Made with love by \(Self.name)")
             Spacer(minLength: Space.sm)
-            Button("GitHub") { openURL(Self.gitHub) }.help("Open github.com/jairao31 in your browser")
-            Button("Instagram") { openURL(Self.instagram) }.help("Open @dj.dampoo on Instagram in your browser")
+            Button("GitHub") { model.openLink(Self.gitHub) }.help("Open github.com/jairao31 in your browser")
+            Button("Instagram") { model.openLink(Self.instagram) }.help("Open @dj.dampoo on Instagram in your browser")
         }
         .lineLimit(1).buttonStyle(QuietButton())
     }

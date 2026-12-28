@@ -1129,6 +1129,17 @@ Acceptance:
 - [snap] In the smallest window every icon still fits, and the line of the song goes below.
 Status: done
 
+### S-098 Open links in the browser I choose
+As the user, I have two browsers and pick the one where I am signed in to YouTube Music. Every link in Segue opens there, and the Mac's default stays as it is.
+Screens: settings-general
+Depends: S-096
+Acceptance:
+- [snap] Settings > General has "Open links in", with the Mac's default and its name first, then every browser on this Mac.
+- [self] The browsers are found by themselves, each one once. Until one is picked, links go to the Mac's default.
+- [self] A picked browser that is no longer on this Mac gives way to the Mac's default.
+- [manual] The arrow on a song, an album in the search, and GitHub and Instagram in About all open in the picked browser.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

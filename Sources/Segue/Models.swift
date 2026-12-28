@@ -278,7 +278,7 @@ final class AppModel {
     /// Plays found songs before they are downloaded.
     let songPreview = SongPreview()
     /// The self-test looks at the address instead of opening a browser.
-    @ObservationIgnored var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    @ObservationIgnored var openLink: (URL) -> Void = { Browser.open($0) }
 
     // MARK: Crate state (the logic is in Crate.swift)
 
@@ -925,6 +925,10 @@ enum Preferences {
     static var playsNext: Bool {
         get { Store.isOverridden ? true : (UserDefaults.standard.object(forKey: "crate.playsNext") as? Bool ?? true) }
         set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "crate.playsNext") } }
+    }
+    /// The bundle id of the browser for links. Nil is the Mac's default. Tests keep it in memory only.
+    static var browser: String? = Store.isOverridden ? nil : UserDefaults.standard.string(forKey: "links.browser") {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(browser, forKey: "links.browser") } }
     }
     /// The self-test sets this to check the limit.
     static var testLimit: Int?

@@ -119,7 +119,7 @@ private struct CollectionMenu: View {
     var body: some View {
         Button("Show Songs") { model.composer.open(collection) }
         Divider()
-        Button("Open in YouTube Music") { NSWorkspace.shared.open(collection.link) }
+        Button("Open in YouTube Music") { model.openLink(collection.link) }
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(collection.link.absoluteString, forType: .string)

@@ -98,8 +98,27 @@ struct GeneralSettings: View {
             Text("M4A preserves AAC when available. MP3 bitrate is the output setting and cannot restore detail missing from the source.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        LinkSettings()
     }
 
+}
+
+/// Which browser opens the links of Segue.
+private struct LinkSettings: View {
+    @State private var browsers = Browser.installed()
+    @State private var macDefault = Browser.macDefault?.name
+    @State private var choice = Browser.chosen?.id
+
+    var body: some View {
+        Section("Links") {
+            LabeledContent("Open links in") {
+                PillPicker(title: "Open links in", selection: $choice,
+                           options: [(nil, macDefault.map { "Mac's default (\($0))" } ?? "Mac's default")] + browsers.map { (Optional($0.id), $0.name) }, showsTitle: false)
+            }
+            .help("The browser for YouTube Music pages and every other link in Segue")
+            .onChange(of: choice) { _, value in Preferences.browser = value }
+        }
+    }
 }
 
 struct DownloaderSettings: View {
