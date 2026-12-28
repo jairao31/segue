@@ -165,7 +165,8 @@ struct PreviewBar: View {
         }
 
         private func controls(hasVolume: Bool, hasSeek: Bool) -> some View {
-            HStack(spacing: Space.md) {
+            let download = downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString]
+            return HStack(spacing: Space.md) {
                 SongArt(song: song, size: 40)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(song.title).font(.headline).help(song.title)
@@ -176,8 +177,11 @@ struct PreviewBar: View {
                 }.help("Play or pause (Space)")
                 if hasSeek { middle.frame(maxWidth: .infinity) } else { Spacer(minLength: 0) }
                 if hasVolume { volume }
-                SongAction(song: song, download: downloads.latest(of: [song], since: model.launchedAt)[song.link.absoluteString])
-                    .buttonStyle(QuietButton()).fixedSize()
+                HStack(spacing: Space.sm) {
+                    // Where the song will go. Once it is on its way, the message about it has the folder.
+                    if download?.state.isActive != true, download?.state != .done { SaveFolderMenu(showsTitle: false, maxNameWidth: hasVolume ? 144 : 96) }
+                    SongAction(song: song, download: download)
+                }.buttonStyle(QuietButton()).fixedSize()
                 Button("Close player", systemImage: "xmark") { preview.close() }.labelStyle(.iconOnly).help("Stop and close the player (⌥⌘.)")
             }
         }

@@ -165,14 +165,17 @@ struct FolderChoices: View {
 /// "Save to [House]": the folder for new downloads.
 struct SaveFolderMenu: View {
     @Environment(AppModel.self) private var model
+    /// The player has room for the folder only.
+    var showsTitle = true
+    var maxNameWidth: CGFloat?
 
     var body: some View {
         HStack(spacing: Space.sm) {
-            Text("Save to").foregroundStyle(.secondary)
+            if showsTitle { Text("Save to").foregroundStyle(.secondary) }
             Menu {
                 FolderChoices(current: model.saveFolder, message: "Choose where Segue saves downloads") { model.useFolder($0) }
             } label: {
-                MenuName(model.saveFolder.shortName, symbol: "folder")
+                MenuName(model.saveFolder.shortName, symbol: "folder", maxWidth: maxNameWidth)
             }
             .menuIndicator(.hidden)
             .accessibilityLabel("Save to \(model.saveFolder.lastPathComponent)")

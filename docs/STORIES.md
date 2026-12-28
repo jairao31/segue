@@ -717,6 +717,7 @@ Acceptance:
 - [unit] The stream's address and length are read from the Downloader's answer.
 - [self] A click plays, a second click pauses, the end stops. Nothing is saved. A song that cannot play says why.
 - [snap] The cover shows play, pause or a spinner. The bar has the position, volume and Download.
+- [snap] Beside Download the bar has the folder the song goes to, with the Watched Folders to choose from. It is the same choice as Save to.
 UX:
 - Flow: click a cover -> spinner -> song plays, bar at the bottom -> drag to a drop -> Download, or click another cover. Space pauses, Option-Command-Period closes
 - Surface: the bar where the Crate's player sits. Only one song plays at a time
