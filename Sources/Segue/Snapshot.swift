@@ -208,6 +208,15 @@ enum Snapshot {
                     sampleFolders(model); model.crateFolder = "House"
                     if let song = model.tracks.first(where: { $0.title == "Backseat" }) { try? model.player.load(song, at: 60, autoPlay: false) }
                 }, { model.player.close(); model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
+                // Home without a link, for the whole Crate and for one folder.
+                ("home-for-you", .home, { sampleFolders(model); model.composer.clear() }, { model.watched = nil; model.crateFolders = [] }),
+                ("home-folder", .home, {
+                    sampleFolders(model); model.composer.clear()
+                    var shelves = sampleShelves
+                    shelves[0] = Suggestions.Shelf(id: "picked", title: "Goes with Your House Folder", detail: "New songs like the ones in it", songs: shelves[0].songs)
+                    model.suggestions.setForTesting(shelves, folder: "House")
+                    model.suggestions.folder = "House"
+                }, { model.suggestions.folder = nil; model.watched = nil; model.crateFolders = [] }),
                 ("crate-folders", .crate, { sampleFolders(model) }, { model.watched = nil; model.crateFolders = [] }),
                 // The menu above the list has them when the column is hidden or has no room.
                 ("crate-folder-menu", .crate, { sampleFolders(model); model.showsCrateFolders = false; model.crateFolder = model.crateFolders.last },
@@ -365,13 +374,14 @@ enum Snapshot {
     private static var sampleShelves: [Suggestions.Shelf] {
         let names = [("Soft Signal", "Mira Vale"), ("Glass Rooms (Extended Mix)", "Nova Lane"), ("Every Window Lit on the Long Way Home", "The Long Name Orchestra, Cassia Rowe"), ("Undertow", "Kestrel"),
                      ("Low Season", "Pier 9"), ("Copper Sky", "Juno Hart"), ("Afterlight", "Cassia Rowe"), ("Two Rivers", "Ode North"), ("Static Bloom", "Nova Lane"), ("Slow Orbit", "Tala Wren")]
-        func songs(_ shelf: Int) -> [FoundSong] {
-            names.indices.map { index in
+        func songs(_ shelf: Int, _ count: Int = 10) -> [FoundSong] {
+            (0..<count).map { index in
                 let name = names[(index + shelf * 3) % names.count]
                 return FoundSong(id: "seedshelf\(shelf)\(index)", title: name.0, artist: name.1, seconds: 190 + index * 23 + shelf * 7)
             }
         }
-        return [Suggestions.Shelf(id: "picked", title: "Picked for You", detail: "New songs that go with your Crate", songs: songs(0)),
+        return [Suggestions.Shelf(id: "picked", title: "Picked for You", detail: "New songs that go with your Crate", songs: songs(0, 24)),
+                Suggestions.Shelf(id: "releases", title: "New from Your Artists", detail: "The latest singles of artists in your Crate", songs: songs(3)),
                 Suggestions.Shelf(id: "a", title: "More Like “Midnight Drive”", detail: "Nova Lane", songs: songs(1)),
                 Suggestions.Shelf(id: "b", title: "More Like “Glass Rooms”", detail: "Cassia Rowe", songs: songs(2))]
     }

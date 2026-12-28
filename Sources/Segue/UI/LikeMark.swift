@@ -39,7 +39,7 @@ struct SongIcon<Mark: View>: View {
     }
 }
 
-/// Opens songs like one song. The same button on every song of Get Music and the Crate.
+/// Opens songs like one song. The same button on every song of Home and the Crate.
 struct LikeButton: View {
     let title: String
     var look = SongIcon<LikeMark>.Look.row
@@ -50,7 +50,7 @@ struct LikeButton: View {
     }
 }
 
-/// Opens a song's own page, where it can go into a playlist. On every song of Get Music and in its player, not in the Crate.
+/// Opens a song's own page, where it can go into a playlist. On every song of Home and in its player, not in the Crate.
 struct MusicPageButton: View {
     @Environment(AppModel.self) private var model
     let song: FoundSong

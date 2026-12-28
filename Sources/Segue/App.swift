@@ -60,10 +60,9 @@ struct SegueApp: App {
                 Button(model.showsCrateFolders ? "Hide Folders in Crate" : "Show Folders in Crate") { model.showsCrateFolders.toggle() }
                     .keyboardShortcut("e", modifiers: [.command, .control]).disabled(model.sidebar != .crate || model.lacksFolderRoom || model.crateFolders.isEmpty)
                 Divider()
+                Button("Home") { model.sidebar = .home }.keyboardShortcut("1")
                 Button("Studio") { model.sidebar = .studio }.keyboardShortcut("0")
                 Button("Practice") { model.sidebar = .practice }.keyboardShortcut("5")
-                Button("Get Music") { model.sidebar = .home }
-                    .keyboardShortcut("1")
                 Button("Show Crate") { model.sidebar = .crate }
                     .keyboardShortcut("2")
                 Button("Show Learn") { model.sidebar = .learn }
@@ -163,6 +162,10 @@ struct SegueApp: App {
                     .keyboardShortcut("u", modifiers: [.command, .control]).disabled(model.songPreview.song == nil)
                 Button("Show Suggestions") { model.showMusic(.forYou) }
                     .keyboardShortcut("y", modifiers: [.command, .option])
+                Button("Next Folder on Home") { model.stepSuggestionFolder(1) }
+                    .keyboardShortcut("]", modifiers: [.command, .shift]).disabled(model.suggestionFolders.isEmpty)
+                Button("Previous Folder on Home") { model.stepSuggestionFolder(-1) }
+                    .keyboardShortcut("[", modifiers: [.command, .shift]).disabled(model.suggestionFolders.isEmpty)
                 Button("Show Downloads") { model.showMusic(.downloads) }
                     .keyboardShortcut("l", modifiers: [.command, .option])
                 Button("Refresh Suggestions") { model.showMusic(.forYou); model.refreshSuggestions() }

@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import SegueKit
 
-/// The songs that are here already, for the marks in Get Music. The question before a download reads the Crate again.
+/// The songs that are here already, for the marks in Home. The question before a download reads the Crate again.
 extension AppModel {
     /// Reads the Crate for the marks. Looking for two thousand files takes a moment, so that happens in the background.
     func refreshOwned() async {
@@ -25,7 +25,7 @@ extension AppModel {
         return owned
     }
 
-    /// The copy that is here of a song Get Music shows, or another version of it.
+    /// The copy that is here of a song Home shows, or another version of it.
     func copy(of song: FoundSong) -> OwnedSongs.Copy? { copy(link: song.link.absoluteString, artist: song.artist, title: song.title, seconds: song.seconds) }
     func copy(of entry: PlaylistEntry) -> OwnedSongs.Copy? {
         copy(link: LinkParser.parse(entry.url.absoluteString)?.url.absoluteString ?? entry.url.absoluteString, artist: entry.channel ?? "", title: entry.title, seconds: entry.durationSeconds)

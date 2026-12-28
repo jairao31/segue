@@ -40,14 +40,15 @@ public struct SuggestionSeed: Equatable, Sendable {
     }
 
     /// Takes turns between the pools (played lately, added lately, everything), with one song for each main artist.
-    public static func pick(from pools: [[SuggestionSeed]], count: Int) -> [SuggestionSeed] {
+    /// Songs whose `query` is in `leaving` were used before.
+    public static func pick(from pools: [[SuggestionSeed]], leaving: Set<String> = [], count: Int) -> [SuggestionSeed] {
         var used = Set<String>(), picked: [SuggestionSeed] = []
         var left = pools.map { $0[...] }
         while picked.count < count, left.contains(where: { !$0.isEmpty }) {
             for index in left.indices where picked.count < count {
                 while let seed = left[index].popFirst() {
                     let main = seed.artist.split(separator: ",").first.map(String.init) ?? seed.title
-                    guard !seed.title.isEmpty, used.insert(DuplicateFinder.normalize(main)).inserted else { continue }
+                    guard !seed.title.isEmpty, !leaving.contains(seed.query), used.insert(DuplicateFinder.normalize(main)).inserted else { continue }
                     picked.append(seed)
                     break
                 }
@@ -55,4 +56,22 @@ public struct SuggestionSeed: Equatable, Sendable {
         }
         return picked
     }
+}
+
+/// The artists new releases are looked up for.
+public enum MainArtists {
+    /// The first artist of each song, the ones with the most songs first.
+    public static func most(in artists: [String], count: Int) -> [String] {
+        var songs: [String: (name: String, count: Int, first: Int)] = [:]
+        for (index, artist) in artists.enumerated() {
+            let name = (artist.split(separator: ",").first.map(String.init) ?? "").trimmingCharacters(in: .whitespaces)
+            let key = DuplicateFinder.normalize(name)
+            guard !key.isEmpty, key != "various artists", key != "unknown artist", key != "unknown" else { continue }
+            songs[key, default: (name, 0, index)].count += 1
+        }
+        return songs.values.sorted { ($1.count, $0.first) < ($0.count, $1.first) }.prefix(count).map(\.name)
+    }
+
+    /// Whether a search result is this artist and not one with a similar name.
+    public static func isSame(_ a: String, _ b: String) -> Bool { DuplicateFinder.normalize(a) == DuplicateFinder.normalize(b) }
 }

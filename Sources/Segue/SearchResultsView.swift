@@ -46,7 +46,7 @@ struct SearchResultsView: View {
     private var done: some View {
         Button("Done") { model.composer.clear() }
             .controlSize(.small)
-            .help("Close the results and go back to For You and Downloads (⎋)")
+            .help("Close the results and go back to the suggestions (⎋)")
     }
 
     private func title(_ query: String, _ count: Int) -> some View {

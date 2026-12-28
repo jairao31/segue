@@ -47,6 +47,18 @@ enum SelfTest {
             ((try? fm.contentsOfDirectory(atPath: save.path)) ?? []).filter { $0.hasPrefix(".segue-") || $0.hasSuffix(".part") }
         }
 
+        check("Segue opens on Home, first in the sidebar", model.sidebar == .home && model.musicTab == .forYou && SidebarItem.home.title == "Home")
+        func typing() -> Bool { NSApp.windows.contains { $0.canBecomeMain && $0.firstResponder is NSTextView } }
+        check("no field has the cursor when Segue opens", !typing(), "key: \(NSApp.keyWindow != nil)")
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(for: .seconds(0.5))
+        check("a window that comes to the front leaves the search field alone", !typing(), "key: \(NSApp.keyWindow != nil)")
+        model.sidebar = .studio
+        try? await Task.sleep(for: .seconds(0.4))
+        model.sidebar = .home
+        try? await Task.sleep(for: .seconds(0.4))
+        check("going to Home leaves the search field alone", !typing(), "key: \(NSApp.keyWindow != nil)")
         // S-001 tools
         check("the tools are ready", model.tools.isReady && model.tools.isInstalled)
         await checkToolFetch()
@@ -765,6 +777,59 @@ enum SelfTest {
             model.composer.options = kept
             suggestions.answer = nil
             suggestions.setForTesting([])
+
+            // S-100 Home: suggestions for one folder, new singles, and more shelves
+            do {
+                let watched = model.watched, folders = model.crateFolders, save = model.saveFolder, recent = Preferences.recentFolders
+                let root = AppModel.resolved("/tmp") + "/Segue-home"
+                let made = (0..<16).map { n in
+                    let track = Track(TrackInfo(path: "\(root)/\(n < 14 ? "House" : "Hindi")/\(n).mp3", title: "Home \(n)", artist: "Home Artist \(n)", genre: "", bpm: nil, key: nil, durationSeconds: 200))
+                    track.source = "https://www.youtube.com/watch?v=stubhome\(100 + n)"
+                    model.context.insert(track)
+                    return track
+                }
+                try? model.context.save()
+                model.watched = WatchedFolder(root: root)
+                model.crateFolders = ["Empty", "Hindi", "House"]
+                suggestions.answer = { HomeReplies.answer($0) }
+                model.suggest(for: "House")
+                await model.loadSuggestions()
+                let first = suggestions.shelves, all = first.flatMap(\.songs)
+                let seeds = Set(all.filter { !$0.id.hasPrefix("new") }.compactMap { Int($0.id.prefix(3)) })
+                check("a folder's suggestions come from its own songs only", first.first?.title == "Goes with Your House Folder" && seeds.count == Suggestions.seedCount && seeds.allSatisfy { $0 < 114 }, "\(first.map(\.title)) \(seeds)")
+                check("a folder's chip saves new downloads there", model.saveFolder.path == root + "/House" && model.musicTab == .forYou, model.saveFolder.path)
+                let singles = first.first { $0.id == "releases" }?.songs ?? []
+                check("the newest singles of its artists have a shelf", singles.count == Suggestions.artistCount && singles.allSatisfy { $0.artist.hasPrefix("Home Artist") }, "\(singles.map(\.artist))")
+                await model.addSuggestions()
+                let more = suggestions.shelves
+                check("the end of the page brings more shelves, and no song comes twice", more.count > first.count && more.prefix(first.count).map(\.id) == first.map(\.id)
+                      && Set(more.flatMap(\.songs).map(\.id)).count == more.flatMap(\.songs).count, "\(first.count) \(more.count)")
+                for _ in 0..<6 { await model.addSuggestions() }
+                check("it ends when every song of the folder was used", !suggestions.canAdd && !suggestions.isAdding)
+                model.suggest(for: "Empty")
+                await model.loadSuggestions()
+                check("a folder without songs says so", suggestions.shelves.isEmpty && suggestions.problem?.contains("Empty") == true)
+                model.stepSuggestionFolder(2)
+                check("a folder keeps its suggestions", suggestions.folder == "House" && suggestions.shelves.count >= more.count)
+                model.suggest(for: nil)
+                check("For You saves where downloads went before", model.saveFolder == save && suggestions.folder == nil, model.saveFolder.path)
+                model.suggest(for: "Hindi")
+                let other = URL(fileURLWithPath: root + "/House", isDirectory: true)
+                model.useFolder(other)
+                model.suggest(for: nil)
+                check("a folder chosen by hand stays", model.saveFolder == other, model.saveFolder.path)
+                model.showMusic(.downloads)
+                check("Downloads opens on Home", model.sidebar == .home && model.musicTab == .downloads)
+                model.showMusic(.forYou)
+                suggestions.answer = nil
+                for track in made { model.context.delete(track) }
+                try? model.context.save()
+                for name in ["House", "Hindi", "Empty"] { suggestions.setForTesting([], folder: name) }
+                model.watched = watched
+                model.crateFolders = folders
+                model.useFolder(save)
+                Preferences.recentFolders = recent
+            }
 
             // S-093 songs like one song
             func loaded() async { _ = await waitUntil(10) { model.composer.pages.last?.isLoading == false } }
@@ -1762,33 +1827,42 @@ enum SelfTest {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         guard await waitUntil(3, { window.isKeyWindow }) else { print("SKIP the controller's mouse and keys: another app keeps the front"); return }
+        // The person can go to another app halfway. The window then gets no mouse or keys, which says nothing about the controller.
+        var lostFront = false
+        let watch = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { _ in MainActor.assumeIsolated { lostFront = true } }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        func test(_ name: String, _ passed: Bool, _ detail: String = "") async {
+            // macOS can say it a moment after the first lost click.
+            if !passed { try? await Task.sleep(for: .milliseconds(300)) }
+            if !passed, lostFront || !window.isKeyWindow { print("SKIP \(name): another app came to the front") } else { check(name, passed, detail) }
+        }
         await drag(low, CGPoint(x: low.x, y: low.y + 40))
-        check("dragging a knob down turns it down", abs(value("mixer.ch1.low") - 0.25) < 0.02 && panel.chosen == "mixer.ch1.low", "\(value("mixer.ch1.low"))")
+        await test("dragging a knob down turns it down", abs(value("mixer.ch1.low") - 0.25) < 0.02 && panel.chosen == "mixer.ch1.low", "\(value("mixer.ch1.low"))")
         await drag(point("mixer.ch2.fader", 0.5, 0.1), point("mixer.ch2.fader", 0.5, 0.5))
-        check("a fader follows the mouse", abs(value("mixer.ch2.fader") - 0.5) < 0.08, "\(value("mixer.ch2.fader"))")
+        await test("a fader follows the mouse", abs(value("mixer.ch2.fader") - 0.5) < 0.08, "\(value("mixer.ch2.fader"))")
         await drag(point("mixer.crossfader"), point("mixer.crossfader", -0.5))
-        check("the crossfader stops at its end", value("mixer.crossfader") == 0, "\(value("mixer.crossfader"))")
+        await test("the crossfader stops at its end", value("mixer.crossfader") == 0, "\(value("mixer.crossfader"))")
         await drag(point("left.jog", 0.5, 0.15), point("left.jog", 0.85, 0.5))
-        check("dragging a wheel turns it", abs((panel.part("left.jog")?.angle ?? 0) - 90) < 3, "\(panel.part("left.jog")?.angle ?? 0)")
+        await test("dragging a wheel turns it", abs((panel.part("left.jog")?.angle ?? 0) - 90) < 3, "\(panel.part("left.jog")?.angle ?? 0)")
 
         await send(.leftMouseDown, point("left.pad4"))
         let isHeld = panel.part("left.pad4")?.isHeld == true
         await send(.leftMouseUp, point("left.pad4"))
-        check("a pad is held while the mouse is down", isHeld && panel.part("left.pad4")?.isHeld == false)
+        await test("a pad is held while the mouse is down", isHeld && panel.part("left.pad4")?.isHeld == false)
         await drag(point("right.play"), point("right.play"), steps: 1)
-        check("Play turns the wheel of its deck", panel.part("right.jog")?.spinsSince != nil && panel.part("left.jog")?.spinsSince == nil)
+        await test("Play turns the wheel of its deck", panel.part("right.jog")?.spinsSince != nil && panel.part("left.jog")?.spinsSince == nil)
 
         await drag(low, low, steps: 1)
         let before = value("mixer.ch1.low")
         await press(NSUpArrowFunctionKey, 126)
-        check("the up arrow turns the chosen knob up", value("mixer.ch1.low") > before, "\(before) to \(value("mixer.ch1.low"))")
+        await test("the up arrow turns the chosen knob up", value("mixer.ch1.low") > before, "\(before) to \(value("mixer.ch1.low"))")
         await press(NSRightArrowFunctionKey, 124)
-        check("the right arrow goes to the next control", panel.chosen == "mixer.ch1.cfx", panel.chosen)
+        await test("the right arrow goes to the next control", panel.chosen == "mixer.ch1.cfx", panel.chosen)
 
         for clicks in 1...2 { await send(.leftMouseDown, low, clicks: clicks); await send(.leftMouseUp, low, clicks: clicks) }
-        check("a double-click puts a knob back", await waitUntil(1) { value("mixer.ch1.low") == 0.5 }, "\(value("mixer.ch1.low"))")
+        await test("a double-click puts a knob back", await waitUntil(1) { value("mixer.ch1.low") == 0.5 }, "\(value("mixer.ch1.low"))")
         panel.resetAll()
-        check("Reset Controls puts everything back", panel.isAtStart && panel.part("right.jog")?.spinsSince == nil)
+        await test("Reset Controls puts everything back", panel.isAtStart && panel.part("right.jog")?.spinsSince == nil)
     }
 
     private static func checkTopBar(_ model: AppModel) async {
@@ -2156,5 +2230,28 @@ enum SelfTest {
         exitCode = code
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
+    }
+}
+
+/// What YouTube Music would say about the self-test's artists and songs for Home.
+private nonisolated enum HomeReplies {
+    static func answer(_ request: URLRequest) -> Data? {
+        let body = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] ?? [:]
+        func open(_ id: String) -> String { #""navigationEndpoint":{"browseEndpoint":{"browseId":"\#(id)"}}"# }
+        func text(_ words: String) -> String { #"{"runs":[{"text":"\#(words)"}]}"# }
+        func column(_ words: String) -> String { #"{"musicResponsiveListItemFlexColumnRenderer":{"text":\#(text(words))}}"# }
+        // Six songs of its own for each seed.
+        if let seed = body["videoId"] as? String {
+            let rows = (1...6).map { #"{"playlistPanelVideoRenderer":{"videoId":"\#(seed.suffix(3))radio00\#($0)","title":\#(text("Like \(seed) \($0)")),"longBylineText":\#(text("New Artist")),"lengthText":\#(text("3:00"))}}"# }
+            return Data("[\(rows.joined(separator: ","))]".utf8)
+        }
+        if let page = body["browseId"] as? String {
+            let number = page.suffix(3)
+            return Data((page.hasPrefix("MPREb_")
+                ? #"[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"new\#(number)aaaaa"},"flexColumns":[\#(column("New \(number)"))]}}]"#
+                : #"[{"musicTwoRowItemRenderer":{"title":\#(text("New")),"subtitle":\#(text("Single • 2999")),\#(open("MPREb_\(number)"))}}]"#).utf8)
+        }
+        guard let artist = body["query"] as? String, let number = artist.split(separator: " ").last.flatMap({ Int($0) }) else { return nil }
+        return Data(#"[{"musicResponsiveListItemRenderer":{\#(open("UCstubartist\(100 + number)")),"flexColumns":[\#(column(artist))]}}]"#.utf8)
     }
 }

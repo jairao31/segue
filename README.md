@@ -32,13 +32,11 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 ## What it does
 
-**Studio**
-- See the next mix up close: when to start it, where the next song comes in, and how long both play. **Start Practice** takes you there.
-- Pick up recently added songs, or a shelf for the moment, like warm up or peak time.
-
-**Get Music**
-- Click a cover to hear a song before you download it, in For You, in search results, and on a pasted link. Click the arrow to download it. The player has the folder it goes to, next to Download.
-- Open **For You** for songs that go with the tracks in your Crate, picked from YouTube Music. No account needed, and songs you already have are left out.
+**Home**
+- Segue opens on songs picked to go with your Crate, from YouTube Music. No account needed, and songs you already have are left out. More shelves come as you scroll.
+- Click one of your folders at the top, like **House**, for songs that go with that folder. New downloads go there too.
+- See the latest singles of artists you have in **New from Your Artists**.
+- Click a cover to hear a song before you download it, in the suggestions, in search results, and on a pasted link. Click the arrow to download it. The player has the folder it goes to, next to Download.
 - Press the records icon on any song, here or in the Crate, for **More Like This**: a list of songs that go with that one (⌃⌘Y).
 - Press the arrow on a song to open its page on YouTube Music in your browser, for example to save it to one of your playlists. The player there has the arrow too. If you use more than one browser, pick the one for links in **Settings > General**.
 - Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Songs you already have carry a mark with their folder, like **In Melodic**, and other versions have a mark too. Click a mark to see the file you have, listen to it, or show it in the Crate. Before a playlist downloads, Segue says how many of its songs you have, and one click gets only the new ones.
@@ -47,7 +45,11 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
-- Press **Show in Crate** on a finished song to see what mixes with it.
+- Press **Downloads** at the top for everything that runs or just finished. Press **Show in Crate** on a finished song to see what mixes with it.
+
+**Studio**
+- See the next mix up close: when to start it, where the next song comes in, and how long both play. **Start Practice** takes you there.
+- Pick up recently added songs, or a shelf for the moment, like warm up or peak time.
 
 **Player**
 - Play a song on any page. The player shows its waveform with phrase marks, and has loops, cue marks, speed and volume.
@@ -93,9 +95,9 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 ## Explore the app
 
-| For You | Search |
+| Suggestions | Search |
 | --- | --- |
-| ![Get Music with shelves of suggested songs, each cover with a play and a download button](docs/images/get-music.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists](docs/images/song-search.png) |
+| ![Shelves of suggested songs, each cover with a play and a download button](docs/images/get-music.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists](docs/images/song-search.png) |
 
 | Crate and Mix Finder | Change a deck's track |
 | --- | --- |
@@ -144,7 +146,7 @@ After an update that improves the analysis, Segue checks your tracks again in th
 
 ## YouTube Music
 
-1. In **Get Music**, search for a song or paste a link, and pick something you have permission to save.
+1. On **Home**, search for a song or paste a link, and pick something you have permission to save.
 2. Play it if you want to hear it first, choose a format and the folder to save to, then download. Press **Show in Crate** when it is done.
 
 The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration enabling Node.js. Those machine-specific settings are outside this repository. Check **Settings → Downloader** if setup fails on a fresh Mac.

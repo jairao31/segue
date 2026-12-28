@@ -117,6 +117,7 @@ extension AppModel {
         guard watched?.root == folder.root, watched?.skipped == folder.skipped else { return }
         if crateFolders != found { crateFolders = found }
         if let crateFolder, !found.contains(crateFolder) { self.crateFolder = nil }
+        if let folder = suggestions.folder, !found.contains(folder) { suggestions.folder = nil; folderBefore = nil }
     }
 
     func isInCrateFolder(_ track: Track) -> Bool {

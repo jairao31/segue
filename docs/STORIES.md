@@ -1154,6 +1154,24 @@ UX:
 - Flow: click a song -> its folder is marked. Folder name in the panel, right-click > Show Folder of Song, or Option-Command-E -> the folder's songs
 Status: done
 
+### S-100 Start on Home
+As the user, I open Segue and see songs to discover, like on YouTube, for my whole Crate or for one of my folders. Home was called Get Music before.
+Screens: home-for-you, home-folder, home, song-search, downloads
+Depends: S-066, S-091
+Acceptance:
+- [self] Segue opens on Home, the first page in the sidebar. No field has the cursor by itself.
+- [snap] One slim field at the top takes words and links. Format, folder and Download show when a link or results need them.
+- [self] A folder's chip suggests songs from that folder's own songs and saves new downloads there. For You brings back the folder from before, unless another one was chosen by hand.
+- [snap] The first shelf is a grid of two rows over the page's width, with Show More. The chosen chip is always in view.
+- [unit] [self] New from Your Artists has up to two singles of this or the last year for some of the artists with the most songs.
+- [self] The end of the page brings more shelves from other songs. No song comes twice. It stops when the songs run out.
+- [self] A folder without songs says so.
+- [snap] Downloads is a button at the top with the number that is not finished. It opens over search results, and Back brings those back.
+UX:
+- Flow: open Segue -> click a folder or stay in For You -> play, download, scroll for more. Shift-Command-] and [ step through the folders
+- Surface: the page itself. Save to is always at the right of the chips
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

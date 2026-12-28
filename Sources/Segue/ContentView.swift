@@ -23,12 +23,12 @@ struct ContentView: View {
                 HStack(spacing: 0) {
                     if model.showsSidebar { SideRail(count: activeCount).frame(width: Shell.sidebarWidth).frame(minHeight: 0, maxHeight: .infinity, alignment: .top).transition(.move(edge: .leading)) }
                     Group {
-                        switch model.sidebar ?? .studio {
+                        switch model.sidebar ?? .home {
                         case .studio: StudioView().topBar()
                         case .practice: PracticeView().topBar()
-                        case .home: HomeView().topBar()
                         case .playlists: PlaylistsView().topBar()
-                        // These three have controls in the bar.
+                        // These four have controls in the bar.
+                        case .home: HomeView()
                         case .crate: CrateView()
                         case .learn: LearnView()
                         case .sets: SetsView()

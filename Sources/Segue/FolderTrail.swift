@@ -46,6 +46,7 @@ extension AppModel {
         if let old = watched {
             let new = FolderMoves.folder(old, after: moves)
             crateFolder = crateFolder.map { FolderMoves.name($0, in: old.root, after: moves, newRoot: new.root) }
+            if let name = suggestions.folder, case let now = FolderMoves.name(name, in: old.root, after: moves, newRoot: new.root), now != name { suggestions.rename(name, to: now) }
             folder = new
         }
         use(folder) { FolderMoves.path($0, after: moves) }
@@ -92,6 +93,7 @@ extension AppModel {
         }
         saveChanges()
         if let path = new(FolderList.clean(saveFolder.path)) { saveFolderMoved(to: URL(fileURLWithPath: path, isDirectory: true)) }
+        if let before = folderBefore, let path = new(FolderList.clean(before.path)) { folderBefore = URL(fileURLWithPath: path, isDirectory: true) }
         Preferences.recentFolders = Preferences.recentFolders.reversed().reduce([]) { FolderList.adding(new($1) ?? $1, to: $0) }
         if let notice = saveNotice, let path = new(FolderList.clean(notice.folder.path)) { saveNotice?.folder = URL(fileURLWithPath: path, isDirectory: true) }
         if folder != watched {
@@ -110,7 +112,7 @@ extension AppModel {
     /// Remembers every folder in use, for the next time one gets another name.
     func rememberFolders() async {
         let files = tracks.map(\.path), root = watched?.root, skipped = watched?.skipped ?? []
-        let others = [FolderList.clean(saveFolder.path)] + Preferences.recentFolders
+        let others = [saveFolder, folderBefore].compactMap { $0.map { FolderList.clean($0.path) } } + Preferences.recentFolders
             + ((try? context.fetch(FetchDescriptor<Download>())) ?? []).map(\.folderPath).filter { !$0.isEmpty }
         let before = Preferences.folderTrail
         let now = await Task.detached(priority: .utility) {

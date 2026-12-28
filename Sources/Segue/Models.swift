@@ -164,15 +164,15 @@ nonisolated final class Track {
 }
 
 /// The sidebar pages. Snapshot mode walks through every case.
-/// The two parts of Get Music.
+/// The two parts of Home.
 enum MusicTab: String, CaseIterable, Identifiable {
     case forYou = "For You", downloads = "Downloads"
     var id: String { rawValue }
 }
 
 enum SidebarItem: String, CaseIterable, Identifiable {
-    case studio, practice
     case home
+    case studio, practice
     case crate
     case learn
     case sets
@@ -184,7 +184,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .studio: "Studio"
         case .practice: "Practice"
-        case .home: "Get Music"
+        case .home: "Home"
         case .crate: "Crate"
         case .learn: "Learn"
         case .sets: "Sets"
@@ -196,7 +196,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .studio: "square.grid.2x2.fill"
         case .practice: "headphones"
-        case .home: "arrow.down.circle"
+        case .home: "house"
         case .crate: "music.note.list"
         case .learn: "graduationcap"
         case .sets: "list.number"
@@ -227,7 +227,7 @@ final class AppModel {
     let tools: ToolsManager
     let engine = DownloadEngine()
     let composer = Composer()
-    var sidebar: SidebarItem? = .studio { didSet { if oldValue == .crate, sidebar != .crate { notePlayed() } } }
+    var sidebar: SidebarItem? = .home { didSet { if oldValue == .crate, sidebar != .crate { notePlayed() } } }
     /// Tracks played on the Crate page, until they are noted in the database.
     @ObservationIgnored var played: [UUID: Date] = [:]
     let player = Monitor()
@@ -272,9 +272,11 @@ final class AppModel {
     var saveNotice: SaveNotice?
     @ObservationIgnored var saveNoticeTask: Task<Void, Never>?
 
-    /// Which part of Get Music is open, below the search field.
+    /// Which part of Home is open, below the search field.
     var musicTab: MusicTab = .forYou
     let suggestions = Suggestions()
+    /// Where downloads went before Home showed one folder.
+    @ObservationIgnored var folderBefore: URL?
     /// Plays found songs before they are downloaded.
     let songPreview = SongPreview()
     /// The self-test looks at the address instead of opening a browser.
@@ -323,7 +325,7 @@ final class AppModel {
     @ObservationIgnored var watcher: FolderWatcher?
     @ObservationIgnored var folderCheck: Task<Void, Never>?
     @ObservationIgnored var folderChanged = false
-    /// Goes up when songs come, go or move, so the marks in Get Music are read again.
+    /// Goes up when songs come, go or move, so the marks in Home are read again.
     var ownedEdition = 0
     /// Words about a running import ("Reading 12 of 80…"), or nil.
     var crateStatus: String?
@@ -509,7 +511,7 @@ final class AppModel {
 
     private var pending: PendingStart?
 
-    /// What the marks in Get Music know. `refreshOwned` fills it.
+    /// What the marks in Home know. `refreshOwned` fills it.
     var ownedSongs = OwnedSongs()
     /// Answers from `ownedSongs`, so a long list is not looked up again each time it is drawn.
     /// The song whose card is open, by its id on the page.

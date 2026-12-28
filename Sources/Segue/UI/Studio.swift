@@ -55,7 +55,7 @@ struct SideRail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 LiveWordmark(letters: 28).padding(.leading, Space.md)
-                group("Workspace", [.studio, .home, .crate], due)
+                group("Workspace", [.home, .studio, .crate], due)
                 group("On the decks", [.practice, .playlists, .sets, .learn], due)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Quick access").eyebrow().foregroundStyle(.secondary).padding(.bottom, Space.xs)
@@ -88,7 +88,10 @@ struct SideRail: View {
             ForEach(pages) { page in
                 let active = page == model.sidebar
                 Button {
-                    if page == .crate { model.showCrate() } else { model.sidebar = page }
+                    if page == .crate { model.showCrate() }
+                    // Home again closes what was opened there.
+                    else if page == .home, active { model.showMusic(.forYou) }
+                    else { model.sidebar = page }
                 } label: {
                     HStack(spacing: Space.md) {
                         Image(systemName: page.symbol).frame(width: 16).foregroundStyle(active ? Palette.accentText : Color.primary)
@@ -166,7 +169,7 @@ struct StudioView: View {
             ContentUnavailableView {
                 Label("Add your first track", systemImage: "music.note")
             } description: {
-                Text("Drop a music folder here, or search for a song in Get Music.")
+                Text("Drop a music folder here, or search for a song on Home.")
             } actions: {
                 Button("Add Music…") { model.chooseMusicToAdd() }
             }

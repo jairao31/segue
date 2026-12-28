@@ -1,7 +1,7 @@
 import SwiftUI
 import SegueKit
 
-/// More Like This: a page in Get Music with songs that go with one song, instead of with the whole Crate.
+/// More Like This: a page in Home with songs that go with one song, instead of with the whole Crate.
 extension AppModel {
     func moreLike(_ song: FoundSong) {
         openMoreLike(SuggestionSeed(title: song.title, artist: song.artist, videoID: song.id), cover: song.cover, track: nil)

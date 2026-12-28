@@ -4,20 +4,21 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 
 | Term | Means | Not |
 | --- | --- | --- |
-| Get Music | The page that searches YouTube Music, takes links, and suggests songs | Home |
-| For You | The part of Get Music with suggested songs, in shelves | feed, home feed, recommendations |
-| Downloads | The part of Get Music with the Queue and what just finished | queue page |
+| Home | The first page: suggested songs, the search of YouTube Music, and links | Get Music, Discover, Feed |
+| For You | The suggestions on Home that go with the whole Crate. Beside it is one chip for each watched folder | feed, home feed, recommendations |
+| New from Your Artists | The shelf on Home with the newest singles of artists in the Crate | Releases, New Releases |
+| Downloads | The list behind the button at the top of Home, with the Queue and what just finished | queue page |
 | Link | The web address the user pastes | URL, address, source |
 | Download | One song Segue fetches from one link | job, task, item (except inside a Playlist) |
 | Audio | A download that keeps only sound (MP3 or M4A) | music, sound, MP3 as a general word |
-| Playlist | A list of Tracks the user makes. On the Get Music page: a YouTube link that points to many songs | list, collection, channel |
+| Playlist | A list of Tracks the user makes. On Home: a YouTube link that points to many songs | list, collection, channel |
 | Skip Duplicates | Takes waiting Downloads off the list when the song is on this Mac already | Dedupe |
 | In <folder> | The mark on a song that is on this Mac already, in that folder | Owned, Duplicate, Downloaded |
 | Other version | The same song in another length or mix, like a remix | Similar, Variant |
 | Good Mix | Two Tracks that sound good together, with an optional note | match, favourite pair |
 | Good With… | Opens a search for the second Track of a Good Mix | Pair, Link |
 | Batch | The group of Downloads made from one Playlist | bulk job, set |
-| Queue | The Downloads on Get Music that are running, waiting, or paused | list, jobs |
+| Queue | The Downloads that are running, waiting, or paused | list, jobs |
 | History | Every finished or failed Download, kept after a restart | log, archive |
 | Downloader | The tool that fetches media (yt-dlp) | engine, yt-dlp (except in About and version lines) |
 | Converter | The tool that turns media into MP3 or M4A (ffmpeg) | encoder, ffmpeg (except in About and version lines) |

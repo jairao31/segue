@@ -1,10 +1,13 @@
 import SwiftUI
 import SegueKit
 
-/// For You: shelves of songs that go with the Crate, each with a download mark on its cover.
+/// Home's songs: a grid of picks and shelves below it, each song with a download mark on its cover.
 struct SuggestionsView: View {
     @Environment(AppModel.self) private var model
     let downloads: [Download]
+    @State private var width: CGFloat = 0
+    /// The folders whose picks are all on screen.
+    @State private var open: Set<String> = []
 
     var body: some View {
         let suggestions = model.suggestions
@@ -30,12 +33,14 @@ struct SuggestionsView: View {
             } else {
                 VStack(spacing: Space.md) {
                     ProgressView().controlSize(.small)
-                    Text("Finding songs that go with your Crate…").foregroundStyle(.secondary)
+                    Text("Finding songs that go with your \(suggestions.folder.map { "\($0) folder" } ?? "Crate")…").foregroundStyle(.secondary)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: model.hasTracks) { await model.loadSuggestionsIfNeeded() }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // Not in .task: another chip would stop it halfway, and the folder would keep an error.
+        .onChange(of: [suggestions.folder ?? "", model.hasTracks ? "songs" : ""], initial: true) { Task { await model.loadSuggestionsIfNeeded() } }
     }
 
     private func shelves(_ shelves: [Suggestions.Shelf]) -> some View {
@@ -47,36 +52,78 @@ struct SuggestionsView: View {
                 }
                 ForEach(shelves) { shelf in
                     VStack(alignment: .leading, spacing: Space.md) {
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            Text(shelf.title).font(.partTitle).lineLimit(1).help(shelf.title).accessibilityAddTraits(.isHeader)
-                            if !shelf.detail.isEmpty { Text(shelf.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
-                        }
-                        .padding(.horizontal, Space.margin)
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: Space.lg) {
-                                ForEach(shelf.songs) { SongCard(song: $0, download: latest[$0.link.absoluteString]) }
-                            }
-                            .padding(.horizontal, Space.margin)
-                        }
-                        .scrollIndicators(.never)
+                        if shelf.id == shelves.first?.id { grid(shelf, latest) } else { row(shelf, latest) }
                     }
+                }
+                if model.suggestions.canAdd {
+                    ProgressView().controlSize(.small).frame(maxWidth: .infinity)
+                        .id(shelves.count)
+                        .onAppear { Task { await model.addSuggestions() } }
                 }
             }
             .padding(.top, Space.sm).padding(.bottom, Space.margin)
         }
+        // Each folder starts at its top.
+        .id(model.suggestions.folder ?? "")
         .opacity(model.suggestions.isLoading ? 0.5 : 1)
+    }
+
+    private func title(_ shelf: Suggestions.Shelf) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(shelf.title).font(.partTitle).lineLimit(1).help(shelf.title).accessibilityAddTraits(.isHeader)
+            if !shelf.detail.isEmpty { Text(shelf.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+        }
+    }
+
+    private func row(_ shelf: Suggestions.Shelf, _ latest: [String: Download]) -> some View {
+        Group {
+            title(shelf).padding(.horizontal, Space.margin)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: Space.lg) {
+                    ForEach(shelf.songs) { SongCard(song: $0, download: latest[$0.link.absoluteString]) }
+                }
+                .padding(.horizontal, Space.margin)
+            }
+            .scrollIndicators(.never)
+        }
+    }
+
+    /// The first shelf fills the page's width in two rows of large covers, and shows the rest when asked.
+    private func grid(_ shelf: Suggestions.Shelf, _ latest: [String: Download]) -> some View {
+        let room = max(0, width - Space.margin * 2), columns = max(3, Int((room + Space.lg) / (SongCard.large + Space.lg)))
+        let size = max(SongCard.width / 2, ((room - Space.lg * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down))
+        let isOpen = open.contains(model.suggestions.folder ?? ""), some = columns * 2
+        let songs = isOpen ? shelf.songs : Array(shelf.songs.prefix(some))
+        return Group {
+            HStack(alignment: .bottom) {
+                title(shelf)
+                Spacer(minLength: Space.lg)
+                if shelf.songs.count > some {
+                    Button(isOpen ? "Show Less" : "Show More") { open.formSymmetricDifference([model.suggestions.folder ?? ""]) }
+                        .controlSize(.small)
+                        .help(isOpen ? "Show two rows of these songs" : "Show all \(shelf.songs.count) songs")
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: Space.lg, alignment: .top), count: columns), alignment: .leading, spacing: Space.xl) {
+                ForEach(songs) { SongCard(song: $0, download: latest[$0.link.absoluteString], size: size) }
+            }
+        }
+        .padding(.horizontal, Space.margin)
     }
 }
 
 private struct SongCard: View {
     @Environment(AppModel.self) private var model
     static let width: CGFloat = 152
+    /// The least width in the grid at the top, when the window has room.
+    static let large: CGFloat = 208
     let song: FoundSong
     let download: Download?
+    var size = Self.width
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            PlayableCover(song: song, size: Self.width)
+            PlayableCover(song: song, size: size)
             .overlay(alignment: .bottomTrailing) {
                 if let seconds = song.seconds {
                     Text(StatusText.duration(seconds)).font(.caption.monospacedDigit())
@@ -101,7 +148,7 @@ private struct SongCard: View {
                 }.padding(.trailing, -Space.xs)
             }
         }
-        .frame(width: Self.width, alignment: .leading)
+        .frame(width: size, alignment: .leading)
         .contentShape(.rect)
         .help([song.title, song.artist, song.album].filter { !$0.isEmpty }.joined(separator: "\n"))
         .contextMenu { SongMenu(song: song, download: download) }

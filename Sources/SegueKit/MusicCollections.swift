@@ -146,6 +146,16 @@ extension MusicSearch {
         return (parse(data), all, albums)
     }
 
+    /// An artist's newest singles and EPs, as their page lists them. Albums are left out: they can be collections of old songs.
+    public static func parseReleases(_ data: Data, since year: Int) -> [FoundCollection] {
+        parseArtist(data).albums.filter { release in
+            // "Single • 2026"
+            let parts = release.detail.components(separatedBy: " • ")
+            guard let kind = parts.first, kind == "Single" || kind == "EP", let made = parts.last.flatMap(Int.init) else { return false }
+            return made >= year
+        }
+    }
+
     private static func words(_ text: Any?) -> String {
         ((text as? [String: Any])?["runs"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined()
     }

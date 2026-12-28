@@ -56,7 +56,7 @@ enum SeedData {
             make("Nova Lane - Neon Harbour (Extended Mix)", .downloading, minutesAgo: 1,
                  progress: 0.42, status: "2.4 MB/s · 4 s left")
             make("Pier 9 - Salt and Signal", .converting, minutesAgo: 2, progress: 1)
-            // Finished since launch, so it shows on Get Music.
+            // Finished since launch, so it shows on Home.
             make("Cassia Rowe - Northbound", .done, minutesAgo: 4, progress: 1,
                  path: file("Cassia Rowe - Northbound.mp3", bytes: 14_800_000), size: 14_800_000).finishedAt = .now
             make("The Long Name Orchestra - Driving After Midnight With the Windows Down and the Radio Up All the Way to the Coast", .failed,
@@ -150,7 +150,7 @@ enum SeedData {
             model.crateSelection = first.uuid
         }
         guard showQueue else { return }
-        // Older downloads do not show on Get Music.
+        // Older downloads do not show on Home.
         make("First Light", .done, minutesAgo: 60 * 26, progress: 1,
              path: file("First Light.mp3", bytes: 9_600_000), size: 9_600_000, finished: true)
         make("Tala Wren - Blue Hour", .done, minutesAgo: 60 * 50, progress: 1,
