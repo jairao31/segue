@@ -63,7 +63,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
 - Shows the cover stored in each file. Point at it to play the track.
 - Deleted songs in Finder? Segue notices and offers to take them out of the Crate in one click, with Undo. Songs in your playlists, sets and Good Mixes stay.
-- Shelves for favourites, warm up, peak time, missing files and exact copies.
+- Shelves for favourites, songs added today, warm up, peak time, missing files and exact copies.
 - Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
 - Add any song to a playlist, or make a new one, from the Crate.

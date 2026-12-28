@@ -2,8 +2,9 @@ import QuartzCore
 import SwiftUI
 import SegueKit
 
-/// The name in the sidebar. While a song plays the wheel turns, the beat rings it, and the song runs by: the next beats come in
+/// The name in the sidebar. While a song from the Crate plays the wheel turns, the beat rings it, and the song runs by: the next beats come in
 /// from the right, are brightest at the last letter when you hear them, and go away behind the name. It rests when the song does, and stays still with Reduce Motion.
+/// A song that is not downloaded leaves it still: the user asked for that.
 struct LiveWordmark: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
@@ -20,10 +21,8 @@ struct LiveWordmark: View {
             WordmarkShape(part: .name, nameScale: Self.nameScale).fill(.primary)
                 .frame(width: letters * WordmarkShape.size.width / 100, height: letters * WordmarkShape.size.height / 100)
                 .background {
-                    LiveWheel(player: model.player, preview: model.songPreview, unit: letters / 100,
-                              // The full player covers it.
-                              isPlaying: !model.fullPlayer.isOpen && (model.player.playing || model.songPreview.state == .playing),
-                              hasSong: model.player.track != nil || model.songPreview.song != nil,
+                    LiveWheel(player: model.player, unit: letters / 100,
+                              isPlaying: model.nameMoves, hasSong: model.player.track != nil,
                               bars: NSColor(CamelotColor.bar(model.player.track?.key)), shades: shades, dot: NSColor(Palette.accentOnInk))
                         .padding(-letters * LiveWheelView.reach / 100)
                 }
@@ -32,10 +31,14 @@ struct LiveWordmark: View {
     }
 }
 
+extension AppModel {
+    /// Whether the name in the sidebar moves. The full player covers it.
+    var nameMoves: Bool { player.playing && !fullPlayer.isOpen }
+}
+
 /// Core Animation layers, not a Canvas: SwiftUI took ten times the work to draw this 30 times a second.
 private struct LiveWheel: NSViewRepresentable {
     let player: Monitor
-    let preview: SongPreview
     let unit: CGFloat
     let isPlaying: Bool
     /// Only here so that closing a paused song puts the dot back.
@@ -45,7 +48,7 @@ private struct LiveWheel: NSViewRepresentable {
     let shades: [NSColor]
     let dot: NSColor
 
-    func makeNSView(context: Context) -> LiveWheelView { LiveWheelView(player: player, preview: preview, unit: unit) }
+    func makeNSView(context: Context) -> LiveWheelView { LiveWheelView(player: player, unit: unit) }
     func updateNSView(_ view: LiveWheelView, context: Context) { view.show(isPlaying: isPlaying, bars: bars, shades: shades, dot: dot) }
 }
 
@@ -63,7 +66,6 @@ private final class LiveWheelView: NSView {
     private static let turn = 1.8
 
     private let player: Monitor
-    private let preview: SongPreview
     private let canvas = CALayer(), strip = CALayer(), bars = CALayer(), bands = [CAShapeLayer(), CAShapeLayer(), CAShapeLayer()], ring = CAShapeLayer(), wheel = CAShapeLayer(), arm = CALayer(), dot = CAShapeLayer()
     private var link: CADisplayLink?
     private var isPlaying = false
@@ -73,12 +75,9 @@ private final class LiveWheelView: NSView {
     private var drawn: (first: Double, amount: CGFloat)?
     /// The song that fades out after it was closed.
     private var wave: Envelope?
-    /// A song from YouTube tells its time only five times a second. The wheel turns on from the last one.
-    private var heard = (time: 0.0, at: CACurrentMediaTime())
 
-    init(player: Monitor, preview: SongPreview, unit: CGFloat) {
+    init(player: Monitor, unit: CGFloat) {
         self.player = player
-        self.preview = preview
         super.init(frame: .zero)
         wantsLayer = true
         canvas.anchorPoint = .zero
@@ -176,7 +175,7 @@ private final class LiveWheelView: NSView {
     }
 
     private func draw() {
-        let time = place()
+        let time = player.now
         quietly {
             arm.setAffineTransform(CGAffineTransform(rotationAngle: time.truncatingRemainder(dividingBy: Self.turn) / Self.turn * 2 * .pi))
             ring.opacity = Float(amount)
@@ -192,14 +191,6 @@ private final class LiveWheelView: NSView {
                 drawn = (first, amount)
             }
         }
-    }
-
-    private func place() -> Double {
-        guard preview.song != nil else { return player.now }
-        guard preview.state == .playing else { return preview.time }
-        let now = CACurrentMediaTime()
-        if preview.time != heard.time { heard = (preview.time, now) }
-        return heard.time + min(1, now - heard.at)
     }
 
     /// The beat starts at the top of the wheel and runs down both sides.

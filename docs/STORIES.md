@@ -880,11 +880,12 @@ Acceptance:
 - [snap] The icon is a flat wheel with an orange dot on black. It reads at 16 pt, tinted and clear (`tools/icon_review.sh`).
 - [snap] The sidebar shows the wheel and "segue" in one weight, in light and dark.
 - [snap] The wheel's dot has the key color of the song that plays.
-- [snap] While a song plays the wheel turns, bars ring it on the beat, and the next seconds of the song come in faintly behind the name (`name-live`). Paused or closed, they go away.
+- [snap] While a song from the Crate plays the wheel turns, bars ring it on the beat, and the next seconds of the song come in faintly behind the name (`name-live`). Paused or closed, they go away.
 - [snap] The live name takes under 10% of one processor core (`APP_SNAPSHOT_PAGES=name-cost tools/snap.sh`), and nothing while no song plays.
-- [manual] With Reduce Motion the name stays still. A song played from YouTube before download turns the wheel, without bars: Segue has no waveform of it.
+- [self] A song that is not downloaded yet leaves the name still.
+- [manual] With Reduce Motion the name stays still.
 UX:
-- States: rest, playing, playing from YouTube (wheel only), Reduce Motion (rest)
+- States: rest (also for a song that is not downloaded), playing, Reduce Motion (rest)
 - Access: VoiceOver "Segue"
 Status: done
 
@@ -1181,11 +1182,24 @@ Acceptance:
 - [self] A refresh that fails brings the old songs back and says why.
 - [snap] A new shelf coming into view does not stop the scrolling: at most two steps of a pass take over 33 ms (home-scroll).
 - [snap] A card looks the same with and without the pointer on it.
+- [self] When the sidebar comes back or the window gets smaller, the covers make room. Nothing goes under the sidebar.
 - [self] A click on a card at rest, like one while the page still glides, does what the button drawn there does.
 UX:
 - Flow: Refresh -> loading page -> new songs from the top
 - States: loading "Finding Songs for You"; failed: the old songs with the reason above them
 - Access: the empty covers stand still with Reduce Motion; VoiceOver reads the title and the line below it
+Status: done
+
+### S-102 See the songs added today
+As the user, I click Added today in the Crate to see only the songs that came in today.
+Screens: crate-today
+Depends: S-031
+Acceptance:
+- [self] It shows the songs added to the Crate since midnight, by download or from a watched folder. A song from last night is not there.
+- [snap] The chip stands before Last 7 days, and works together with the search, the BPM and the folder.
+UX:
+- Flow: Crate -> Added today -> All tracks or Reset Filters
+- Surface: a chip in the row that is there (changes what the list shows)
 Status: done
 
 ## Later

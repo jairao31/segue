@@ -343,8 +343,12 @@ struct CrateView: View {
         .alternatingRowBackgrounds(.disabled)
         .overlay {
             if shown.isEmpty {
-                ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
-                                       description: Text("No track fits these filters. Press Reset Filters to see them all."))
+                if model.shelf == .today, !tracks.contains(where: { Shelf.today.includes($0, model: model) }) {
+                    ContentUnavailableView("Nothing Added Today", systemImage: "calendar", description: Text("Songs you download or add today show here."))
+                } else {
+                    ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
+                                           description: Text("No track fits these filters. Press Reset Filters to see them all."))
+                }
             }
         }
     }

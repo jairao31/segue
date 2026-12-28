@@ -45,7 +45,8 @@ private struct WindowHook: NSViewRepresentable {
     func updateNSView(_ probe: Probe, context: Context) {}
 
     final class Probe: NSView {
-        private var reopened = false
+        /// macOS can also pick a field when the window comes to the front, some time after it opened.
+        private var opens = true
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -60,12 +61,12 @@ private struct WindowHook: NSViewRepresentable {
         }
 
         @objc private func willClose(_ note: Notification) {
-            reopened = true
+            opens = true
         }
 
         @objc private func didBecomeKey(_ note: Notification) {
-            guard reopened, let window else { return }
-            reopened = false
+            guard opens, let window else { return }
+            opens = false
             clear(window)
         }
 

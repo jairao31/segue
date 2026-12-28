@@ -3,7 +3,7 @@ import SwiftData
 import SegueKit
 
 enum Shelf: String, CaseIterable {
-    case all = "All tracks", favourites = "Favourites", recent = "Last 7 days", unplayed = "Unplayed"
+    case all = "All tracks", favourites = "Favourites", today = "Added today", recent = "Last 7 days", unplayed = "Unplayed"
     case warm = "Warm up", peak = "Peak time", missing = "Missing files", incomplete = "Check BPM or key"
     case duplicates = "Exact copies", revisit = "Needs practice"
 
@@ -11,6 +11,7 @@ enum Shelf: String, CaseIterable {
         switch self {
         case .all: nil
         case .favourites: "heart"
+        case .today: "calendar"
         case .recent: "clock"
         case .unplayed: "circle.dotted"
         case .warm: "sunrise"
@@ -26,6 +27,8 @@ enum Shelf: String, CaseIterable {
         switch self {
         case .all: true
         case .favourites: t.favourite
+        // The day on the calendar: a song from last night is not from today.
+        case .today: Calendar.current.isDateInToday(t.addedAt)
         case .recent: t.addedAt.timeIntervalSinceNow >= -604800
         case .unplayed: t.lastPlayed == nil
         case .warm: (1...4).contains(t.energy)

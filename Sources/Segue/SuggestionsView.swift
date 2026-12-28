@@ -36,7 +36,8 @@ struct SuggestionsView: View {
                 loading
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The least width is 0: else covers made for a wide page keep it wide, and it goes under the sidebar when that comes back.
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // Not in .task: another chip would stop it halfway, and the folder would keep an error.
         .onChange(of: [suggestions.folder ?? "", model.hasTracks ? "songs" : ""], initial: true) { Task { await model.loadSuggestionsIfNeeded() } }

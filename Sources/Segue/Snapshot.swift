@@ -234,6 +234,16 @@ enum Snapshot {
                     model.composer.pages = [page]
                 }, { model.composer.clear() }),
                 ("crate-filters", .crate, { model.collection = "Stub Set at the Lake, Extended Closing Hours"; model.wheelKey = CamelotKey("8A") }, { model.resetCrateFilter() }),
+                ("crate-today", .crate, {
+                    let midnight = Calendar.current.startOfDay(for: .now)
+                    for (index, track) in model.tracks.enumerated() where index % 3 != 0 { track.addedAt = midnight.addingTimeInterval(-3600) }
+                    model.shelf = .today
+                }, { model.tracks.forEach { $0.addedAt = .now }; model.resetCrateFilter() }),
+                ("crate-today-empty", .crate, {
+                    let midnight = Calendar.current.startOfDay(for: .now)
+                    model.tracks.forEach { $0.addedAt = midnight.addingTimeInterval(-3600) }
+                    model.shelf = .today
+                }, { model.tracks.forEach { $0.addedAt = .now }; model.resetCrateFilter() }),
                 ("crate-long-title", .crate, {
                     guard let track = model.tracks.first(where: { $0.title == "Untitled 4" }) else { return }
                     track.title = "“Church” Visualizer - The Long Name Orchestra and Friends (Extended Closing Mix)"

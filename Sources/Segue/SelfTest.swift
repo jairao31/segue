@@ -899,6 +899,7 @@ enum SelfTest {
             check("the Crate keeps its search while another page is open", model.crateFilter.search == "Play Next Test" && model.crateList.tracks.count == 4)
             model.crateSelection = made[0].uuid
             model.preview(made[0])
+            check("the name moves for a song from the Crate", model.nameMoves)
             let second = await waitUntil(6) { model.player.id == made[1].uuid && model.player.playing }
             check("when a song ends, the one below it plays and is selected", second && model.crateSelection == made[1].uuid)
             let fourth = await waitUntil(6) { model.player.id == made[3].uuid && model.player.playing }
@@ -960,6 +961,10 @@ enum SelfTest {
             preview.toggle(song)
             check("a song that is on its way says so", preview.state(of: song) == .loading)
             _ = await waitUntil(10) { preview.state != .loading }
+            let failed = preview.state
+            preview.setForTesting(song, .playing, time: 1)
+            check("the name stays still for a song that is not downloaded", !model.nameMoves)
+            preview.setForTesting(song, failed)
             check("a song that cannot play says why", { if case .failed = preview.state { true } else { false } }(), "\(preview.state)")
             let file = URL(fileURLWithPath: "/tmp/Segue-preview-test.wav"), shortFile = URL(fileURLWithPath: "/tmp/Segue-preview-short.wav")
             do {
@@ -1025,6 +1030,15 @@ enum SelfTest {
         model.crateFilter.search = "FOUR"
         check("filters and search combine", model.visibleEntries(all).map(\.title) == ["Four"])
         model.resetCrateFilter()
+
+        // S-102 songs added today
+        if let one = named("One"), let two = named("Two") {
+            let before = (one.addedAt, two.addedAt), midnight = Calendar.current.startOfDay(for: .now)
+            one.addedAt = midnight
+            two.addedAt = midnight.addingTimeInterval(-60)
+            check("Added today has the songs since midnight and none from last night", Shelf.today.includes(one, model: model) && !Shelf.today.includes(two, model: model) && Shelf.recent.includes(two, model: model))
+            (one.addedAt, two.addedAt) = before
+        }
 
         // S-033 Mix Finder
         if let one = named("One") {
@@ -1874,12 +1888,34 @@ enum SelfTest {
     private static func checkHomeCards(_ model: AppModel) async {
         let page = model.sidebar
         defer { model.sidebar = page }
-        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }), let height = window.contentView?.bounds.height else { return check("Home has a window", false) }
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }), let content = window.contentView else { return check("Home has a window", false) }
+        let height = content.bounds.height
         let songs = (0..<12).map { FoundSong(id: "stubcard\(100 + $0)", title: "Card \($0)", artist: "New Artist", seconds: 61) }
         model.composer.clear()
         model.musicTab = .forYou
         model.suggestions.setForTesting([Suggestions.Shelf(id: "picked", title: "Picked for You", detail: "New songs", songs: songs)])
         model.sidebar = .home
+        // The covers grow when the sidebar goes away. They must make room again when it comes back, and when the window gets smaller.
+        func scrollViews(in view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews) }
+        func fits() -> Bool {
+            guard let shelves = scrollViews(in: content).filter({ $0.frame.width > Shell.sidebarWidth + 100 }).max(by: { $0.frame.height < $1.frame.height }) else { return false }
+            let place = shelves.convert(shelves.bounds, to: content), left = model.showsSidebar ? Shell.sidebarWidth : 0
+            return place.minX >= left - 1 && place.maxX <= content.bounds.maxX + 1
+        }
+        let hadSidebar = model.showsSidebar, frame = window.frame
+        model.showsSidebar = false
+        try? await Task.sleep(for: .seconds(1))
+        let alone = fits()
+        model.showsSidebar = true
+        try? await Task.sleep(for: .seconds(1))
+        check("Home makes room when the sidebar comes back", alone && fits())
+        window.setFrame(NSRect(x: frame.minX, y: frame.minY, width: frame.width - 200, height: frame.height), display: true)
+        try? await Task.sleep(for: .seconds(0.6))
+        check("Home follows a window that gets smaller", fits())
+        window.setFrame(frame, display: true)
+        model.showsSidebar = hadSidebar
+        try? await Task.sleep(for: .seconds(0.6))
+
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         guard await waitUntil(3, { window.isKeyWindow }) else { print("SKIP clicks on Home: another app keeps the front"); return }
