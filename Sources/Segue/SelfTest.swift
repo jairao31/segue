@@ -162,6 +162,7 @@ enum SelfTest {
         // S-028 to S-035 the Crate
         await checkCrate(model)
         await checkTopBar(model)
+        await checkHomeCards(model)
         await checkController(model)
         await checkFullPlayer(model)
 
@@ -760,8 +761,12 @@ enum SelfTest {
             let songs = suggestions.shelves.flatMap(\.songs)
             check("For You suggests songs that go with the Crate", suggestions.shelves.first?.id == "picked" && songs.count >= 9 && suggestions.problem == nil, "\(suggestions.shelves.map(\.title)) \(suggestions.problem ?? "")")
             check("a song in the Crate is not suggested, and none comes twice", here != nil && !songs.contains { $0.id == "stubowned01" } && Set(songs.map(\.id)).count == songs.count)
-            suggestions.answer = { _ in nil }
-            await model.loadSuggestions()
+            // Slow enough to see the loading page.
+            suggestions.answer = { _ in try? await Task.sleep(for: .milliseconds(400)); return nil }
+            let refresh = Task { await model.loadSuggestions() }
+            let answers = await waitUntil(1) { suggestions.isLoading }
+            await refresh.value
+            check("Refresh shows the loading page, and it ends", answers && !suggestions.isLoading)
             check("a refresh without internet keeps the shelves and says why", suggestions.shelves.flatMap(\.songs) == songs && suggestions.problem?.hasPrefix("Unable to reach YouTube Music") == true)
             let had = Set(((try? model.context.fetch(FetchDescriptor<Download>())) ?? []).map(\.uuid)), kept = model.composer.options
             model.composer.options = DownloadOptions(audioFormat: .mp3High)
@@ -1863,6 +1868,36 @@ enum SelfTest {
         await test("a double-click puts a knob back", await waitUntil(1) { value("mixer.ch1.low") == 0.5 }, "\(value("mixer.ch1.low"))")
         panel.resetAll()
         await test("Reset Controls puts everything back", panel.isAtStart && panel.part("right.jog")?.spinsSince == nil)
+    }
+
+    /// S-101 A card on Home shows its buttons as a picture until the pointer is on it. A click must work there too.
+    private static func checkHomeCards(_ model: AppModel) async {
+        let page = model.sidebar
+        defer { model.sidebar = page }
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }), let height = window.contentView?.bounds.height else { return check("Home has a window", false) }
+        let songs = (0..<12).map { FoundSong(id: "stubcard\(100 + $0)", title: "Card \($0)", artist: "New Artist", seconds: 61) }
+        model.composer.clear()
+        model.musicTab = .forYou
+        model.suggestions.setForTesting([Suggestions.Shelf(id: "picked", title: "Picked for You", detail: "New songs", songs: songs)])
+        model.sidebar = .home
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        guard await waitUntil(3, { window.isKeyWindow }) else { print("SKIP clicks on Home: another app keeps the front"); return }
+        try? await Task.sleep(for: .seconds(0.6))
+        func click(_ x: CGFloat, _ y: CGFloat) async {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) { window.sendEvent(event) }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        let left = (model.showsSidebar ? Shell.sidebarWidth : 0) + Space.margin
+        await click(left + 80, 300)
+        let playing = await waitUntil(2) { model.songPreview.song != nil }
+        if !playing, !window.isKeyWindow { print("SKIP clicks on Home: another app came to the front"); return }
+        check("a click on a cover at rest plays that song", playing && model.songPreview.song == songs[0], model.songPreview.song?.title ?? "none")
+        model.songPreview.close()
+        model.suggestions.setForTesting([])
     }
 
     private static func checkTopBar(_ model: AppModel) async {

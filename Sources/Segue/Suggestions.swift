@@ -120,6 +120,10 @@ final class Suggestions {
         }
     }
 
+    func begin(for name: String?) { pages[name ?? "", default: Page()].isLoading = true }
+
+    func end(for name: String?) { pages[name ?? ""]?.isLoading = false }
+
     /// Says why a page has nothing to show.
     func fail(_ problem: String, for name: String?) { pages[name ?? "", default: Page()].problem = problem }
 
@@ -157,18 +161,19 @@ final class Suggestions {
         return SuggestionMix.mix(found, limit: shelfSize)
     }
 
-    nonisolated private static func releases(of artist: String, since year: Int, ask: @Sendable (URLRequest) async -> Data?) async -> [FoundSong] {
+    nonisolated private static func releases(of artist: String, since year: Int, ask: @escaping @Sendable (URLRequest) async -> Data?) async -> [FoundSong] {
         guard let search = await ask(MusicSearch.request(for: artist, kind: .artists)),
               let page = MusicSearch.parseCollections(search).prefix(3).first(where: { $0.kind == .artist && MainArtists.isSame($0.title, artist) }),
               let data = await ask(MusicSearch.pageRequest(for: page.id)) else { return [] }
-        var songs: [FoundSong] = []
-        for release in MusicSearch.parseReleases(data, since: year).prefix(2) {
-            guard let list = await ask(MusicSearch.pageRequest(for: release.id)) else { continue }
+        @Sendable func song(on release: FoundCollection?) async -> FoundSong? {
+            guard let release, let list = await ask(MusicSearch.pageRequest(for: release.id)) else { return nil }
             // The page of a single leaves out what its title says.
             let named = FoundCollection(id: release.id, title: release.title, detail: "Single • \(page.title)", cover: release.cover)
-            if let song = MusicSearch.parseSongs(list, of: named).first { songs.append(song) }
+            return MusicSearch.parseSongs(list, of: named).first
         }
-        return songs
+        let new = MusicSearch.parseReleases(data, since: year)
+        async let first = song(on: new.first), second = song(on: new.dropFirst().first)
+        return await [first, second].compactMap(\.self)
     }
 
     /// The songs YouTube Music plays after this one.
@@ -233,8 +238,13 @@ extension AppModel {
     }
 
     func loadSuggestions() async {
-        let folder = suggestions.folder, songs = suggestionTracks, seeds = suggestionSeeds(from: songs, count: Suggestions.seedCount)
+        let folder = suggestions.folder
+        // First of all, so the page answers the click at once. The rest waits until that is on screen.
+        suggestions.begin(for: folder)
+        try? await Task.sleep(for: .milliseconds(30))
+        let songs = tracks(in: folder), seeds = suggestionSeeds(from: songs, count: Suggestions.seedCount)
         guard !seeds.isEmpty else {
+            suggestions.end(for: folder)
             if let folder { suggestions.fail("There are no songs in “\(folder)” yet. What you download now goes there, and suggestions follow.", for: folder) }
             return
         }
@@ -246,7 +256,7 @@ extension AppModel {
 
     /// More shelves for the end of the page.
     func addSuggestions() async {
-        let seeds = suggestionSeeds(from: suggestionTracks, leaving: suggestions.used, count: 3)
+        let seeds = suggestionSeeds(from: tracks(in: suggestions.folder), leaving: suggestions.used, count: 3)
         await suggestions.add(from: seeds, isOwned: isHere)
     }
 
@@ -254,8 +264,8 @@ extension AppModel {
         ownedSongs.copy(link: song.link.absoluteString, artist: song.artist, title: song.title, seconds: song.seconds)?.isSame == true
     }
 
-    private var suggestionTracks: [Track] {
-        guard let folder = suggestions.folder else { return tracks }
+    private func tracks(in folder: String?) -> [Track] {
+        guard let folder else { return tracks }
         return tracks.filter { crateFolder(of: $0) == folder }
     }
 
@@ -264,8 +274,11 @@ extension AppModel {
         func pool(_ tracks: some Sequence<Track>) -> [SuggestionSeed] {
             tracks.shuffled().map { SuggestionSeed(title: $0.title, artist: $0.artist, videoID: LinkParser.parse($0.source)?.videoID) }
         }
-        let played = all.filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! }.prefix(30)
-        let added = all.sorted { $0.addedAt > $1.addedAt }.prefix(60)
+        // Each date is read once: with 500 songs, reading them while sorting takes long enough to notice.
+        func newest(_ count: Int, _ date: (Track) -> Date?) -> [Track] {
+            all.compactMap { track in date(track).map { (track, $0) } }.sorted { $0.1 > $1.1 }.prefix(count).map(\.0)
+        }
+        let played = newest(30, \.lastPlayed), added = newest(60, \.addedAt)
         return SuggestionSeed.pick(from: [pool(played), pool(added), pool(all.filter(\.favourite)), pool(all.shuffled().prefix(60))], leaving: leaving, count: count)
     }
 }

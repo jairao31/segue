@@ -45,6 +45,39 @@ enum Artwork {
     }
 }
 
+/// Covers of songs that are not on this Mac, made small away from the main thread and kept, so scrolling back does not load them again.
+enum WebArtwork {
+    private static let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.totalCostLimit = 200_000_000
+        return cache
+    }()
+
+    private static func key(_ url: URL, _ pixels: Int) -> NSString { "\(pixels)|\(url.absoluteString)" as NSString }
+
+    static func cached(_ url: URL, pixels: Int) -> CGImage? { cache.object(forKey: key(url, pixels)) }
+
+    static func load(_ url: URL, pixels: Int) async -> CGImage? {
+        if let saved = cached(url, pixels: pixels) { return saved }
+        guard let image = await read(url, pixels: pixels) else { return nil }
+        cache.setObject(image, forKey: key(url, pixels), cost: image.bytesPerRow * image.height)
+        return image
+    }
+
+    @concurrent nonisolated private static func read(_ url: URL, pixels: Int) async -> CGImage? {
+        guard let (data, _) = try? await URLSession.shared.data(from: url), !Task.isCancelled,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let size = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = size[kCGImagePropertyPixelWidth] as? Int, let height = size[kCGImagePropertyPixelHeight] as? Int, min(width, height) > 0 else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            // Wide pictures are cut to a square, so the short side counts.
+            kCGImageSourceThumbnailMaxPixelSize: pixels * max(width, height) / min(width, height),
+        ] as CFDictionary)
+    }
+}
+
 /// A track's cover: the picture in the file, or a drawing made from its title when there is none.
 struct Cover: View {
     let path: String

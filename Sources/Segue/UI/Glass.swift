@@ -27,6 +27,8 @@ enum Light {
     /// The time the room takes to change color.
     static let fade = Animation.easeInOut(duration: 0.9)
     static let quick = Animation.easeOut(duration: 0.18)
+    /// Empty places while a page loads.
+    static let breath = Animation.easeInOut(duration: 0.8)
 }
 
 extension EnvironmentValues {

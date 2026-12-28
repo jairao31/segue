@@ -206,25 +206,46 @@ struct PlayMark: View {
     }
 }
 
-/// A found song's cover, or a drawing made from its title.
+/// A found song's cover, or a drawing made from its title when it has none.
 struct SongArt: View {
     let song: FoundSong
     let size: CGFloat
+    @State private var image: CGImage?
+    @State private var failed = false
 
     var body: some View {
-        AsyncImage(url: song.cover) { image in
-            image.resizable().aspectRatio(contentMode: .fill)
-        } placeholder: {
-            DrawnCover(title: song.title, size: size)
+        // Two pixels for each point, in steps, so sizes that are close share a picture.
+        let pixels = size > 64 ? Int((size / 32).rounded(.up)) * 64 : 128
+        ZStack {
+            if let image = image ?? song.cover.flatMap({ WebArtwork.cached($0, pixels: pixels) }) {
+                Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill)
+            } else if song.cover == nil || failed {
+                DrawnCover(title: song.title, size: size)
+            } else {
+                Light.raised
+            }
         }
         .frame(width: size, height: size)
         .clipShape(.rect(cornerRadius: size > 64 ? Space.md : Space.sm))
         .accessibilityHidden(true)
+        .task(id: song.cover) {
+            guard let cover = song.cover else { image = nil; return }
+            image = await WebArtwork.load(cover, pixels: pixels)
+            if !Task.isCancelled { failed = image == nil }
+        }
     }
 }
 
 /// A cover that plays its song when clicked.
 struct PlayableCover: View {
+    let song: FoundSong
+    let size: CGFloat
+
+    var body: some View { SongArt(song: song, size: size).overlay { PlayLayer(song: song, size: size) } }
+}
+
+/// The play button over a whole cover.
+struct PlayLayer: View {
     @Environment(AppModel.self) private var model
     let song: FoundSong
     let size: CGFloat
@@ -233,7 +254,7 @@ struct PlayableCover: View {
     var body: some View {
         let state = model.songPreview.state(of: song), small = size <= 64
         Button { model.songPreview.toggle(song) } label: {
-            SongArt(song: song, size: size)
+            Color.clear
                 .overlay(alignment: small ? .center : .bottomLeading) {
                     CoverDisc(size: small ? 28 : 32, isBright: hovering || state != nil) { PlayMark(state: state).font(small ? .callout : .body) }
                         .padding(small ? 0 : Space.sm)

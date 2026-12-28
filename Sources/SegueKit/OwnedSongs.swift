@@ -2,7 +2,7 @@ import Foundation
 
 /// The songs that are on this Mac already, in any folder.
 /// A song counts as owned when its link was downloaded before, or when its name and length match.
-public struct OwnedSongs: Sendable {
+public struct OwnedSongs: Equatable, Sendable {
     /// The copy that is here.
     public struct Copy: Equatable, Sendable {
         /// The Crate's track, when the Crate has it.
@@ -26,7 +26,8 @@ public struct OwnedSongs: Sendable {
     private var byTitle: [String: [Copy]] = [:]
     private var byFullName: [String: [Copy]] = [:]
     /// Copies by the name without version, guests and the like.
-    private var byCore: [String: [(name: SongName, copy: Copy)]] = [:]
+    private var byCore: [String: [Named]] = [:]
+    private struct Named: Equatable, Sendable { let name: SongName, copy: Copy }
 
     public init() {}
 
@@ -41,7 +42,7 @@ public struct OwnedSongs: Sendable {
         let copy = Copy(track: track, place: place, seconds: seconds)
         byTitle[title, default: []].append(copy)
         if !artist.isEmpty { byFullName[artist + title, default: []].append(copy) }
-        byCore[name.core, default: []].append((name, copy))
+        byCore[name.core, default: []].append(Named(name: name, copy: copy))
     }
 
     /// A title alone is not enough: many songs share one. Its length must match too.

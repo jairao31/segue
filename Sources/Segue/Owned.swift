@@ -9,8 +9,12 @@ extension AppModel {
         let songs = tracks.map { (track: $0.uuid, path: $0.path, link: $0.source, artist: $0.artist, title: $0.title, seconds: $0.durationSeconds) }
         let done = ((try? context.fetch(FetchDescriptor<Download>())) ?? []).filter { $0.state == .done && !$0.isOldVideo }
             .map { (link: $0.urlString, path: $0.filePath) }
-        ownedSongs = await Task.detached(priority: .userInitiated) { Self.owned(songs, done) }.value
+        let before = ownedSongs
+        let now = await Task.detached(priority: .userInitiated) { let now = Self.owned(songs, done); return now == before ? nil : now }.value
+        // The same songs as before: nothing on the page has to be drawn again.
+        guard let now else { return }
         ownedCopies = [:]
+        ownedSongs = now
     }
 
     nonisolated static func owned(_ songs: [(track: UUID, path: String, link: String, artist: String, title: String, seconds: Int)],
@@ -69,10 +73,14 @@ struct OwnedMark: View {
     let song: String
     /// On a cover there is room for the folder only.
     var isOnCover = false
+    /// Only the look, for a card the pointer is not on.
+    var isStill = false
     @State private var hovering = false
 
     var body: some View {
-        if copy.track != nil {
+        if isStill {
+            label
+        } else if copy.track != nil {
             let isOpen = Binding(get: { model.ownedCard == song }, set: { if $0 { model.ownedCard = song } else if model.ownedCard == song { model.ownedCard = nil } })
             Button { isOpen.wrappedValue.toggle() } label: { label }.buttonStyle(.plain).onHover { hovering = $0 }
                 .help("\(help)\nClick to listen to it").accessibilityLabel("\(help) Show details")

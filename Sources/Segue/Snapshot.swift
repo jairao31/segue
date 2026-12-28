@@ -50,6 +50,7 @@ enum Snapshot {
             if only?.contains("crate-search") == true {
                 await crateSearch(model, dir: dir)
             }
+            if only?.contains("home-scroll") == true { await homeScroll(model, dir: dir) }
             // What the live name costs: the same page and song, with and without the sidebar.
             if only?.contains("name-cost") == true { await nameCost(model) }
             if only?.contains("deck-cost") == true { await deckCost(model) }
@@ -210,6 +211,8 @@ enum Snapshot {
                 }, { model.player.close(); model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
                 // Home without a link, for the whole Crate and for one folder.
                 ("home-for-you", .home, { sampleFolders(model); model.composer.clear() }, { model.watched = nil; model.crateFolders = [] }),
+                // What Refresh and the first load show.
+                ("home-loading", .home, { sampleFolders(model); model.composer.clear(); model.suggestions.begin(for: nil) }, { model.suggestions.end(for: nil); model.watched = nil; model.crateFolders = [] }),
                 ("home-folder", .home, {
                     sampleFolders(model); model.composer.clear()
                     var shelves = sampleShelves
@@ -520,6 +523,81 @@ enum Snapshot {
         _ = await cost("player-cost", "paused")
         model.player.close()
         model.player.volume = 0.7
+        fflush(stdout)
+    }
+
+    /// Scrolls Home from top to bottom twice, with covers as large as YouTube Music's, and prints the freezes.
+    private static func homeScroll(_ model: AppModel, dir: String) async {
+        let folder = URL(fileURLWithPath: "/tmp/Segue-covers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let covers = (0..<40).compactMap { n -> URL? in
+            let file = folder.appending(path: "\(n).jpg")
+            guard let context = CGContext(data: nil, width: 544, height: 544, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            for _ in 0..<1500 {
+                context.setFillColor(CGColor(red: .random(in: 0...1), green: .random(in: 0...1), blue: .random(in: 0...1), alpha: 0.5))
+                context.fillEllipse(in: CGRect(x: .random(in: -40...544), y: .random(in: -40...544), width: .random(in: 4...90), height: .random(in: 4...90)))
+            }
+            guard let image = context.makeImage(), let data = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.9]) else { return nil }
+            try? data.write(to: file)
+            return file
+        }
+        let shelves = (0..<13).map { shelf in
+            Suggestions.Shelf(id: "\(shelf)", title: "More Like “Song \(shelf)”", detail: "Artist \(shelf)", songs: (0..<24).map { n in
+                FoundSong(id: String(format: "scroll%05d", shelf * 24 + n), title: "Song \(shelf * 24 + n) with a Longer Name", artist: "Artist \(n), Another Artist", seconds: 200 + n, cover: covers[(shelf * 24 + n) % covers.count])
+            })
+        }
+        model.composer.clear()
+        model.suggestions.setForTesting(shelves)
+        model.sidebar = .home
+        try? await Task.sleep(for: .seconds(2))
+        func scrollViews(in view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews) }
+        guard let content = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet })?.contentView,
+              let page = scrollViews(in: content).filter({ $0.frame.width > 400 }).max(by: { $0.frame.height < $1.frame.height }) else { print("FAIL home-scroll found no page"); return }
+        for round in ["down", "up", "down again"] {
+            let clock = ContinuousClock()
+            var gaps: [Duration] = [], last = clock.now, y = page.contentView.bounds.minY
+            let step: CGFloat = round == "up" ? -24 : 24
+            for _ in 0..<600 {
+                let end = max(0, (page.documentView?.frame.height ?? 0) - page.contentView.bounds.height)
+                y = min(end, max(0, y + step))
+                page.contentView.scroll(to: NSPoint(x: 0, y: y))
+                page.reflectScrolledClipView(page.contentView)
+                try? await Task.sleep(for: .milliseconds(6))
+                gaps.append(clock.now - last)
+                last = clock.now
+                if step > 0 ? y >= end : y <= 0 { break }
+            }
+            let slow = gaps.count { $0 > .milliseconds(17) }, bad = gaps.count { $0 > .milliseconds(33) }, longest = gaps.max() ?? .zero
+            // One or two long steps at places that change are the rest of the Mac. Before S-101 each new shelf made one: 7 to 9.
+            print("\(bad <= 2 ? "PASS" : "FAIL") home-scroll \(round): \(slow) of \(gaps.count) steps over 17 ms, \(bad) over 33 ms, longest \(longest.formatted(.units(allowed: [.milliseconds]))), total \(gaps.reduce(.zero, +).formatted(.units(allowed: [.milliseconds])))")
+            if round == "down" { capture(to: "\(dir)/home-scroll.png"); try? await Task.sleep(for: .seconds(1)) }
+        }
+
+        // Refresh with a Crate of 500 songs. The page must answer at once and never stop.
+        for n in 0..<500 {
+            let track = Track(TrackInfo(path: "/tmp/none/\(n).mp3", title: "Song \(n)", artist: "Artist \(n % 120), Another", genre: "House", bpm: 124, key: nil, durationSeconds: 200))
+            track.source = "https://www.youtube.com/watch?v=stubscrl\(100 + n)"
+            model.context.insert(track)
+        }
+        try? model.context.save()
+        try? await Task.sleep(for: .seconds(2))
+        model.suggestions.answer = { request in
+            try? await Task.sleep(for: .milliseconds(400))
+            let seed = ((request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any])?["videoId"] as? String ?? ""
+            let rows = (0..<45).map { #"{"playlistPanelVideoRenderer":{"videoId":"\#(seed.suffix(3))like\#(1000 + $0)","title":{"runs":[{"text":"Like \#(seed) \#($0)"}]},"longBylineText":{"runs":[{"text":"New Artist"}]},"lengthText":{"runs":[{"text":"3:00"}]}}}"# }
+            return Data("[\(rows.joined(separator: ","))]".utf8)
+        }
+        let clock = ContinuousClock(), start = clock.now
+        var last = start, longest = Duration.zero, shown: Duration?
+        model.refreshSuggestions()
+        while clock.now - start < .seconds(3) {
+            try? await Task.sleep(for: .milliseconds(4))
+            longest = max(longest, clock.now - last)
+            last = clock.now
+            if shown == nil, clock.now - start > .milliseconds(100), !model.suggestions.isLoading { shown = clock.now - start }
+        }
+        model.suggestions.answer = nil
+        print("\(longest < .milliseconds(120) && shown != nil ? "PASS" : "FAIL") home-scroll refresh: longest freeze \(longest.formatted(.units(allowed: [.milliseconds]))), songs after \((shown ?? .zero).formatted(.units(allowed: [.milliseconds])))")
         fflush(stdout)
     }
 

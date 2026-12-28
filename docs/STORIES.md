@@ -1172,6 +1172,22 @@ UX:
 - Surface: the page itself. Save to is always at the right of the chips
 Status: done
 
+### S-101 Refresh and scroll Home without waiting
+As the user, I click Refresh and see at once that Segue looks for songs, and Home scrolls without stopping.
+Screens: home-loading, home-for-you, home-scroll
+Depends: S-100
+Acceptance:
+- [self] Refresh, a folder's first load and the first load show the loading page: empty covers and what Segue looks for. It always ends.
+- [self] A refresh that fails brings the old songs back and says why.
+- [snap] A new shelf coming into view does not stop the scrolling: at most two steps of a pass take over 33 ms (home-scroll).
+- [snap] A card looks the same with and without the pointer on it.
+- [self] A click on a card at rest, like one while the page still glides, does what the button drawn there does.
+UX:
+- Flow: Refresh -> loading page -> new songs from the top
+- States: loading "Finding Songs for You"; failed: the old songs with the reason above them
+- Access: the empty covers stand still with Reduce Motion; VoiceOver reads the title and the line below it
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
