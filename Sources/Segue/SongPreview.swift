@@ -180,7 +180,7 @@ struct PreviewBar: View {
                 HStack(spacing: Space.sm) {
                     // Where the song will go. Once it is on its way, the message about it has the folder.
                     if download?.state.isActive != true, download?.state != .done { SaveFolderMenu(showsTitle: false, maxNameWidth: hasVolume ? 144 : 96) }
-                    SongAction(song: song, download: download)
+                    SongAction(song: song, download: download).labelStyle(.iconOnly)
                 }.buttonStyle(QuietButton()).fixedSize()
                 Button("Close player", systemImage: "xmark") { preview.close() }.labelStyle(.iconOnly).help("Stop and close the player (⌥⌘.)")
             }
