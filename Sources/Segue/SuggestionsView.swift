@@ -92,12 +92,13 @@ private struct SongCard: View {
                     DownloadMark(song: song, download: download, isOnCover: true)
                 }.padding(Space.sm)
             }
-            HStack(spacing: Space.xs) {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(song.title).fontWeight(.medium).lineLimit(1)
-                    SongStatus(download: download, details: song.artist.isEmpty ? " " : song.artist)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                LikeButton(title: song.title, look: .bare) { model.moreLike(song) }.padding(.trailing, -Space.xs)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(song.title).fontWeight(.medium).lineLimit(1)
+                HStack(spacing: 0) {
+                    SongStatus(download: download, details: song.artist.isEmpty ? " " : song.artist).frame(maxWidth: .infinity, alignment: .leading)
+                    MusicPageButton(song: song, look: .bare)
+                    LikeButton(title: song.title, look: .bare) { model.moreLike(song) }
+                }.padding(.trailing, -Space.xs)
             }
         }
         .frame(width: Self.width, alignment: .leading)

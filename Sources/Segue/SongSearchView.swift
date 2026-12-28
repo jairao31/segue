@@ -47,6 +47,7 @@ struct SongRow: View {
                 time
             }
             HStack(spacing: Space.sm) {
+                MusicPageButton(song: song)
                 LikeButton(title: song.title) { model.moreLike(song) }
                 DownloadMark(song: song, download: download)
             }
@@ -207,7 +208,7 @@ struct SongMenu: View {
         Button(download?.isHere == true ? "Download Again" : "Download") { model.download(song) }.disabled(download?.state.isActive == true)
         Button("More Like This") { model.moreLike(song) }
         Divider()
-        Button("Open in YouTube Music") { NSWorkspace.shared.open(song.musicLink) }
+        Button("Open in YouTube Music") { model.openInYouTubeMusic(song) }
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(song.musicLink.absoluteString, forType: .string)

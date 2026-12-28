@@ -1,3 +1,4 @@
+import SegueKit
 import SwiftUI
 
 /// The icon of More Like This: a record, and the edges of two more behind it.
@@ -12,26 +13,52 @@ struct LikeMark: Shape {
     }
 }
 
-/// Opens songs like one song. The same button on every song of Get Music and the Crate.
-struct LikeButton: View {
+/// A round icon that does something with one song: More Like This, Open in YouTube Music.
+struct SongIcon<Mark: View>: View {
     /// In a row with a disc behind it, quiet beside a name, or among other plain icons.
     enum Look { case row, bare, icon }
 
-    let title: String
+    let help: String
+    let name: String
     var look = Look.row
     let action: () -> Void
+    @ViewBuilder let mark: Mark
     @State private var hovering = false
 
     var body: some View {
         let size: CGFloat = look == .row ? 32 : 28
         Button(action: action) {
-            LikeMark().fill(look == .bare && !hovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+            mark.foregroundStyle(look == .bare && !hovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .frame(width: 20, height: 20)
                 .frame(width: size, height: size)
                 .background(hovering ? Light.raisedHover : look == .row ? Light.raised : .clear, in: .circle)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .help("More like this: find songs that go with it (⌃⌘Y)").accessibilityLabel("More Like \(title)")
+        .help(help).accessibilityLabel(name)
+    }
+}
+
+/// Opens songs like one song. The same button on every song of Get Music and the Crate.
+struct LikeButton: View {
+    let title: String
+    var look = SongIcon<LikeMark>.Look.row
+    let action: () -> Void
+
+    var body: some View {
+        SongIcon(help: "More like this: find songs that go with it (⌃⌘Y)", name: "More Like \(title)", look: look, action: action) { LikeMark() }
+    }
+}
+
+/// Opens a song's own page, where it can go into a playlist. On every song of Get Music.
+struct MusicPageButton: View {
+    @Environment(AppModel.self) private var model
+    let song: FoundSong
+    var look = SongIcon<Image>.Look.row
+
+    var body: some View {
+        SongIcon(help: "Open in YouTube Music, to save it to a playlist", name: "Open \(song.title) in YouTube Music", look: look) { model.openInYouTubeMusic(song) } mark: {
+            Image(systemName: "arrow.up.right")
+        }
     }
 }

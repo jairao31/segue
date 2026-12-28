@@ -157,6 +157,8 @@ struct SegueApp: App {
                     .keyboardShortcut("[", modifiers: .command).disabled(model.composer.pages.isEmpty)
                 Button("More Like This") { model.moreLikeThis() }
                     .keyboardShortcut("y", modifiers: [.command, .control]).disabled(!model.canFindMoreLikeThis)
+                Button("Open in YouTube Music") { if let song = model.songPreview.song { model.openInYouTubeMusic(song) } }
+                    .keyboardShortcut("u", modifiers: [.command, .control]).disabled(model.songPreview.song == nil)
                 Button("Show Suggestions") { model.showMusic(.forYou) }
                     .keyboardShortcut("y", modifiers: [.command, .option])
                 Button("Show Downloads") { model.showMusic(.downloads) }

@@ -1107,6 +1107,18 @@ UX:
 - Flow: click a folder -> its songs; All Songs -> everything. Right-click > Show in Finder. View > Hide Folders in Crate (Control-Command-E)
 Status: done
 
+### S-096 Open a song in YouTube Music
+As the user, I press the arrow on a song in Get Music and its page opens in my browser, where I save it to my own playlist.
+Screens: home, song-search
+Acceptance:
+- [self] The song's page on YouTube Music opens, and the song pauses in Segue, because the page starts to play.
+- [snap] The arrow is on every card of For You and every song in the results, and the titles keep their room.
+- [manual] The browser is signed in, so Save to Playlist works there.
+UX:
+- Flow: arrow on a song, right-click > Open in YouTube Music, or Control-Command-U for the song that plays -> browser
+- Access: each button reads "Open <title> in YouTube Music"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
@@ -1119,4 +1131,4 @@ DJ direction, in the order Jai chose after M6: Learning (glossary and practice e
 
 ### Maybe: sign in with YouTube
 
-Left out on 26 December 2026. Google's API does not give the personal home feed to other apps, so an account would only add playlists, liked songs and subscriptions. It needs a Google Cloud project made by the user, and a sign-in in the normal browser. If it comes back, it is optional and lives in Settings.
+Left out on 26 December 2026. Google's API does not give the personal home feed to other apps, so an account would only add playlists, liked songs and subscriptions. It needs a Google Cloud project made by the user, and a sign-in in the normal browser. Asked for again on 28 December 2026, to add new songs to playlists named like the folders. The user chose the button of S-096 for now. If it comes back, it is optional and lives in Settings.

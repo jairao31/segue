@@ -38,7 +38,7 @@ SwiftData database and no server.
 - The player shows the one song that plays. The two-song view is only for the Practice page (`AppModel.playerShowsPair`).
 - The full player: `FullPlayer.swift`. It fills Segue's window and never puts the window in full screen: the user asked for that. The wave behind it is in `UI/FullWave.swift`, in Core Animation layers. Measure it with `APP_SNAPSHOT_PAGES=player-cost tools/snap.sh`. Its cover is the only thing with a shadow.
 - Songs that are here already carry `OwnedMark` in every list of Get Music (`Owned.swift`). The rules for "the same song" and "another version" are in `OwnedSongs` and `SongName` (SegueKit). The marks and the question before a download use the same rules.
-- More Like This has one icon, drawn in `UI/LikeMark.swift`, and one button, `LikeButton`. It is on every song of Get Music and the Crate.
+- More Like This has one icon, drawn in `UI/LikeMark.swift`, and one button, `LikeButton`. It is on every song of Get Music and the Crate. `SongIcon` there is the button behind it and behind `MusicPageButton` (Open in YouTube Music).
 - What plays next in the Crate is `crateList` (`PlayNext.swift`): the list on screen. A new filter in `CrateView.rows` counts there by itself.
 - The Crate's folders are a column (`FolderColumn.swift`) when `hasFolderColumn`, else a menu in the filter bar. Keep both working.
 - Color means the musical key and nothing else: `UI/KeyColor.swift`, `CamelotColor`. Energy is the height or length of a bar, in the key's color.

@@ -277,6 +277,8 @@ final class AppModel {
     let suggestions = Suggestions()
     /// Plays found songs before they are downloaded.
     let songPreview = SongPreview()
+    /// The self-test looks at the address instead of opening a browser.
+    @ObservationIgnored var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     // MARK: Crate state (the logic is in Crate.swift)
 

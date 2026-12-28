@@ -882,6 +882,16 @@ enum SelfTest {
             check("a song plays before it is downloaded, with YouTube's length", preview.state == .playing && preview.duration == 2, "\(preview.state) \(preview.duration)")
             preview.toggle(song)
             check("a second click pauses", preview.state == .paused && preview.song == song)
+            // S-096 its page in the browser
+            let opens = model.openLink
+            var opened: [String] = []
+            model.openLink = { opened.append($0.absoluteString) }
+            preview.toggle()
+            model.openInYouTubeMusic(song)
+            check("Open in YouTube Music opens the song's page and pauses it here", opened == ["https://music.youtube.com/watch?v=stubplay001"] && preview.state == .paused && preview.song == song, "\(opened) \(preview.state)")
+            model.openInYouTubeMusic(song)
+            check("a paused song stays paused", opened.count == 2 && preview.state == .paused)
+            model.openLink = opens
             preview.toggle()
             _ = await waitUntil(8) { preview.state == .paused }
             check("a song stops at its end and can start again", preview.state == .paused && preview.time == 0, "\(preview.state) \(preview.time)")
