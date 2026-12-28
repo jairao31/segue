@@ -8,7 +8,7 @@ A native Mac app for practising DJing. Download music you are allowed to keep, f
 
 Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. This is version 1.0. It was called Grab until December 2026.
 
-![Segue Studio: the next mix up close, with one song's waveform turning into the other's, then recently added tracks and shelves by energy](docs/images/studio.png)
+![Segue Home: songs picked to go with the Crate, a chip for each music folder, and the newest singles from artists in it](docs/images/home.png)
 
 ## Highlights
 
@@ -91,17 +91,17 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Look**
 - Segue takes the key color of the song that plays, or one accent color you pick.
 - Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
-- The jog wheel in the name turns while a song plays, and the song's waveform runs past, faint behind the name. Both stay still with Reduce Motion on.
+- The jog wheel in the name turns while a song from your Crate plays, and the song's waveform runs past, faint behind the name. Both stay still with Reduce Motion on.
 
 ## Explore the app
 
-| Suggestions | Search |
+| Studio | Search |
 | --- | --- |
-| ![Shelves of suggested songs, each cover with a play and a download button](docs/images/get-music.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists](docs/images/song-search.png) |
+| ![The next mix up close, with one song's waveform turning into the other's, then recently added tracks and shelves by energy](docs/images/studio.png) | ![Search results from YouTube Music with tabs for songs, videos, albums, artists and playlists, and a mark on songs that are here already](docs/images/song-search.png) |
 
 | Crate and Mix Finder | Change a deck's track |
 | --- | --- |
-| ![Track library with covers, keys, BPM and energy, the tracks that mix well with the selected one, and the player](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
+| ![Track library with its folders, covers, keys, BPM and energy, and the tracks that mix well with the selected one](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
 
 **Learn**
 
