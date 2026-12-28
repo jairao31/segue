@@ -31,16 +31,6 @@ public struct FoundSong: Equatable, Identifiable, Sendable {
 
 /// Searches YouTube Music for songs, the way its own page does.
 public enum MusicSearch {
-    /// A song's page on YouTube Music, or a search for it when its video is not known.
-    public static func page(video: String?, search: String) -> URL {
-        var page = URLComponents(string: "https://music.youtube.com")!
-        page.path = video == nil ? "/search" : "/watch"
-        page.queryItems = [video.map { URLQueryItem(name: "v", value: $0) } ?? URLQueryItem(name: "q", value: search)]
-        // A plus would arrive as a space.
-        page.percentEncodedQuery = page.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        return page.url!
-    }
-
     /// Words to search for, or nil when the text is a link. "will.i.am" is a name, not an address.
     public static func query(from text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

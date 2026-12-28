@@ -280,7 +280,6 @@ struct MonitorBar: View {
                     Button("Show in Crate", systemImage: "music.note.list") { model.showPlayingInCrate() }
                         .help("See the songs that mix well with this one (⌃⌘L)")
                 }
-                MusicPageButton(track: song, look: .icon)
                 LikeButton(title: song.title, look: .icon) { model.moreLike(song) }
             }
             if room == .wide { VolumeFader(volume: $p.volume) }

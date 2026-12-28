@@ -891,10 +891,6 @@ enum SelfTest {
             check("Open in YouTube Music opens the song's page and pauses it here", opened == ["https://music.youtube.com/watch?v=stubplay001"] && preview.state == .paused && preview.song == song, "\(opened) \(preview.state)")
             model.openInYouTubeMusic(song)
             check("a paused song stays paused", opened.count == 2 && preview.state == .paused)
-            let known = Track(TrackInfo(path: "/tmp/known.mp3", title: "Known", artist: "One")), strange = Track(TrackInfo(path: "/tmp/strange.mp3", title: "Rock & Roll", artist: "Two"))
-            known.source = song.link.absoluteString
-            check("a track opens the page it came from", model.musicPage(of: known) == song.musicLink, "\(model.musicPage(of: known))")
-            check("a track from somewhere else opens a search for it", model.musicPage(of: strange).absoluteString == "https://music.youtube.com/search?q=Two%20Rock%20%26%20Roll", "\(model.musicPage(of: strange))")
             model.openLink = opens
             preview.toggle()
             _ = await waitUntil(8) { preview.state == .paused }

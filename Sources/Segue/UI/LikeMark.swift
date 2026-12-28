@@ -50,19 +50,14 @@ struct LikeButton: View {
     }
 }
 
-/// Opens a song's own page, where it can go into a playlist. On every song of Get Music and in the player.
+/// Opens a song's own page, where it can go into a playlist. On every song of Get Music and in its player, not in the Crate.
 struct MusicPageButton: View {
-    typealias Look = SongIcon<Image>.Look
     @Environment(AppModel.self) private var model
-    private let title: String
-    private let look: Look
-    private let open: (AppModel) -> Void
-
-    init(song: FoundSong, look: Look = .row) { title = song.title; self.look = look; open = { $0.openInYouTubeMusic(song) } }
-    init(track: Track, look: Look) { title = track.title; self.look = look; open = { $0.openInYouTubeMusic(track) } }
+    let song: FoundSong
+    var look = SongIcon<Image>.Look.row
 
     var body: some View {
-        SongIcon(help: "Open in YouTube Music, to save it to a playlist\(look == .icon ? " (⌃⌘U)" : "")", name: "Open \(title) in YouTube Music", look: look) { open(model) } mark: {
+        SongIcon(help: "Open in YouTube Music, to save it to a playlist\(look == .icon ? " (⌃⌘U)" : "")", name: "Open \(song.title) in YouTube Music", look: look) { model.openInYouTubeMusic(song) } mark: {
             Image(systemName: "arrow.up.right")
         }
     }
