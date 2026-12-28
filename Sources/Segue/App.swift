@@ -130,6 +130,8 @@ struct SegueApp: App {
                     .keyboardShortcut("1", modifiers: [.command, .control]).disabled(model.practicePair == nil)
                 Button("Change Deck B…") { model.sidebar = .practice; model.pickingDeck = .b }
                     .keyboardShortcut("2", modifiers: [.command, .control]).disabled(model.practicePair == nil)
+                Button("Show Folder of Song") { if let t = model.selectedTrack { model.openFolder(of: t) } }
+                    .keyboardShortcut("e", modifiers: [.command, .option]).disabled(model.selectedTrack.flatMap(model.crateFolder(of:)) == nil)
                 Button("Put on Deck A") { if let t = model.selectedTrack { model.load(t, on: .a) } }
                     .keyboardShortcut("a", modifiers: [.command, .control]).disabled(model.selectedTrack == nil)
                 Button("Put on Deck B") { if let t = model.selectedTrack { model.load(t, on: .b) } }

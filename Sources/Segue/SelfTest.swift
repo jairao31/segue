@@ -1274,6 +1274,14 @@ enum SelfTest {
         model.crateFolder = "House"
         check("the folders beside the songs count them", AppModel.songs(model.tracks.map(\.path), perFolderOf: model.watched ?? WatchedFolder(root: ""))["House"] == 2)
         check("a folder shows its songs and the ones in its subfolders", model.tracks.filter(model.isInCrateFolder).map(\.title).sorted() == ["Alpha", "Beta"])
+        model.crateFolder = nil
+        if let beta = model.tracks.first(where: { $0.title == "Beta" }), let loose = model.tracks.first(where: { model.crateFolder(of: $0) == nil }) {
+            // S-099 the folder of a song
+            check("a song in a deeper folder names its watched folder", model.crateFolder(of: beta) == "House", "\(model.crateFolder(of: beta) ?? "none")")
+            check("a song outside the watched folders has none", !loose.path.contains("/House/"))
+            model.openFolder(of: beta)
+            check("Show Folder of Song shows that folder and keeps the song", model.crateFolder == "House" && model.selectedTrack == beta && model.crateReveal == beta.uuid)
+        } else { check("a song in House and one outside are there", false, model.tracks.map(\.path).joined(separator: ", ")) }
         model.crateFolder = "Empty Now"
         check("an empty folder shows no songs", !model.tracks.contains(where: model.isInCrateFolder))
         try? fm.removeItem(at: root.appending(path: "Empty Now"))
@@ -2035,7 +2043,7 @@ enum SelfTest {
             return found
         }
         let all = titles(NSApp.mainMenu)
-        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "Put on Deck A", "Put on Deck B", "Swap Decks", "New Playlist…", "Show Playlists", "Watched Folders…", "Check for New Songs", "Remove Missing Songs…", "Undo Remove Missing Songs", "Download Again", "Update Downloader"]
+        let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "Put on Deck A", "Put on Deck B", "Swap Decks", "New Playlist…", "Show Playlists", "Watched Folders…", "Show Folder of Song", "Check for New Songs", "Remove Missing Songs…", "Undo Remove Missing Songs", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
     }
 

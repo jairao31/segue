@@ -205,7 +205,7 @@ enum Snapshot {
                 }, { model.player.close(); renameNext(model, nil, nil) }),
                 // The folders beside the songs, with a long name.
                 ("crate-folder", .crate, { sampleFolders(model); model.crateFolder = "House" }, { model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
-                ("crate-folders", .crate, { sampleFolders(model) }, { model.watched = nil; model.crateFolders = [] }),
+                ("crate-folders", .crate, { sampleFolders(model); model.crateFolder = nil }, { model.watched = nil; model.crateFolders = [] }),
                 // The menu above the list has them when the column is hidden or has no room.
                 ("crate-folder-menu", .crate, { sampleFolders(model); model.showsCrateFolders = false; model.crateFolder = model.crateFolders.last },
                  { model.watched = nil; model.crateFolders = []; model.showsCrateFolders = true; model.resetCrateFilter() }),

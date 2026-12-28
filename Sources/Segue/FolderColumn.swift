@@ -14,6 +14,8 @@ struct FolderColumn: View {
     private struct Need: Equatable { let songs: Int, folders: [String], moved: Int, edition: Int }
 
     var body: some View {
+        let songFolder = model.selectedTrack.flatMap(model.crateFolder(of:))
+        ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 FolderRow(title: "All Songs", symbol: "music.note.list", count: tracks.count, isOn: model.crateFolder == nil) { model.crateFolder = nil }
@@ -28,13 +30,17 @@ struct FolderColumn: View {
                 ForEach(model.crateFolders, id: \.self) { folder in
                     let isOn = model.crateFolder == folder
                     FolderRow(title: folder.isEmpty ? "Not in a Subfolder" : folder, symbol: folder.isEmpty ? "tray" : isOn ? "folder.fill" : "folder",
-                              count: counts[folder] ?? 0, isOn: isOn) { model.crateFolder = folder }
+                              count: counts[folder] ?? 0, isOn: isOn, hasSong: songFolder == folder) { model.crateFolder = folder }
+                        .id(folder)
                         .contextMenu {
                             Button("Show in Finder") { if let url = url(folder) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
                         }
                 }
             }
             .padding(Space.sm)
+        }
+        // With many folders, bring the one of the selected song into view.
+        .onChange(of: songFolder) { if let songFolder { scroll.scrollTo(songFolder) } }
         }
         .frame(width: Self.width)
         .overlay(alignment: .trailing) { Light.line.frame(width: 1) }
@@ -59,23 +65,27 @@ private struct FolderRow: View {
     let symbol: String
     let count: Int
     let isOn: Bool
+    /// The selected song is in this folder.
+    var hasSong = false
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.sm) {
-                Image(systemName: symbol).foregroundStyle(isOn ? .primary : .secondary).frame(width: Space.xl).accessibilityHidden(true)
-                Text(title).fontWeight(isOn ? .semibold : .regular).lineLimit(1)
+                Image(systemName: hasSong && symbol == "folder" ? "folder.fill" : symbol)
+                    .foregroundStyle(hasSong ? AnyShapeStyle(.tint) : isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)).frame(width: Space.xl).accessibilityHidden(true)
+                Text(title).fontWeight(isOn || hasSong ? .semibold : .regular).lineLimit(1)
                 Spacer(minLength: Space.xs)
                 Text(count.formatted()).font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
             }
             .padding(.horizontal, Space.sm).frame(height: 32)
             .background(isOn ? Light.chosen : hovering ? Light.raised : .clear, in: .rect(cornerRadius: Space.sm))
+            .overlay { if hasSong { RoundedRectangle(cornerRadius: Space.sm).strokeBorder(.tint, lineWidth: 1) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .help(title)
-        .accessibilityLabel("\(title), \(count) \(count == 1 ? "song" : "songs")").accessibilityAddTraits(isOn ? .isSelected : [])
+        .help(hasSong ? "\(title): the selected song is here" : title)
+        .accessibilityLabel("\(title), \(count) \(count == 1 ? "song" : "songs")\(hasSong ? ", has the selected song" : "")").accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

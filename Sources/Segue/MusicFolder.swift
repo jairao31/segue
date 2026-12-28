@@ -124,6 +124,20 @@ extension AppModel {
         return Self.subfolder(of: track.path, in: watched) == crateFolder
     }
 
+    /// The watched folder a song is in, by the name the Crate shows. Empty for a song right in the main folder, nil for one outside.
+    func crateFolder(of track: Track) -> String? {
+        watched.flatMap { Self.subfolder(of: track.path, in: $0) }.flatMap { crateFolders.contains($0) ? $0 : nil }
+    }
+
+    /// The Crate with only the songs of this song's folder, and the song still selected. A folder that is not watched opens in Finder.
+    func openFolder(of track: Track) {
+        guard let folder = crateFolder(of: track) else { revealTrack(track); return }
+        sidebar = .crate
+        crateFolder = folder
+        crateSelection = track.uuid
+        crateReveal = track.uuid
+    }
+
     /// How many songs each folder has, for the folders beside the Crate's songs.
     nonisolated static func songs(_ paths: [String], perFolderOf folder: WatchedFolder) -> [String: Int] {
         paths.reduce(into: [:]) { counts, path in if let name = subfolder(of: path, in: folder) { counts[name, default: 0] += 1 } }

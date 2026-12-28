@@ -1140,6 +1140,19 @@ Acceptance:
 - [manual] The arrow on a song, an album in the search, and GitHub and Instagram in About all open in the picked browser.
 Status: done
 
+### S-099 See which folder a song is in
+As the user, I select a song in All Songs and see at once which of my folders it is in.
+Screens: crate-folders, crate
+Depends: S-095
+Acceptance:
+- [snap] The song's folder gets an outline and a filled icon in the column. The folder that is open keeps its own look.
+- [snap] The panel of the selected song names the folder under its key and BPM, also when the column is hidden.
+- [self] A song in a deeper folder names the watched folder it is in. A song outside them has no mark.
+- [self] A click on the name shows that folder's songs, with the song still selected.
+UX:
+- Flow: click a song -> its folder is marked. Folder name in the panel, right-click > Show Folder of Song, or Option-Command-E -> the folder's songs
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

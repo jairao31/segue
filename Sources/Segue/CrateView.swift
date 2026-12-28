@@ -315,6 +315,7 @@ struct CrateView: View {
                 Button("Edit Track…") { model.editingTrack = track }
                 Button(track.favourite ? "Unfavourite" : "Favourite") { track.favourite.toggle(); model.saveChanges() }
                 Button("Relink or Replace File…") { model.relink(track) }
+                Button("Show Folder of Song") { model.openFolder(of: track) }.disabled(model.crateFolder(of: track) == nil)
                 Button("Show in Finder") { model.revealTrack(track) }
                     .disabled(!track.fileExists)
                 Button("Good With…") { model.beginGoodMix(with: track) }
@@ -499,8 +500,21 @@ struct MixFinderPanel: View {
                     KeyBadge(key: track.key, unsure: track.keyIsUnsure)
                     if let bpm = track.bpmValue { Text("\(bpm.formatted(.number.precision(.fractionLength(0...2)))) BPM").foregroundStyle(.secondary).monospacedDigit() }
                 }.padding(.top, Space.xs)
+                folder(track)
             }
         }
+    }
+
+    /// Where the song's file is. A click shows the other songs there.
+    private func folder(_ track: Track) -> some View {
+        let watched = model.crateFolder(of: track)
+        let name = watched.flatMap { $0.isEmpty ? nil : $0 } ?? track.fileURL.deletingLastPathComponent().lastPathComponent
+        return Button { model.openFolder(of: track) } label: {
+            Label(name, systemImage: "folder").lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("\(watched == nil ? "Show in Finder" : "Show the songs in this folder"): \(track.path)")
+        .accessibilityLabel("Folder: \(name)")
     }
 
     /// One row: the main action in words, the others as icons with a tooltip.
