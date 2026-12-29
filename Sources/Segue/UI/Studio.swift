@@ -69,10 +69,12 @@ struct SideRail: View {
                 if StubTools.requested && ProcessInfo.processInfo.environment["APP_SNAPSHOT"] == nil {
                     Text("Preview · Temporary library").font(.caption).foregroundStyle(.secondary)
                 }
-                SettingsLink { row("Settings", "gearshape") }
+                // The help with the app stays in view, however small the window is.
+                link(.guide, 0).foregroundStyle(.primary)
+                SettingsLink { row("Settings", "gearshape") }.padding(.horizontal, Space.md)
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xxl).padding(.top, Space.sm).padding(.bottom, Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.md).padding(.top, Space.sm).padding(.bottom, Space.lg)
         }
         // A quiet pane in the room, with the window's buttons on it.
         .background {
@@ -85,30 +87,33 @@ struct SideRail: View {
     private func group(_ name: String, _ pages: [SidebarItem], _ due: Int) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(name).eyebrow().foregroundStyle(.secondary).padding(.leading, Space.md).padding(.bottom, Space.xs)
-            ForEach(pages) { page in
-                let active = page == model.sidebar
-                Button {
-                    if page == .crate { model.showCrate() }
-                    // Home again closes what was opened there.
-                    else if page == .home, active { model.showMusic(.forYou) }
-                    else { model.sidebar = page }
-                } label: {
-                    HStack(spacing: Space.md) {
-                        Image(systemName: page.symbol).frame(width: 16).foregroundStyle(active ? Palette.accentText : Color.primary)
-                        Text(page.title).fontWeight(.medium)
-                        Spacer()
-                        let badge = page == .home ? count : page == .practice ? due : 0
-                        if badge > 0 {
-                            Text("\(badge)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                                .help(page == .practice ? "Pairs to play again" : "Downloads running")
-                        }
-                    }
-                    .padding(.horizontal, Space.md).frame(height: 32)
-                    .gel(RoundedRectangle(cornerRadius: Space.sm), tint: Light.chosen, isShown: active)
-                    .contentShape(.rect)
-                }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-            }
+            ForEach(pages) { link($0, due) }
         }
+    }
+
+    /// A page's name, on a pane while the page is open.
+    private func link(_ page: SidebarItem, _ due: Int) -> some View {
+        let active = page == model.sidebar
+        return Button {
+            if page == .crate { model.showCrate() }
+            // Home again closes what was opened there.
+            else if page == .home, active { model.showMusic(.forYou) }
+            else { model.sidebar = page }
+        } label: {
+            HStack(spacing: Space.md) {
+                Image(systemName: page.symbol).frame(width: 16).foregroundStyle(active ? Palette.accentText : Color.primary)
+                Text(page.title).fontWeight(.medium)
+                Spacer()
+                let badge = page == .home ? count : page == .practice ? due : 0
+                if badge > 0 {
+                    Text("\(badge)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .help(page == .practice ? "Pairs to play again" : "Downloads running")
+                }
+            }
+            .padding(.horizontal, Space.md).frame(height: 32)
+            .gel(RoundedRectangle(cornerRadius: Space.sm), tint: Light.chosen, isShown: active)
+            .contentShape(.rect)
+        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
     }
     private func quick(_ shelf: Shelf, _ icon: String) -> some View {
         Button { model.showCrate(shelf) } label: { row(shelf.rawValue, icon) }

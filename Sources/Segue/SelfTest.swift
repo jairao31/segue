@@ -2216,6 +2216,45 @@ enum SelfTest {
         let all = titles(NSApp.mainMenu)
         let wanted = ["Paste Link", "Download", "Cancel Download", "Show in Finder", "Show in Crate", "Good With…", "Save Decks as Good Mix", "Put on Deck A", "Put on Deck B", "Swap Decks", "New Playlist…", "Show Playlists", "Watched Folders…", "Show Folder of Song", "Check for New Songs", "Remove Missing Songs…", "Undo Remove Missing Songs", "Download Again", "Update Downloader"]
         check("the menus hold every action", wanted.allSatisfy(all.contains), wanted.filter { !all.contains($0) }.joined(separator: ", "))
+        await checkGuide(model)
+    }
+
+    // MARK: Guide
+
+    /// The Guide tells the truth: each shortcut in it is in the menus with the same keys, and each button leads to its page.
+    private static func checkGuide(_ model: AppModel) async {
+        func keys(_ item: NSMenuItem) -> String {
+            let mask = item.keyEquivalentModifierMask
+            let names = ["\u{8}": "⌫", "\u{7F}": "⌫", "\r": "↩", " ": "Space", "\u{F702}": "←", "\u{F703}": "→"]
+            let key = item.keyEquivalent
+            // A capital letter in a menu stands for Shift.
+            let isShifted = mask.contains(.shift) || (key != key.lowercased())
+            return (mask.contains(.control) ? "⌃" : "") + (mask.contains(.option) ? "⌥" : "") + (isShifted ? "⇧" : "") + (mask.contains(.command) ? "⌘" : "") + (names[key] ?? key.uppercased())
+        }
+        func commands(_ menu: NSMenu?) -> [(title: String, keys: String)] {
+            (menu?.items ?? []).flatMap { item in [(item.title, item.keyEquivalent.isEmpty ? "" : keys(item))] + commands(item.submenu) }
+        }
+        let menus = commands(NSApp.mainMenu)
+        let told = Guide.topics.flatMap(\.items).compactMap(\.command) + Guide.pages
+        let wrong = told.filter { command in !menus.contains { $0.keys == command.keys && $0.title.contains(command.name) } }
+        check("every shortcut in the Guide is the one in the menus", !told.isEmpty && wrong.isEmpty, wrong.map { "\($0.name) \($0.keys)" }.joined(separator: ", "))
+        check("the Help menu opens the Guide", menus.contains { $0.title == "Segue Guide" } && menus.contains { $0.title == "Keyboard Shortcuts" })
+
+        let pages: [GuidePlace: SidebarItem] = [.home: .home, .downloads: .home, .studio: .studio, .crate: .crate, .watchedFolders: .crate, .practice: .practice, .playlists: .playlists, .sets: .sets, .learn: .learn]
+        var lost: [String] = []
+        for (place, page) in pages {
+            model.showGuide()
+            model.open(place)
+            if model.sidebar != page || (place == .downloads && model.musicTab != .downloads) || (place == .watchedFolders && !model.showsWatchedFolders) { lost.append(place.rawValue) }
+            model.showsWatchedFolders = false
+        }
+        check("each button of the Guide leads to its page", lost.isEmpty, lost.joined(separator: ", "))
+        model.guideSearch = "key"
+        model.showGuide(Guide.colors)
+        check("a topic opens over the search", model.sidebar == .guide && model.guideTopic == Guide.colors && model.guideSearch.isEmpty)
+        try? await Task.sleep(for: .milliseconds(400))
+        model.guideTopic = Guide.start
+        model.showMusic(.forYou)
     }
 
     // MARK: Tool fetch

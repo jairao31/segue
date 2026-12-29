@@ -105,6 +105,19 @@ enum Snapshot {
                             model.songPreview.close()
                         }
                     }
+                    if page == .guide {
+                        for topic in Guide.topics.dropFirst() {
+                            model.showGuide(topic.id)
+                            try? await Task.sleep(for: .seconds(0.5))
+                            capture(to: "\(dir)/guide-\(topic.id)-\(mode).png")
+                        }
+                        for (name, words) in [("search", "folder"), ("nothing", "zebra")] {
+                            model.guideSearch = words
+                            try? await Task.sleep(for: .seconds(0.5))
+                            capture(to: "\(dir)/guide-\(name)-\(mode).png")
+                        }
+                        model.showGuide(Guide.start)
+                    }
                     if page == .learn {
                         for section in [LearnSection.drills, .glossary] {
                             model.learnSection = section

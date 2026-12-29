@@ -23,6 +23,7 @@ struct SuggestionsView: View {
                     Text("Segue suggests songs that go with the ones in your Crate. Search for a song above, or add music you have.")
                 } actions: {
                     Button("Add Music to Crate…") { model.chooseMusicToAdd() }
+                    Button("How Segue Works") { model.showGuide(Guide.start) }.help("Open the Guide (⌘?)")
                 }
             } else if let problem = suggestions.problem {
                 ContentUnavailableView {

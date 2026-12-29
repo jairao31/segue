@@ -1202,6 +1202,23 @@ UX:
 - Surface: a chip in the row that is there (changes what the list shows)
 Status: done
 
+### S-103 Read how Segue works
+As the user, or someone new to Segue, I open the Guide to see what the app can do and how.
+Screens: guide, guide-<topic>, guide-search, guide-nothing
+Depends: S-100
+Acceptance:
+- [snap] Start Here goes from an empty app to a first mix in six steps. Each step has a button that goes there.
+- [snap] Every page has a topic, and there is one for keys and colors with a wheel to click, one for problems, and one for the shortcuts.
+- [self] Every shortcut in the Guide is in the menus with the same keys, and every button leads to its page.
+- [unit] The search finds items with every word, titles first.
+UX:
+- Flow: Guide in the sidebar, Help > Segue Guide, or How Segue Works on an empty Home -> a topic -> its page, or the next topic
+- Surface: a sidebar page (people come back to it), at the bottom with Settings, so no other page moves
+- States: nothing found "Nothing Found"; in a small window the topics are a menu in the bar
+- Words: "Guide", "Start Here", "Next: Crate"
+- Access: ⌘6 and ⌘? open it, ⌥⌘/ shows the shortcuts
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

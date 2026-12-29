@@ -177,6 +177,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case learn
     case sets
     case playlists
+    case guide
 
     var id: String { rawValue }
 
@@ -189,6 +190,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .learn: "Learn"
         case .sets: "Sets"
         case .playlists: "Playlists"
+        case .guide: "Guide"
         }
     }
 
@@ -201,6 +203,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .learn: "graduationcap"
         case .sets: "list.number"
         case .playlists: "rectangle.stack"
+        case .guide: "book"
         }
     }
 }
@@ -360,6 +363,9 @@ final class AppModel {
     var setStatus: String?
     /// Which part of the Learn page is open.
     var learnSection: LearnSection = .deck
+    /// The open topic of the Guide, and what is searched there.
+    var guideTopic = Guide.start
+    var guideSearch = ""
     /// The controller on the Learn page. It keeps its positions while Segue is open.
     let deckPanel = DeckPanel()
     let fullPlayer = FullPlayer()

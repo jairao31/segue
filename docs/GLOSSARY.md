@@ -7,6 +7,7 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Home | The first page: suggested songs, the search of YouTube Music, and links | Get Music, Discover, Feed |
 | For You | The suggestions on Home that go with the whole Crate. Beside it is one chip for each watched folder | feed, home feed, recommendations |
 | New from Your Artists | The shelf on Home with the newest singles of artists in the Crate | Releases, New Releases |
+| Guide | The page that explains Segue, one Topic at a time | Help, Manual, Tutorial, Deck Guide (that is the controller on Learn) |
 | Downloads | The list behind the button at the top of Home, with the Queue and what just finished | queue page |
 | Link | The web address the user pastes | URL, address, source |
 | Download | One song Segue fetches from one link | job, task, item (except inside a Playlist) |

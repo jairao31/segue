@@ -27,11 +27,12 @@ struct ContentView: View {
                         case .studio: StudioView().topBar()
                         case .practice: PracticeView().topBar()
                         case .playlists: PlaylistsView().topBar()
-                        // These four have controls in the bar.
+                        // These have controls in the bar.
                         case .home: HomeView()
                         case .crate: CrateView()
                         case .learn: LearnView()
                         case .sets: SetsView()
+                        case .guide: GuideView()
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { SaveNoticeBar(); MonitorBar(); PreviewBar() }.padding(.trailing, besideMixFinder) }

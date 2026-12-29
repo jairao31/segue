@@ -71,6 +71,8 @@ struct SegueApp: App {
                     .keyboardShortcut("4")
                 Button("Show Playlists") { model.sidebar = .playlists }
                     .keyboardShortcut("7")
+                Button("Show Guide") { model.showGuide() }
+                    .keyboardShortcut("6")
                 Divider()
                 Button("Deck Guide") { model.sidebar = .learn; model.learnSection = .deck }
                     .keyboardShortcut("1", modifiers: [.command, .option])
@@ -173,6 +175,12 @@ struct SegueApp: App {
                     .disabled(!model.hasTracks)
                 Button("Paste Link") { model.pasteLink() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
+            }
+            CommandGroup(replacing: .help) {
+                Button("Segue Guide") { model.showGuide(Guide.start) }
+                    .keyboardShortcut("?")
+                Button("Keyboard Shortcuts") { model.showGuide(Guide.shortcuts) }
+                    .keyboardShortcut("/", modifiers: [.command, .option])
             }
             CommandGroup(replacing: .newItem) {
                 Button("Download") { model.startFromComposer() }

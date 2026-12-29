@@ -88,6 +88,10 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Generate a set for a length of time, or suggest an order, then practise any join.
 - Export an M3U8 playlist, or a folder of numbered tracks with its playlist.
 
+**Guide**
+- New to Segue? The **Guide**, at the bottom of the sidebar, goes from an empty app to your first mix in six steps.
+- It has a topic for every page, a key wheel to try out, help with problems, and the keyboard shortcuts. Search it for one word, or open it with ⌘?.
+
 **Look**
 - Segue takes the key color of the song that plays, or one accent color you pick.
 - Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
