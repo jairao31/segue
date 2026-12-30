@@ -353,6 +353,13 @@ final class AppModel {
     /// The chosen moment in a song that is not in the player.
     var cueSpot: (song: UUID, time: Double)?
     var snapsCues = Preferences.snapsCues { didSet { Preferences.snapsCues = snapsCues } }
+    /// The Export to rekordbox window, and what it starts with (RekordboxExport.swift).
+    var showsRekordboxExport = false
+    var rekordboxScope = RekordboxScope.song
+    /// What the last export wrote. The window shows it as its last step.
+    var rekordboxDone: Rekordbox.Done?
+    /// The self-test looks at this instead of opening rekordbox.
+    @ObservationIgnored var openRekordbox: () -> Void = { Rekordbox.open() }
     /// The cues before the last one was deleted, for Undo.
     var cuesBefore: (song: UUID, letter: String, sheet: CueSheet)?
     /// The folders beside the Crate's songs (FolderColumn.swift). Without room for them, a menu above the list has them.
@@ -961,6 +968,14 @@ enum Preferences {
     /// A hot cue goes on the nearest beat. On unless switched off.
     static var snapsCues: Bool = Store.isOverridden || UserDefaults.standard.object(forKey: "cues.snap") as? Bool ?? true {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(snapsCues, forKey: "cues.snap") } }
+    }
+    /// The library file from rekordbox. A bookmark follows it after a rename. Tests keep it in memory only.
+    static var rekordboxLibrary: Data? = Store.isOverridden ? nil : UserDefaults.standard.data(forKey: "rekordbox.library") {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(rekordboxLibrary, forKey: "rekordbox.library") } }
+    }
+    /// Cues that Segue suggested go into the export too. On unless switched off.
+    static var exportsSuggestions: Bool = Store.isOverridden || UserDefaults.standard.object(forKey: "rekordbox.suggestions") as? Bool ?? true {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(exportsSuggestions, forKey: "rekordbox.suggestions") } }
     }
     /// The bundle id of the browser for links. Nil is the Mac's default. Tests keep it in memory only.
     static var browser: String? = Store.isOverridden ? nil : UserDefaults.standard.string(forKey: "links.browser") {

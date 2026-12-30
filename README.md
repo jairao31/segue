@@ -52,7 +52,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Pick up recently added songs, or a shelf for the moment, like warm up or peak time.
 
 **Player**
-- Play a song on any page. The player shows its waveform with phrase marks, and has loops, cue marks, speed and volume.
+- Play a song on any page. The player shows its waveform with phrase marks, and has loops, hot cues, speed and volume.
 - Open the **Full Player** with the arrows in the player or ⌃⌘P. The song fills Segue's window, with its waveform moving behind the cover. Press Esc to go back to the page.
 - When a song from the Crate ends, the next one in the list plays, with your search, filters and order. Studio > **Play Next Song in Crate** (⌃⌘N) switches it off.
 - Press **Show in Crate** (⌃⌘L) to see what goes with the song that plays.
@@ -70,12 +70,17 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Save two songs that sound good together as a Good Mix, with a note. Segue shows it again when you pick either song.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
+**Hot cues**
+- Up to eight cues for each song, on the pads A to H, like on the controller. Set them with the pads or the keys 1 to 8, drag them by their letter, and name them. They snap to the beat.
+- Every analysed song gets suggestions: start, build-up, drop, breakdown, second drop and mix out. The cues you set are never changed.
+- **Export to rekordbox** (⌥⌘X) sends one song, a folder, a playlist or the whole Crate with the cues, in the XML file that rekordbox imports. Give Segue your exported library and the cues, ratings and beats in it stay.
+
 **Practice**
 - See both songs on two decks. Everywhere else the player is about the one song you play.
 - Get a pair that fits, or change either deck by searching. Tracks that fit the other deck come first, with the reason.
 - Follow the steps for the blend, with the tempo change worked out and a session timer.
 - Rate each mix and keep a note. A chart on the Studio page shows your weeks.
-- Play any track with loops, speed, cue marks and jumps from phrase to phrase (⌥⌘← and ⌥⌘→).
+- Play any track with loops, speed, hot cues and jumps from phrase to phrase (⌥⌘← and ⌥⌘→).
 
 **Learn**
 - A Pioneer DJ DDJ-FLX4 on screen that you can use. Drag the knobs, faders and wheels, press the buttons and pads, and read what each one does and where it stands. It makes no sound.
@@ -177,6 +182,8 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - Phrase lines assume 4/4 music with a steady tempo.
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
+- Suggested cues are estimates. In a test against rekordbox's own beats and phrases on 83 songs, the drop was within a bar in about 9 of 10 house songs and 8 of 10 Hindi ones. Songs longer than 12 minutes get none.
+- rekordbox imports the cues only after a few clicks there: Segue never changes rekordbox's own database.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.

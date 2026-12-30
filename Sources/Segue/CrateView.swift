@@ -290,6 +290,7 @@ struct CrateView: View {
             let chosen = shown.filter { ids.contains($0.persistentModelID) }
             if chosen.count > 1 {
                 Button("Edit \(chosen.count) Tracks…") { model.crateMulti = Set(chosen.map(\.uuid)); model.showsBatchEditor = true }
+                Button("Export to rekordbox…") { model.crateMulti = Set(chosen.map(\.uuid)); model.beginRekordboxExport() }
                 Button("Favourite \(chosen.count) tracks") {
                     for track in chosen { track.favourite = true }
                     model.saveChanges()
@@ -331,6 +332,7 @@ struct CrateView: View {
                         model.addToCurrentSet([track])
                     }
                 }
+                Button("Export to rekordbox…") { model.crateMulti = []; model.crateSelection = track.uuid; model.beginRekordboxExport() }
                 Button("Analyse Again") { model.analyseAgain(track) }
                     .disabled(!track.fileExists || track.locked)
                 Divider()

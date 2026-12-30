@@ -1250,6 +1250,24 @@ UX:
 - States: outlined letter for a suggestion, filled for the person's own
 Status: done
 
+### S-106 Export songs with their cues to rekordbox
+As the user, I send one song, a folder, a playlist or the whole Crate to rekordbox, all at once, with the hot cues.
+Screens: export, export-first, export-done
+Depends: S-104, S-105
+Acceptance:
+- [self] The file has the chosen songs with their cues in one playlist. It is always the same file, and rekordbox opens.
+- [unit] Cues, loops, ratings and beats of the chosen library file stay. A suggestion never replaces a cue set in rekordbox, except its own "1.1Bars", and goes on a bar of rekordbox's beats.
+- [self] Songs without cues or without a file are left out and counted. So are songs that rekordbox has in an old folder, unless someone ticks to send them anyway.
+- [self] The library file is still found after a rename in Finder.
+- [manual] The first test file arrived in rekordbox 7.3 with names, colors and places. Open: what an import does to a cue that was moved or deleted in Segue after an earlier import.
+UX:
+- Flow: Hot Cues, Cues menu, or a right-click on songs or a playlist -> Export to rekordbox… -> choose what -> Export -> the three steps in rekordbox -> Done
+- Surface: a sheet (a few choices, then it is finished)
+- States: no cues yet, no library file, songs in an old folder, done
+- Words: "Export to rekordbox", "Your rekordbox library", "Ready for rekordbox"
+- Access: ⌥⌘X, Return exports, Escape cancels
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

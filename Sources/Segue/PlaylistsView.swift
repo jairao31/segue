@@ -42,6 +42,7 @@ struct PlaylistsView: View {
                         .contextMenu {
                             Button("Rename…") { model.beginRename(list) }
                             Button("Make a Set") { model.makeSet(from: list) }.disabled(list.trackIDs.isEmpty)
+                            Button("Export to rekordbox…") { model.beginRekordboxExport(of: list) }.disabled(list.trackIDs.isEmpty)
                             Divider()
                             Button("Delete Playlist…") { deleting = list }
                         }
@@ -105,6 +106,7 @@ struct PlaylistsView: View {
             Menu("More", systemImage: "ellipsis") {
                 Button("Rename…") { model.beginRename(list) }
                 Button("Make a Set") { model.makeSet(from: list) }.disabled(tracks.isEmpty)
+                Button("Export to rekordbox…") { model.beginRekordboxExport(of: list) }.disabled(tracks.isEmpty)
                 Divider()
                 Button("Delete Playlist…") { deleting = list }
             }.labelStyle(.iconOnly).fixedSize().help("Rename, make a set, or delete")

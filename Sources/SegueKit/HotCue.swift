@@ -86,11 +86,6 @@ public struct CueSheet: Codable, Equatable, Sendable {
         }
     }
 
-    /// Puts the suggestions on the bars of a grid that is more exact than Segue's own.
-    public mutating func align(to bars: (Double) -> Double) {
-        for i in cues.indices where !cues[i].isMine { cues[i].time = bars(cues[i].time) }
-    }
-
     /// Takes out cues after the end of a song that got another file.
     public mutating func cut(at end: Double) { cues.removeAll { $0.time >= end } }
 

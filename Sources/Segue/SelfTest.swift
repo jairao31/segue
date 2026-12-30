@@ -1794,6 +1794,45 @@ enum SelfTest {
         model.moveCue(2, in: song, to: 40.1)
         model.renameCue(2, in: song, to: "Big drop")
 
+        // S-106 export to rekordbox
+        let folder = URL(fileURLWithPath: "/tmp/Segue-rekordbox"), opener = model.openRekordbox
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var opened = 0
+        model.openRekordbox = { opened += 1 }
+        let export = folder.appending(path: "library.xml")
+        try? Data("""
+        <DJ_PLAYLISTS Version="1.0.0"><COLLECTION><TRACK TrackID="5" Name="Cue Test" Rating="153" Location="\(RekordboxLibrary.location(of: file.path))">
+        <POSITION_MARK Name="Mine" Type="0" Start="9.000" Num="7"/></TRACK></COLLECTION></DJ_PLAYLISTS>
+        """.utf8).write(to: export)
+        Preferences.rekordboxLibrary = try? export.bookmarkData()
+        let renamed = folder.appending(path: "my library.xml")
+        try? FileManager.default.moveItem(at: export, to: renamed)
+        let library = try? await model.rekordboxLibrary()
+        check("the library file is still found after a rename", library?.content.count == 1 && library?.url.lastPathComponent == "my library.xml")
+        let bare = Track(TrackInfo(path: file.path + "-bare", title: "Cue Test Bare", durationSeconds: 100)), gone = Track(TrackInfo(path: "/tmp/Segue-cues-gone.wav", title: "Cue Test Gone", durationSeconds: 100))
+        gone.cues.set(0, at: 1)
+        [bare, gone].forEach(model.context.insert)
+        let list = Playlist(name: "Cue list")
+        model.context.insert(list)
+        list.trackIDs = [gone.uuid, song.uuid, bare.uuid]
+        model.saveChanges()
+        check("a playlist's songs go in its order", model.songs(for: .playlist, folder: nil, playlist: list.uuid).map(\.uuid) == [gone.uuid, song.uuid, bare.uuid]
+              && model.songs(for: .crate, folder: nil, playlist: nil).count == model.tracks.count)
+        let plan = await model.rekordboxPlan(for: model.songs(for: .playlist, folder: nil, playlist: list.uuid), suggestions: true, library: library?.content)
+        check("songs without cues or a file are counted, not sent", plan.songs.count == 1 && plan.withoutCues == 1 && plan.missing == 1 && plan.moved.isEmpty)
+        let own = await model.rekordboxPlan(for: [song], suggestions: false, library: nil)
+        check("suggestions can stay out", own.songs.first?.cues.allSatisfy(\.isMine) == true && own.songs[0].cues.count < plan.songs[0].cues.count)
+        let sent = await model.exportToRekordbox(plan.songs, left: 2, playlist: "Segue - Cue list", library: library?.content)
+        let written = (try? String(contentsOf: Rekordbox.file, encoding: .utf8)) ?? ""
+        check("the export writes the cues, keeps what rekordbox has, and opens rekordbox",
+              sent?.songs == 1 && opened == 1 && written.contains("Big drop") && written.contains("Rating=\"153\"") && written.contains("Segue - Cue list") && (try? RekordboxLibrary(data: Data(written.utf8)))?.count == 1)
+        Preferences.rekordboxLibrary = nil
+        model.openRekordbox = opener
+        [bare, gone].forEach(model.context.delete)
+        model.context.delete(list)
+        try? FileManager.default.removeItem(at: folder)
+
         // S-105 every analysis sets the cues, and never touches the person's own
         let saved = model.analyseFile
         model.analyseFile = { _, _ in AudioAnalysis.Result(bpm: 120, key: CamelotKey("8A"), keyConfidence: 0.9, energy: 5, places: [CuePlace(kind: .start, time: 1), CuePlace(kind: .drop, time: 33), CuePlace(kind: .mixOut, time: 100)]) }

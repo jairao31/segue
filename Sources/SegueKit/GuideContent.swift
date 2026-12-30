@@ -107,6 +107,16 @@ public enum Guide {
             GuideItem("Try it on the decks", "headphones", "Press Practise on a match to open both songs on the Practice page."),
             GuideItem("Key Wheel", "circle.hexagongrid", "Open it at the bottom of the panel, and click a key to see only songs that mix with it."),
         ]),
+        GuideTopic(id: "hotcues", title: "Hot Cues", symbol: "flag", summary: "Places in a song to jump to, on the pads A to H. Set them here, then send them to rekordbox.", place: .crate, items: [
+            GuideItem("See a song's cues", "square.grid.4x3.fill", "Select a song in the Crate and open Hot Cues beside it. The waveform above the pads shows where each one is.", "Show Hot Cues", "⇧⌘C"),
+            GuideItem("Set by the analysis", "wand.and.stars", "Every analysed song gets Start, Build-up, Drop, Breakdown, Drop 2 and Mix out, where it has them. Listen to them once: they are suggestions."),
+            GuideItem("Set your own", "hand.tap", "Play to the place and press an empty pad, or a key from 1 to 8. A pad with a cue plays from it."),
+            GuideItem("Move, name, delete", "arrow.left.and.right", "Drag a letter on the waveform, or move the open cue beat by beat. Type its name under the pads.", "Move Cue One Beat Later", "⌃⌘→"),
+            GuideItem("Outlined or filled", "a.square", "An outlined letter is Segue's suggestion. A filled one is yours, and no analysis changes it."),
+            GuideItem("Ask for suggestions again", "arrow.clockwise", "Suggest Cues looks at the song again and fills the pads you left free.", "Suggest Cues", "⌥⌘C"),
+            GuideItem("Export to rekordbox", "square.and.arrow.up", "Send one song, a folder, a playlist or the whole Crate at once. Segue writes one file and says what to press in rekordbox.", "Export to rekordbox…", "⌥⌘X"),
+            GuideItem("Keep what rekordbox has", "lock", "Save your library there with File > Export Collection in xml format and choose that file in the export. Its cues and ratings stay."),
+        ]),
         GuideTopic(id: colors, title: "Keys and Colors", symbol: "paintpalette", summary: "In Segue a color always means a musical key. Songs with colors that look alike mix well.", place: nil, items: [
             GuideItem("Key", "circle.hexagongrid", "Shown as a name and a code, like “Em · 9A”. The same code, one number up or down, or the other letter with the same number all fit together."),
             GuideItem("BPM", "metronome", "The speed of a song in beats per minute. The closer two songs are, the easier it is to match their beats."),
@@ -117,7 +127,7 @@ public enum Guide {
         GuideTopic(id: "player", title: "Player", symbol: "play.circle", summary: "Play a song on any page. The player at the bottom is about that one song.", place: nil, items: [
             GuideItem("Play and pause", "playpause", "Click a cover to play the song. Click the waveform to jump to a place in it.", "Play or Pause", "Space"),
             GuideItem("Jump by phrase", "forward.end", "Go 8 bars on or back, to find the drop or the end quickly.", "Next Phrase", "⌥⌘→"),
-            GuideItem("Loop, cues and speed", "repeat", "Repeat a few beats, mark places to come back to, and change the playing speed."),
+            GuideItem("Loop, cues and speed", "repeat", "Repeat a few beats, jump to a hot cue from the flag, and change the playing speed."),
             GuideItem("Full Player", "arrow.up.left.and.arrow.down.right", "Fills the window with the cover and the waveform behind it. Press Esc to go back.", "Full Player", "⌃⌘P"),
             GuideItem("Show in Crate", "music.note.list", "See the songs that mix well with the one that plays.", "Show Playing Song in Crate", "⌃⌘L"),
             GuideItem("The next song", "text.line.first.and.arrowtriangle.forward", "When a song from the Crate ends, the next one in the list plays, with your search and filters.", "Play Next Song in Crate", "⌃⌘N"),

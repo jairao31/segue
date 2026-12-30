@@ -52,6 +52,7 @@ struct HotCuesView: View {
                 Button("Suggest Cues", systemImage: "wand.and.stars") { Task { await model.suggestCues(for: track) } }
                     .help("Let Segue fill the empty pads again. Your own cues stay (⌥⌘C)")
                 Spacer(minLength: 0)
+                Button("Export to rekordbox…") { model.beginRekordboxExport() }.help("Send this song, a folder, a playlist or the whole Crate to rekordbox, with the cues (⌥⌘X)")
             }.disabled(!track.fileExists)
         }
         .task(id: "\(track.uuid)\(track.bpm)") {

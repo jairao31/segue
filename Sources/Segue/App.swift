@@ -152,6 +152,8 @@ struct SegueApp: App {
                     .keyboardShortcut("c", modifiers: [.command, .option]).disabled(model.selectedTrack == nil)
                 Toggle("Snap to Beat", isOn: Bindable(model).snapsCues)
                     .keyboardShortcut("s", modifiers: [.command, .option, .shift])
+                Button("Export to rekordbox…") { model.beginRekordboxExport() }
+                    .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!model.hasTracks)
                 Divider()
                 Button("Move Cue One Beat Earlier") { model.nudgeCue(-1) }
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .control]).disabled(model.cueSong == nil || model.cuePad == nil)

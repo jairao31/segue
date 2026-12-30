@@ -206,6 +206,12 @@ enum Snapshot {
                 // Suggested cues, one of the person's own, and the drop open for a new name.
                 ("hot-cues", .crate, { sampleCues(model) }, { model.player.close(); clearCues(model) }),
                 ("hot-cues-empty", .crate, { model.crateSelection = model.tracks.first { $0.title == "Untitled 4" }?.uuid; model.finderTab = .cues }, { clearCues(model) }),
+                ("export", .crate, { sampleCues(model); sampleRekordbox(model); model.rekordboxScope = .crate; model.showsRekordboxExport = true },
+                 { model.showsRekordboxExport = false; Preferences.rekordboxLibrary = nil; model.player.close(); clearCues(model) }),
+                ("export-first", .crate, { sampleFolders(model); model.crateFolder = "House"; model.beginRekordboxExport() },
+                 { model.showsRekordboxExport = false; model.watched = nil; model.crateFolders = []; model.resetCrateFilter() }),
+                ("export-done", .crate, { model.beginRekordboxExport(); model.rekordboxDone = Rekordbox.Done(songs: 1_248, cues: 6_934, left: 37, playlist: "Segue - Melodic & Progressive Mix") },
+                 { model.showsRekordboxExport = false; model.rekordboxDone = nil }),
                 ("studio-playing", .studio, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 // Long titles must not push Your progress below the mix.
                 ("studio-long-titles", .studio, { renameNext(model, "Kaz James - Sun Is Shining on the Longest Day of the Year (Extended Mix)", "Me Roar All Night Long (Format:B Remix, 2026 Remaster)") },
@@ -405,6 +411,16 @@ enum Snapshot {
             model.renameCue(6, in: song, to: "Vocal")
             if let drop = song.cues[2] { model.player.seek(drop.time); model.cuePad = 2 }
         }
+    }
+
+    /// A small library file from rekordbox: it knows one song, and another one in a folder that is gone.
+    private static func sampleRekordbox(_ model: AppModel) {
+        for track in model.tracks where track.cues.cues.isEmpty { track.cues.suggest([CuePlace(kind: .start, time: 1), CuePlace(kind: .drop, time: 60)]) }
+        let moved = model.tracks.filter(\.fileExists).prefix(3).map { "/Old Music/" + ($0.path as NSString).lastPathComponent }
+        let rows = moved.enumerated().map { "<TRACK TrackID=\"\($0.offset + 1)\" Location=\"\(RekordboxLibrary.location(of: $0.element))\"/>" }.joined()
+        let url = Store.url.deletingLastPathComponent().appending(path: "rekordbox-sample.xml")
+        try? Data("<DJ_PLAYLISTS Version=\"1.0.0\"><COLLECTION>\(rows)</COLLECTION></DJ_PLAYLISTS>".utf8).write(to: url)
+        Preferences.rekordboxLibrary = try? url.bookmarkData()
     }
 
     private static func clearCues(_ model: AppModel) {

@@ -51,6 +51,7 @@ struct ContentView: View {
                 .onChange(of: model.canFillWindow) { if !model.canFillWindow { model.fullPlayer.close() } }
                 .sheet(item: $model.editingTrack) { TrackEditor(track: $0).sheetLook() }
                 .sheet(isPresented: $model.showsWatchedFolders) { WatchedFoldersSheet().sheetLook() }
+                .sheet(isPresented: $model.showsRekordboxExport) { RekordboxExportSheet().sheetLook() }
                 .sheet(isPresented: $model.showsBatchEditor) { BatchEditor().sheetLook() }
                 .sheet(item: $model.pickingDeck) { TrackPicker(job: .deck($0)).sheetLook() }
                 .sheet(item: $model.goodMixFor) { TrackPicker(job: .goodMix($0)).sheetLook() }
