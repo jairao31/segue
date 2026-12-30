@@ -32,6 +32,11 @@ struct CrateView: View {
     @State private var hasSearchText = false
     @State private var multi = Set<PersistentIdentifier>()
     @SceneStorage("crate.columns") private var columns = TableColumnCustomization<Track>()
+    /// The preview column needs a wide list. Without it, a flag beside the title says that a song has cues.
+    @State private var hasPreviewRoom = true
+    /// With the preview in a list that is only just wide enough, the names need the room of the Time column.
+    @State private var hasTimeRoom = true
+    private static let previewRoom: CGFloat = 640, everyColumn: CGFloat = 740
     private var selection: Binding<Set<PersistentIdentifier>> {
         Binding(get: {
             if let id = model.selectedTrack?.persistentModelID { return [id] }
@@ -90,7 +95,9 @@ struct CrateView: View {
                                 }
                                 model.crateReveal = nil
                             }
-                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                                hasPreviewRoom = width >= Self.previewRoom
+                                hasTimeRoom = width < Self.previewRoom || width >= Self.everyColumn
                                 Task {
                                     // The table gets its new size a moment later.
                                     for _ in 0..<4 {
@@ -156,6 +163,9 @@ struct CrateView: View {
 
     private var buttons: some View {
         HStack(spacing: Space.sm) {
+            Button("Export", systemImage: "square.and.arrow.up") { model.beginRekordboxExport(fromList: true) }
+                .labelStyle(WordsWithRoom(hasRoom: !model.isNarrow)).disabled(tracks.isEmpty)
+                .help("Export songs with their hot cues to rekordbox: a folder, a playlist or the whole Crate (⌥⌘X)")
             Button("Add Music", systemImage: "plus") { model.chooseMusicToAdd() }
                 .help("Add music files or a folder to the Crate (⇧⌘O)")
             Menu {
@@ -255,9 +265,15 @@ struct CrateView: View {
     private func table(_ shown: [Track]) -> some View {
         Table(shown, selection: selection, sortOrder: $sortOrder, columnCustomization: $columns) {
             TableColumn("Title", value: \.title) { track in
-                TitleCell(model: model, track: track)
+                TitleCell(model: model, track: track, showsFlag: !hasPreviewRoom, isTight: !hasTimeRoom)
             }
             .width(min: 160, ideal: 360).customizationID("title").disabledCustomizationBehavior(.visibility)
+            if hasPreviewRoom {
+                TableColumn("Hot Cues") { track in
+                    CuePreview(wave: track.smallWave, cues: track.cues.cues, seconds: track.durationSeconds, key: track.key).equatable()
+                }
+                .width(min: 140, ideal: hasTimeRoom ? 180 : 140, max: hasTimeRoom ? 320 : 140).customizationID("cues")
+            }
             // The artist is under the title. This column is for sorting: right-click the header to show it.
             TableColumn("Artist", value: \.artist) { track in
                 Text(track.artist).lineLimit(1).foregroundStyle(.secondary)
@@ -279,12 +295,14 @@ struct CrateView: View {
             .width(min: 56, ideal: 60, max: 72).customizationID("bpm")
             TableColumn("Energy", value: \.energy) { EnergyMeter(value: $0.energy, key: $0.key) }
                 .width(min: 72, ideal: 76, max: 88).customizationID("energy")
-            TableColumn("Time", value: \.durationSeconds) { track in
-                Text(Duration.seconds(track.durationSeconds).formatted(.time(pattern: .minuteSecond)))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            if hasTimeRoom {
+                TableColumn("Time", value: \.durationSeconds) { track in
+                    Text(Duration.seconds(track.durationSeconds).formatted(.time(pattern: .minuteSecond)))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .width(min: 48, ideal: 52, max: 64).customizationID("time")
             }
-            .width(min: 48, ideal: 52, max: 64).customizationID("time")
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
             let chosen = shown.filter { ids.contains($0.persistentModelID) }
@@ -345,7 +363,9 @@ struct CrateView: View {
         .alternatingRowBackgrounds(.disabled)
         .overlay {
             if shown.isEmpty {
-                if model.shelf == .today, !tracks.contains(where: { Shelf.today.includes($0, model: model) }) {
+                if model.shelf == .ownCues, !tracks.contains(where: \.hasOwnCues) {
+                    ContentUnavailableView("No Cues of Yours Yet", systemImage: "flag", description: Text("Select a song, open Hot Cues beside the list, and press a pad. Songs with a cue you set, moved or named show here."))
+                } else if model.shelf == .today, !tracks.contains(where: { Shelf.today.includes($0, model: model) }) {
                     ContentUnavailableView("Nothing Added Today", systemImage: "calendar", description: Text("Songs you download or add today show here."))
                 } else {
                     ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
@@ -356,11 +376,44 @@ struct CrateView: View {
     }
 }
 
+/// The word beside the icon while the bar has room for it.
+private struct WordsWithRoom: LabelStyle {
+    let hasRoom: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.sm) { configuration.icon; if hasRoom { configuration.title } }
+    }
+}
+
+/// The whole song in one row of the list, with the letters of its cues. Outlined ones are Segue's, filled ones the person's own.
+struct CuePreview: View, Equatable {
+    let wave: Data?
+    let cues: [HotCue]
+    let seconds: Int
+    let key: CamelotKey?
+
+    var body: some View {
+        Canvas { ctx, size in
+            let top: CGFloat = 14, middle = top + (size.height - top) / 2
+            WaveDrawing.bands(ctx, from: 0, to: size.width, middle: middle, reach: (size.height - top) / 2, key: key) { x in
+                wave.map { SmallWave.bands($0, from: x / size.width, to: (x + 3) / size.width) } ?? .zero
+            }
+            for cue in cues { WaveDrawing.flag(ctx, cue, at: cue.time / Double(max(1, seconds)) * size.width, height: size.height, key: key, side: 14) }
+        }
+        .frame(height: 36)
+        .help(cues.isEmpty ? "No hot cues yet" : cues.map { "\($0.letter) \($0.name) \(StatusText.duration(Int($0.time)))" }.joined(separator: "\n"))
+        .accessibilityElement().accessibilityLabel("Hot cues")
+        .accessibilityValue(cues.isEmpty ? "None" : "\(cues.count), \(cues.count(where: \.isMine)) set by you")
+    }
+}
+
 /// Cover, title, and artist. The cover turns into a play button under the pointer.
 private struct TitleCell: View {
     // Handed in, not read from the environment: a recycled Table row can draw without one, and that crashes.
     let model: AppModel
     let track: Track
+    /// The list is too narrow for the preview column, so a flag says that the song has cues of the person.
+    let showsFlag: Bool
+    let isTight: Bool
     @State private var hovering = false
 
     var body: some View {
@@ -391,11 +444,12 @@ private struct TitleCell: View {
                     }.font(.callout).foregroundStyle(.secondary)
                 }.lineLimit(1)
                 Spacer(minLength: 0)
+                if showsFlag, track.hasOwnCues { Image(systemName: "flag.fill").foregroundStyle(CamelotColor.bar(track.key)).help("Has hot cues you set").accessibilityLabel("Your cues") }
                 if track.favourite { Image(systemName: "heart.fill").foregroundStyle(Palette.accentText).accessibilityLabel("Favourite") }
             }
             .overlay(alignment: .trailing) { if hovering { deckButtons } }
             // In a small window the name needs the space, so the icon waits for the pointer.
-            if !model.isNarrow || hovering {
+            if !(model.isNarrow || isTight) || hovering {
                 LikeButton(title: track.title, look: .bare) { model.moreLike(track) }
             }
         }

@@ -49,8 +49,9 @@ extension AppModel {
         crateMulti.count > 1 ? tracks.filter { crateMulti.contains($0.uuid) } : selectedTrack.map { [$0] } ?? []
     }
 
-    func beginRekordboxExport() {
-        rekordboxScope = !songsForRekordbox.isEmpty ? .song : crateFolder != nil ? .folder : .crate
+    /// `fromList` is the Export button over the list: it starts with what the list shows, not with the selected song.
+    func beginRekordboxExport(fromList: Bool = false) {
+        rekordboxScope = (fromList ? crateMulti.count > 1 : !songsForRekordbox.isEmpty) ? .song : crateFolder != nil ? .folder : .crate
         rekordboxDone = nil
         showsRekordboxExport = true
     }

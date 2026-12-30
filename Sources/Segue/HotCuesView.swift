@@ -24,6 +24,7 @@ struct HotCuesView: View {
     @Environment(AppModel.self) private var model
     let track: Track
     @State private var wave: Envelope?
+    @FocusState private var isNaming: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -38,7 +39,7 @@ struct HotCuesView: View {
                 Button { model.snapsCues.toggle() } label: {
                     Label("Snap to Beat", systemImage: model.snapsCues ? "checkmark" : "circle.dotted")
                 }
-                .help("Put cues on the nearest beat (⌥⇧⌘S)").accessibilityAddTraits(model.snapsCues ? .isSelected : [])
+                .help("A cue you set or move goes exactly on the nearest beat, so it starts in time. Switch it off for a place between two beats (⌥⇧⌘S)").accessibilityAddTraits(model.snapsCues ? .isSelected : [])
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.sm), count: 4), spacing: Space.sm) {
                 ForEach(HotCue.pads, id: \.self) { pad in Pad(track: track, pad: pad, cue: sheet[pad], isOpen: model.cuePad == pad && sheet[pad] != nil) }
@@ -50,11 +51,15 @@ struct HotCuesView: View {
             }
             HStack(spacing: Space.sm) {
                 Button("Suggest Cues", systemImage: "wand.and.stars") { Task { await model.suggestCues(for: track) } }
-                    .help("Let Segue fill the empty pads again. Your own cues stay (⌥⌘C)")
+                    .help("Bring back what Segue suggested. It asks before it replaces a cue of yours (⌥⌘C)")
                 Spacer(minLength: 0)
                 Button("Export to rekordbox…") { model.beginRekordboxExport() }.help("Send this song, a folder, a playlist or the whole Crate to rekordbox, with the cues (⌥⌘X)")
             }.disabled(!track.fileExists)
+            Divider()
+            jobs
         }
+        .ask(model.cueQuestion?.title ?? "", isPresented: Binding(get: { model.cueQuestion?.song == track.uuid }, set: { if !$0 { model.cueQuestion = nil } }),
+             message: model.cueQuestion?.message ?? "", actions: questionActions)
         .task(id: "\(track.uuid)\(track.bpm)") {
             wave = model.waves.known(track)
             if wave == nil { wave = await model.waves.envelope(for: track) }
@@ -66,9 +71,14 @@ struct HotCuesView: View {
     private func editor(_ cue: HotCue, _ key: CamelotKey?) -> some View {
         HStack(spacing: Space.sm) {
             CueLetter(letter: cue.letter, key: key, isMine: cue.isMine)
-            TextField("Name", text: Binding(get: { track.cues[cue.pad]?.name ?? "" }, set: { model.renameCue(cue.pad, in: track, to: $0) }))
-                .wellField().accessibilityLabel("Name of cue \(cue.letter)")
+            TextField("Name", text: name(of: cue))
+                .focused($isNaming).padding(.trailing, Space.lg).wellField().accessibilityLabel("Name of cue \(cue.letter)")
+                .overlay(alignment: .trailing) { nameMenu(cue) }
             Group {
+                if let place = model.suggestion(for: cue.pad, of: track) {
+                    Button("Use Segue's Suggestion", systemImage: "arrow.uturn.backward") { model.useSuggestion(for: cue.pad, of: track) }
+                        .help("Put \(cue.letter) back to Segue's suggestion: \(place.kind.name) at \(StatusText.duration(Int(place.time))) (⌃⌥⌘U)")
+                }
                 Button("One beat earlier", systemImage: "chevron.left") { model.nudgeCue(-1) }.help("Move this cue one beat earlier (⌃⌘←)")
                 Button("One beat later", systemImage: "chevron.right") { model.nudgeCue(1) }.help("Move this cue one beat later (⌃⌘→)")
                 Button("Delete cue", systemImage: "xmark") { model.deleteCue() }.help("Delete this cue (⌃⌥⌘D)")
@@ -76,11 +86,55 @@ struct HotCuesView: View {
         }
     }
 
+    private func name(of cue: HotCue) -> Binding<String> {
+        Binding(get: { track.cues[cue.pad]?.name ?? "" }, set: { model.renameCue(cue.pad, in: track, to: $0) })
+    }
+
+    /// The usual names, at the end of the field. Any other name can be typed.
+    private func nameMenu(_ cue: HotCue) -> some View {
+        Menu {
+            Picker("Name", selection: name(of: cue)) {
+                ForEach(CuePlace.Kind.allCases, id: \.self) { Text("\($0.name)  (\(HotCue.letter($0.pad)))").tag($0.name) }
+                Divider()
+                ForEach(HotCue.moreNames, id: \.self) { Text($0).tag($0) }
+            }.pickerStyle(.inline).labelsHidden()
+            Divider()
+            Button("Type a Name…") { isNaming = true }
+        } label: {
+            Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary).frame(width: 28, height: 28).contentShape(.rect)
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .help("Choose a usual name, or type your own").accessibilityLabel("Usual names")
+    }
+
+    private var questionActions: [AskAction] {
+        guard let question = model.cueQuestion else { return [] }
+        return [AskAction(title: "Keep Mine", kind: .main) { model.bringBackCues(question.places, for: track, replacing: false) },
+                AskAction(title: "Replace") { model.bringBackCues(question.places, for: track, replacing: true) }, .cancel()]
+    }
+
+    /// What each letter stands for. It is the same in every song.
+    private var jobs: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            Text("What each pad is for").font(.partTitle).accessibilityAddTraits(.isHeader)
+            ForEach(CuePlace.Kind.allCases, id: \.self) { job([HotCue.letter($0.pad)], $0.name, $0.use) }
+            job(["G", "H"], "Yours", "Any place you like, such as a vocal or a loop")
+        }
+    }
+
+    private func job(_ letters: [String], _ name: String, _ use: String) -> some View {
+        HStack(alignment: .top, spacing: Space.sm) {
+            HStack(spacing: Space.xs) { ForEach(letters, id: \.self) { CueLetter(letter: $0, key: nil, isEmpty: true) } }.frame(width: 44, alignment: .leading)
+            Text(name).fontWeight(.medium).frame(width: 76, height: 20, alignment: .leading)
+            Text(use).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(minHeight: 20)
+        }.font(.callout).accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder private func hint(_ sheet: CueSheet) -> some View {
         HStack(spacing: Space.sm) {
             if let before = model.cuesBefore, before.song == track.uuid {
-                Text("Cue \(before.letter) deleted").foregroundStyle(.secondary)
-                Button("Undo") { model.undoDeleteCue() }.controlSize(.small).help("Bring the cue back")
+                Text(before.change).foregroundStyle(.secondary)
+                Button("Undo") { model.undoCueChange() }.controlSize(.small).help("Bring back the cues from before (⌃⌘Z)")
             } else if sheet.cues.isEmpty, model.analysingIDs.contains(track.uuid) {
                 ProgressView().controlSize(.small)
                 Text("Looking for good places…").foregroundStyle(.secondary)
@@ -116,7 +170,7 @@ private struct Pad: View {
                     Spacer(minLength: 0)
                     if let cue { Text(StatusText.duration(Int(cue.time))).font(.callout).monospacedDigit().foregroundStyle(.secondary) }
                 }
-                Text(cue?.name ?? "Set here").font(.callout.weight(.medium)).lineLimit(1)
+                Text(cue?.name ?? HotCue.job(pad)?.name ?? "Yours").font(.callout.weight(.medium)).lineLimit(1)
                     .foregroundStyle(cue == nil ? .secondary : .primary)
             }
             .padding(Space.sm).frame(maxWidth: .infinity, alignment: .leading)
@@ -128,9 +182,12 @@ private struct Pad: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .help(cue.map { "Play from \($0.name.isEmpty ? "cue \(letter)" : $0.name) (\(pad + 1))" } ?? "Set cue \(letter) where the song is (\(pad + 1))")
+        .help(cue.map { "Play from \($0.name.isEmpty ? "cue \(letter)" : $0.name) (\(pad + 1))" } ?? "Set \(HotCue.job(pad).map { "\(letter), \($0.name)," } ?? "cue \(letter)") where the song is (\(pad + 1))")
         .contextMenu {
             Button("Set Here") { model.setCue(pad, in: track) }
+            if let place = model.suggestion(for: pad, of: track) {
+                Button("Use Segue's Suggestion (\(StatusText.duration(Int(place.time))))") { model.useSuggestion(for: pad, of: track) }
+            }
             if cue != nil { Button("Delete Cue") { model.cuePad = pad; model.deleteCue() } }
         }
         .accessibilityLabel(cue.map { "Cue \(letter), \($0.name), \(StatusText.duration(Int($0.time))), \($0.isMine ? "set by you" : "suggested")" } ?? "Cue \(letter), empty")

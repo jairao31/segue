@@ -71,8 +71,9 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Hot cues**
-- Up to eight cues for each song, on the pads A to H, like on the controller. Set them with the pads or the keys 1 to 8, drag them by their letter, and name them. They snap to the beat.
-- Every analysed song gets suggestions: start, build-up, drop, breakdown, second drop and mix out. The cues you set are never changed.
+- Up to eight cues for each song, on the pads A to H, like on the controller. Set them with the pads or the keys 1 to 8, drag them by their letter, and name them. They snap to the beat. A list in the panel says what each letter is for.
+- Every row of the Crate shows a small waveform with its cues, and **My cues** filters the songs with your own.
+- Every analysed song gets suggestions: start, build-up, drop, breakdown, second drop and mix out. The cues you set are never changed, unless you ask for the suggestions back.
 - **Export to rekordbox** (⌥⌘X) sends one song, a folder, a playlist or the whole Crate with the cues, in the XML file that rekordbox imports. Give Segue your exported library and the cues, ratings and beats in it stay.
 
 **Practice**
@@ -182,7 +183,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - Phrase lines assume 4/4 music with a steady tempo.
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
-- Suggested cues are estimates. In a test against rekordbox's own beats and phrases on 83 songs, the drop was within a bar in about 9 of 10 house songs and 8 of 10 Hindi ones. Songs longer than 12 minutes get none.
+- Suggested cues are estimates. In a test against rekordbox's own phrases on 220 songs, the drop was at the start of a phrase in about 9 of 10 house songs and 8 of 10 Hindi ones, and at the start of a chorus in 3 of 4 and a little over half. Songs longer than 12 minutes get none.
 - rekordbox imports the cues only after a few clicks there: Segue never changes rekordbox's own database.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.

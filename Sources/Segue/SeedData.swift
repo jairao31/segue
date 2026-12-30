@@ -107,6 +107,11 @@ enum SeedData {
             track.energy = max(1, min(10, Int(item.4) - 119))
             track.favourite = index == 0 || index == 3
             track.addedAt = Date.now.addingTimeInterval(Double(-index))
+            // The analysis does this for real songs.
+            if let audio = try? AVAudioFile(forReading: path), let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)),
+               (try? audio.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] {
+                track.smallWave = SmallWave.make(Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength))), rate: audio.processingFormat.sampleRate)
+            }
             context.insert(track)
         }
         // Songs that are in the folder and not in the Crate yet.

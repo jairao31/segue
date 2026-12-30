@@ -70,7 +70,9 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | Hot Cue | A place in a song on one of the pads A to H. Short: cue | marker, mark, memory cue |
 | Pad | One of the eight buttons for the Hot Cues, A to H | slot, button |
 | Suggested by Segue, Set by you | Who made a Hot Cue. Outlined letter or filled letter | automatic, manual |
-| Suggest Cues | Looks for good places again and fills the free pads | Generate, Auto Cue |
+| Suggest Cues | Brings back what Segue suggests. It asks before it replaces the person's cues | Generate, Auto Cue, Reset |
+| Use Segue's Suggestion | The same for one cue | Reset Cue |
+| My cues | The filter for songs with a cue Set by you | Cued, Marked |
 | Snap to Beat | A new or moved cue goes to the nearest beat | quantize, grid lock |
 | Your rekordbox library | The file rekordbox writes with Export Collection in xml format | XML, database |
 | Best match | The song Segue puts on the other deck when you put a track on an empty one | recommendation, next song |

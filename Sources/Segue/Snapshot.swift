@@ -205,6 +205,13 @@ enum Snapshot {
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 // Suggested cues, one of the person's own, and the drop open for a new name.
                 ("hot-cues", .crate, { sampleCues(model) }, { model.player.close(); clearCues(model) }),
+                // The question before suggestions replace the person's own cues.
+                ("hot-cues-ask", .crate, { sampleCues(model); model.cueQuestion = model.selectedTrack.map { CueQuestion(song: $0.uuid, letters: ["B", "C"], places: []) } },
+                 { model.cueQuestion = nil; model.player.close(); clearCues(model) }),
+                // Every song with its cues in the list, without and with the panel beside it.
+                ("crate-cues", .crate, { sampleListCues(model); model.showsMixFinder = false }, { model.showsMixFinder = true; clearCues(model) }),
+                ("crate-cues-panel", .crate, { sampleListCues(model); sampleCues(model, changed: true) }, { model.player.close(); clearCues(model) }),
+                ("crate-own-cues", .crate, { sampleListCues(model); model.shelf = .ownCues }, { model.shelf = .all; clearCues(model) }),
                 ("hot-cues-empty", .crate, { model.crateSelection = model.tracks.first { $0.title == "Untitled 4" }?.uuid; model.finderTab = .cues; model.snapsCues = false }, { model.snapsCues = true; clearCues(model) }),
                 ("export", .crate, { sampleCues(model); sampleRekordbox(model); model.rekordboxScope = .crate; model.showsRekordboxExport = true },
                  { model.showsRekordboxExport = false; Preferences.rekordboxLibrary = nil; model.player.close(); clearCues(model) }),
@@ -399,7 +406,7 @@ enum Snapshot {
         }
     }
 
-    private static func sampleCues(_ model: AppModel) {
+    private static func sampleCues(_ model: AppModel, changed: Bool = false) {
         guard let song = model.tracks.first(where: { $0.title == "Midnight Drive" }) else { return }
         model.crateSelection = song.uuid
         model.finderTab = .cues
@@ -410,6 +417,20 @@ enum Snapshot {
             model.setCue(6, in: song, at: 101)
             model.renameCue(6, in: song, to: "Vocal")
             if let drop = song.cues[2] { model.player.seek(drop.time); model.cuePad = 2 }
+            // A suggestion the person moved has an arrow to put it back.
+            if changed, let place = model.waves.known(song)?.structure?.places.last {
+                model.moveCue(place.kind.pad, in: song, to: place.time + 6)
+                model.player.seek(song.cues[place.kind.pad]?.time ?? 0)
+            }
+        }
+    }
+
+    /// Suggested cues in most songs, and some that the person set.
+    private static func sampleListCues(_ model: AppModel) {
+        for (index, track) in model.tracks.enumerated() where index % 7 != 5 {
+            let length = Double(track.durationSeconds), places = [0.001, 0.12, 0.21, 0.45, 0.58, 0.84]
+            track.cues.suggest(zip(CuePlace.Kind.allCases, places).filter { ($0.0.rawValue + index) % 5 != 1 }.map { CuePlace(kind: $0, time: $1 * length) })
+            if index % 4 == 0 { track.cues.set(2, at: 0.23 * length); track.cues.set(7, at: 0.7 * length, name: "Vocal") }
         }
     }
 
@@ -481,8 +502,12 @@ enum Snapshot {
     private static func crateSearch(_ model: AppModel, dir: String) async {
         let keys = ["Am", "Em", "Dm", "C", "G", "F#m", "Bm", "Fm"]
         for n in 0..<1800 {
-            model.context.insert(Track(TrackInfo(path: "/tmp/none/\(n).mp3", title: "Song \(n * 7919 % 1800)", artist: "Artist \(n % 90)", genre: "House",
-                                                 bpm: Double(110 + n % 30), key: CamelotKey(keys[n % keys.count]), durationSeconds: 200)))
+            let track = Track(TrackInfo(path: "/tmp/none/\(n).mp3", title: "Song \(n * 7919 % 1800)", artist: "Artist \(n % 90)", genre: "House",
+                                        bpm: Double(110 + n % 30), key: CamelotKey(keys[n % keys.count]), durationSeconds: 200))
+            track.smallWave = Data((0..<SmallWave.parts * 3).map { UInt8(($0 * 37 + n * 11) % 200 + 40) })
+            track.cues.suggest(CuePlace.Kind.allCases.map { CuePlace(kind: $0, time: Double($0.rawValue * 32 + n % 20)) })
+            if n % 9 == 0 { track.cues.set(6, at: 120) }
+            model.context.insert(track)
         }
         try? model.context.save()
         let stuck = DispatchWorkItem { print("FAIL crate-search is stuck"); fflush(stdout); _exit(1) }
@@ -512,6 +537,7 @@ enum Snapshot {
             capture(to: "\(dir)/crate-search-\(round + 1).png")
         }
         await step("shelf") { model.shelf = .unplayed }
+        await step("own cues") { model.shelf = .ownCues }
         await step("all") { model.shelf = .all }
         // The song that plays lights the window.
         if let song = model.tracks.first(where: { $0.fileExists }) {

@@ -110,11 +110,14 @@ public enum Guide {
         GuideTopic(id: "hotcues", title: "Hot Cues", symbol: "square.grid.4x3.fill", summary: "Places in a song to jump to, on the pads A to H. Set them here, then send them to rekordbox.", place: .crate, items: [
             GuideItem("See a song's cues", "flag", "Select a song in the Crate and open Hot Cues beside it. The waveform above the pads shows where each one is.", "Show Hot Cues", "⇧⌘C"),
             GuideItem("Set by the analysis", "wand.and.stars", "Every analysed song gets Start, Build-up, Drop, Breakdown, Drop 2 and Mix out, where it has them. Listen to them once: they are suggestions."),
+            GuideItem("What the letters mean", "character.book.closed", "A Start, B Build-up, C Drop, D Breakdown, E Drop 2, F Mix out. They are the same in every song. G and H are free for you."),
             GuideItem("Set your own", "hand.tap", "Play to the place and press an empty pad, or a key from 1 to 8. A pad with a cue plays from it."),
-            GuideItem("Move, name, delete", "arrow.left.and.right", "Drag a letter on the waveform, or move the open cue beat by beat. Type its name under the pads.", "Move Cue One Beat Later", "⌃⌘→"),
+            GuideItem("Snap to Beat", "metronome", "A cue you set or move goes exactly on the nearest beat, so it starts in time when you hit the pad. Switch it off for a place between two beats.", "Snap to Beat", "⌥⇧⌘S"),
+            GuideItem("Move, name, delete", "arrow.left.and.right", "Drag a letter on the waveform, or move the open cue beat by beat. Under the pads, choose a usual name or type your own.", "Move Cue One Beat Later", "⌃⌘→"),
             GuideItem("Outlined or filled", "a.square", "An outlined letter is Segue's suggestion. A filled one is yours, and no analysis changes it."),
-            GuideItem("Ask for suggestions again", "arrow.clockwise", "Suggest Cues looks at the song again and fills the pads you left free.", "Suggest Cues", "⌥⌘C"),
-            GuideItem("Export to rekordbox", "square.and.arrow.up", "Send one song, a folder, a playlist or the whole Crate at once. Segue writes one file and says what to press in rekordbox.", "Export to rekordbox…", "⌥⌘X"),
+            GuideItem("Start over", "arrow.uturn.backward", "Suggest Cues brings back what Segue suggested. It asks before it replaces a cue of yours. The curved arrow beside a name does it for one cue.", "Suggest Cues", "⌥⌘C"),
+            GuideItem("See cues in the list", "waveform", "Every song in the Crate shows a small waveform with its cues. In a small window, a flag marks the songs with your own. My cues above the list shows only those."),
+            GuideItem("Export to rekordbox", "square.and.arrow.up", "Press Export over the Crate, and send one song, a folder, a playlist or the whole Crate at once. Segue writes one file and says what to press in rekordbox.", "Export to rekordbox…", "⌥⌘X"),
             GuideItem("Keep what rekordbox has", "lock", "Save your library there with File > Export Collection in xml format and choose that file in the export. Its cues and ratings stay."),
         ]),
         GuideTopic(id: colors, title: "Keys and Colors", symbol: "paintpalette", summary: "In Segue a color always means a musical key. Songs with colors that look alike mix well.", place: nil, items: [

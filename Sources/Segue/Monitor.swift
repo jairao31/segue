@@ -643,8 +643,8 @@ enum WaveDrawing {
     }
 
     /// A hot cue: a line with the letter of its pad on top. Outlined when Segue suggested it, filled when the person set it.
-    static func flag(_ ctx: GraphicsContext, _ cue: HotCue, at x: CGFloat, height: CGFloat, key: CamelotKey?, ground: Color = StudioStyle.panel) {
-        let side: CGFloat = 16, color = CamelotColor.bar(key), left = min(max(0, x - side / 2), (ctx.clipBoundingRect.maxX) - side)
+    static func flag(_ ctx: GraphicsContext, _ cue: HotCue, at x: CGFloat, height: CGFloat, key: CamelotKey?, ground: Color = StudioStyle.panel, side: CGFloat = 16) {
+        let color = CamelotColor.bar(key), left = min(max(0, x - side / 2), (ctx.clipBoundingRect.maxX) - side)
         ctx.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: height)), with: .color(color))
         let box = Path(roundedRect: CGRect(x: left, y: 0, width: side, height: side).insetBy(dx: 0.75, dy: 0.75), cornerRadius: 4)
         ctx.fill(box, with: .color(cue.isMine ? color : ground))

@@ -36,6 +36,36 @@ struct HotCueTests {
         #expect(sheet[2]?.time == 46)
     }
 
+    @Test func suggestionsReplaceTheCuesOfThePersonOnlyWhenAskedTo() {
+        var sheet = CueSheet()
+        sheet.suggest(places)
+        sheet.move(2, to: 80); sheet.set(1, at: 23); sheet.set(7, at: 46)
+        #expect(sheet.ownInPlaceOfSuggestions.map(\.letter) == ["B", "C"])
+        var kept = sheet
+        kept.suggest(places, asked: true)
+        #expect(kept[2]?.time == 80 && kept[1]?.time == 23)
+        sheet.suggest(places, asked: true, replacing: true)
+        #expect(sheet[2] == HotCue(pad: 2, time: 46, name: "Drop", isMine: false))
+        #expect(sheet[1] == nil && sheet[7]?.time == 46 && sheet[7]?.isMine == true)
+    }
+
+    @Test func onePadGoesBackToItsSuggestion() {
+        var sheet = CueSheet()
+        sheet.suggest(places)
+        sheet.move(2, to: 80); sheet.move(5, to: 151)
+        sheet.reset(2, to: places[1])
+        #expect(sheet[2]?.time == 46 && sheet[2]?.isMine == false && sheet[5]?.time == 151)
+        sheet.reset(0, to: places[1])
+        #expect(sheet[0]?.time == 0.1)
+    }
+
+    @Test func aNewCueIsNamedAfterItsPad() {
+        var sheet = CueSheet()
+        sheet.set(1, at: 23); sheet.set(6, at: 40)
+        #expect(sheet.cues.map(\.name) == ["Build-up", "Cue G"])
+        #expect(Set(HotCue.pads.map(HotCue.usualName)).count == 8)
+    }
+
     @Test func aSuggestionBesideACueOfThePersonIsLeftOut() {
         var sheet = CueSheet()
         sheet.set(7, at: 46.05)
@@ -82,6 +112,24 @@ struct CuePlaceTests {
         func time(_ kind: CuePlace.Kind) -> Double { found.first { $0.kind == kind }?.time ?? -1 }
         #expect(abs(time(.drop) - 32) < 0.06 && abs(time(.breakdown) - 64) < 0.06 && abs(time(.secondDrop) - 80) < 0.06, "\(found)")
         #expect(time(.start) < 2.1 && time(.buildUp) < time(.drop) && time(.mixOut) > time(.secondDrop))
+    }
+
+    /// The low, middle and high level of each beat. Loud beats have a kick, soft ones only a bass.
+    private func places(_ parts: [(beats: Int, level: [Double])]) -> [CuePlace.Kind: Int] {
+        let beats = parts.flatMap { Array(repeating: $0.level, count: $0.beats) }
+        func mean(_ a: Int, _ b: Int) -> [Double] {
+            let part = beats[max(0, a)..<max(max(0, a) + 1, min(beats.count, b))]
+            return (0..<3).map { band in part.reduce(0) { $0 + $1[band] } / Double(part.count) }
+        }
+        return Dictionary(uniqueKeysWithValues: CuePlace.find(count: beats.count, line: 0, novelty: beats.map { _ in 1 }, mean: mean).map { ($0.kind, $0.beat) })
+    }
+
+    @Test func aBassThatComesInEarlyIsNotTheDrop() {
+        // Seen in a real song: a soft bass from the ninth bar, the kick eight bars later, and the biggest jump near the end.
+        let quiet = [0.7, 3, 0.2], bass = [3.4, 3.3, 1.4], full = [4.5, 3.3, 2.5]
+        let found = places([(32, quiet), (32, bass), (192, full), (96, bass), (32, quiet), (96, full), (32, quiet)])
+        #expect(found[.drop] == 64, "\(found)")
+        #expect(found[.secondDrop] == 384, "\(found)")
     }
 
     @Test func eachKindHasItsOwnPad() {

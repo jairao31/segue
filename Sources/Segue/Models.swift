@@ -109,6 +109,8 @@ nonisolated final class Track {
     var markers: [Double] = []
     /// The hot cues, as `CueSheet` writes them. Nil until the first one is set or suggested.
     var cueData: Data?
+    /// The waveform for the list, as `SmallWave` writes it. Nil until the song is analysed.
+    var smallWave: Data?
     var codec: String = ""
     var bitrate: Int = 0
     var analysisVersion: Int = 0
@@ -157,6 +159,9 @@ nonisolated final class Track {
         get { cueData.flatMap(CueSheet.init(data:)) ?? CueSheet(marks: markers) }
         set { cueData = newValue.data; markers = [] }
     }
+    /// Quick enough for a filter over thousands of songs: it looks at the saved bytes and decodes nothing.
+    var hasOwnCues: Bool { cueData.map { $0.range(of: Self.ownMark) != nil } ?? !markers.isEmpty }
+    private static let ownMark = Data("\"isMine\":true".utf8)
     var fileURL: URL { URL(fileURLWithPath: path) }
     var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
 
@@ -360,8 +365,10 @@ final class AppModel {
     var rekordboxDone: Rekordbox.Done?
     /// The self-test looks at this instead of opening rekordbox.
     @ObservationIgnored var openRekordbox: () -> Void = { Rekordbox.open() }
-    /// The cues before the last one was deleted, for Undo.
-    var cuesBefore: (song: UUID, letter: String, sheet: CueSheet)?
+    /// The cues before one was deleted or suggestions came back, for Undo, and what happened in words.
+    var cuesBefore: (song: UUID, change: String, sheet: CueSheet)?
+    /// Suggest Cues found cues the person set on the pads A to F, and asks what to do with them.
+    var cueQuestion: CueQuestion?
     /// The folders beside the Crate's songs (FolderColumn.swift). Without room for them, a menu above the list has them.
     var showsCrateFolders = true
     var lacksFolderRoom = false

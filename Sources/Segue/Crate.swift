@@ -315,7 +315,7 @@ extension AppModel {
 
 extension AppModel {
     /// Bumps when the analysis learns something new. Tracks with an older number are looked at once more.
-    static let analysisVersion = 5
+    static let analysisVersion = 6
 
     /// Tracks that nobody has looked at yet, then the ones an older version of Segue analysed.
     var pendingTracks: [Track] {
@@ -423,6 +423,7 @@ extension AppModel {
             cues.suggest(places)
             if cues != track.cues { track.cues = cues }
         }
+        if let wave = result.wave { track.smallWave = wave }
         guard !track.locked else { return }
         // A key is replaced when it is missing, when asked, or when an older Segue worked it out. One that was typed
         // or came with the file counts as sure (1), and stays.
@@ -452,8 +453,9 @@ extension AppModel {
         return await Task.detached(priority: .utility) {
             var found = AudioAnalysis.analyse(samples)
             // Places in a part of a song would be counted from the wrong start.
-            if start == 0, duration <= length, let tempo = bpm ?? found.bpm {
-                found.places = TrackStructure.find(samples, rate: AudioAnalysis.sampleRate, bpm: tempo)?.places ?? []
+            if start == 0, duration <= length {
+                if let tempo = bpm ?? found.bpm { found.places = TrackStructure.find(samples, rate: AudioAnalysis.sampleRate, bpm: tempo)?.places ?? [] }
+                found.wave = SmallWave.make(samples, rate: AudioAnalysis.sampleRate)
             }
             return found
         }.value

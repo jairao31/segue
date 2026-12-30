@@ -1781,7 +1781,7 @@ enum SelfTest {
         model.player.toggle()
         model.cuePad = 1
         model.deleteCue()
-        check("a cue can be deleted", song.cues[1] == nil && model.cuesBefore?.letter == "B")
+        check("a cue can be deleted", song.cues[1] == nil && model.cuesBefore?.change == "Cue B deleted")
         model.goTo(20.2, in: song)
         model.press(pad: 1, of: song)
         check("an empty pad takes the place of the song, on the nearest beat", abs(time(1) - 20) < 0.05 && song.cues[1]?.isMine == true, "\(time(1))")
@@ -1793,6 +1793,31 @@ enum SelfTest {
         model.snapsCues = snaps
         model.moveCue(2, in: song, to: 40.1)
         model.renameCue(2, in: song, to: "Big drop")
+
+        // S-107 bring back what Segue suggested
+        await model.suggestCues(for: song)
+        check("Suggest Cues asks before it replaces cues of the person", model.cueQuestion?.letters == ["B", "C"] && song.cues[2]?.name == "Big drop" && time(1) == 20.2)
+        if let question = model.cueQuestion {
+            model.cueQuestion = nil
+            model.bringBackCues(question.places, for: song, replacing: true)
+        }
+        check("Replace puts A to F back and leaves G and H", abs(time(2) - 32) < 0.05 && song.cues[2]?.isMine == false && song.cues[2]?.name == "Drop" && time(6) == 12 && song.cues[6]?.isMine == true)
+        model.undoCueChange()
+        check("Undo brings the person's cues back", abs(time(2) - 40) < 0.05 && song.cues[2]?.name == "Big drop" && time(1) == 20.2)
+        let changed = song.cues
+        check("a changed cue knows its suggestion", model.suggestion(for: 2, of: song).map { abs($0.time - 32) < 0.05 } == true && model.suggestion(for: 0, of: song) == nil && model.suggestion(for: 6, of: song) == nil)
+        model.useSuggestion(for: 2, of: song)
+        check("one cue goes back to its suggestion", abs(time(2) - 32) < 0.05 && song.cues[2]?.isMine == false && time(1) == 20.2)
+        song.cues = changed
+        check("My cues shows songs with a cue of the person", Shelf.ownCues.includes(song, model: model) && song.hasOwnCues == song.cues.cues.contains(where: \.isMine))
+        let plain = Track(TrackInfo(path: file.path + "-plain", title: "Plain", durationSeconds: 100))
+        plain.cues.suggest([CuePlace(kind: .drop, time: 30)])
+        check("and none with only suggestions", !plain.hasOwnCues)
+        plain.markers = [3]; plain.cueData = nil
+        check("a mark from before counts as one", plain.hasOwnCues)
+        model.beginRekordboxExport(fromList: true)
+        check("Export over the list starts with what the list shows", model.rekordboxScope == (model.crateFolder == nil ? .crate : .folder))
+        model.showsRekordboxExport = false
 
         // S-106 export to rekordbox
         let folder = URL(fileURLWithPath: "/tmp/Segue-rekordbox"), opener = model.openRekordbox
@@ -1835,10 +1860,15 @@ enum SelfTest {
 
         // S-105 every analysis sets the cues, and never touches the person's own
         let saved = model.analyseFile
-        model.analyseFile = { _, _ in AudioAnalysis.Result(bpm: 120, key: CamelotKey("8A"), keyConfidence: 0.9, energy: 5, places: [CuePlace(kind: .start, time: 1), CuePlace(kind: .drop, time: 33), CuePlace(kind: .mixOut, time: 100)]) }
+        model.analyseFile = { _, _ in
+            var found = AudioAnalysis.Result(bpm: 120, key: CamelotKey("8A"), keyConfidence: 0.9, energy: 5, places: [CuePlace(kind: .start, time: 1), CuePlace(kind: .drop, time: 33), CuePlace(kind: .mixOut, time: 100)])
+            found.wave = Data(repeating: 90, count: SmallWave.parts * 3)
+            return found
+        }
         model.cuePad = 3
         model.deleteCue()
         await model.analyse([song], force: true)
+        check("the analysis keeps the small waveform for the list", song.smallWave?.count == SmallWave.parts * 3)
         check("analysing again brings new suggestions", time(0) == 1 && time(5) == 100 && song.cues[4] == nil)
         check("and keeps the cues someone set, moved or named", abs(time(2) - 40) < 0.05 && song.cues[2]?.name == "Big drop" && time(1) == 20.2 && time(6) == 12)
         check("a suggestion that was deleted stays away", song.cues[3] == nil)

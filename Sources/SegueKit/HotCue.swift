@@ -15,6 +15,13 @@ public struct HotCue: Codable, Equatable, Sendable, Identifiable {
     public static let pads = 0..<8
     public static func letter(_ pad: Int) -> String { String(UnicodeScalar(UInt8(65 + min(max(pad, 0), 25)))) }
 
+    /// What a pad is for. Nil for G and H, which are free.
+    public static func job(_ pad: Int) -> CuePlace.Kind? { CuePlace.Kind(rawValue: pad) }
+    /// The name of a new cue on a pad.
+    public static func usualName(_ pad: Int) -> String { job(pad)?.name ?? "Cue \(letter(pad))" }
+    /// Names for the free pads.
+    public static let moreNames = ["Vocal", "Hook", "Loop", "Drums only"]
+
     public init(pad: Int, time: Double, name: String, isMine: Bool) {
         self.pad = pad; self.time = time; self.name = name; self.isMine = isMine
     }
@@ -50,7 +57,7 @@ public struct CueSheet: Codable, Equatable, Sendable {
     /// Puts a cue on a pad. The one that was there makes room.
     public mutating func set(_ pad: Int, at time: Double, name: String? = nil) {
         guard HotCue.pads.contains(pad), time.isFinite else { return }
-        put(HotCue(pad: pad, time: max(0, time), name: name ?? self[pad]?.name ?? "Cue \(HotCue.letter(pad))", isMine: true))
+        put(HotCue(pad: pad, time: max(0, time), name: name ?? self[pad]?.name ?? HotCue.usualName(pad), isMine: true))
         refused.remove(pad)
     }
 
@@ -76,15 +83,26 @@ public struct CueSheet: Codable, Equatable, Sendable {
     }
 
     /// Takes new suggestions. Cues of a person stay, and so do pads they emptied, unless they asked with Suggest Cues.
-    public mutating func suggest(_ places: [CuePlace], asked: Bool = false) {
-        if asked { refused = [] }
-        cues.removeAll { !$0.isMine }
+    /// `replacing` also puts their own cues on the pads A to F back to the suggestions. Only a person may ask for that.
+    public mutating func suggest(_ places: [CuePlace], asked: Bool = false, replacing: Bool = false) {
+        if asked || replacing { refused = [] }
+        cues.removeAll { !$0.isMine || (replacing && HotCue.job($0.pad) != nil) }
         for place in places where self[place.kind.pad] == nil && !refused.contains(place.kind.pad) {
             // The person has a cue here already, on another pad.
-            guard !cues.contains(where: { $0.isMine && abs($0.time - place.time) < 0.1 }) else { continue }
+            guard replacing || !cues.contains(where: { $0.isMine && abs($0.time - place.time) < 0.1 }) else { continue }
             put(HotCue(pad: place.kind.pad, time: place.time, name: place.kind.name, isMine: false))
         }
     }
+
+    /// Puts one pad back to what Segue suggests.
+    public mutating func reset(_ pad: Int, to place: CuePlace) {
+        guard place.kind.pad == pad else { return }
+        put(HotCue(pad: pad, time: place.time, name: place.kind.name, isMine: false))
+        refused.remove(pad)
+    }
+
+    /// The person's own cues on pads that have a job, in place of a suggestion.
+    public var ownInPlaceOfSuggestions: [HotCue] { cues.filter { $0.isMine && HotCue.job($0.pad) != nil } }
 
     /// Takes out cues after the end of a song that got another file.
     public mutating func cut(at end: Double) { cues.removeAll { $0.time >= end } }

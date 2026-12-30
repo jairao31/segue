@@ -161,7 +161,9 @@ struct SegueApp: App {
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .control]).disabled(model.cueSong == nil || model.cuePad == nil)
                 Button("Delete Cue") { model.deleteCue() }
                     .keyboardShortcut("d", modifiers: [.command, .control, .option]).disabled(model.cueSong == nil || model.cuePad == nil)
-                Button("Undo Delete Cue") { model.undoDeleteCue() }
+                Button("Use Segue's Suggestion") { if let track = model.cueSong, let pad = model.cuePad { model.useSuggestion(for: pad, of: track) } }
+                    .keyboardShortcut("u", modifiers: [.command, .control, .option]).disabled(model.cueSong.flatMap { song in model.cuePad.flatMap { model.suggestion(for: $0, of: song) } } == nil)
+                Button("Undo Cue Change") { model.undoCueChange() }
                     .keyboardShortcut("z", modifiers: [.command, .control]).disabled(model.cuesBefore == nil)
                 Divider()
                 // The keys 1 to 8 press them too (PadKeys). As shortcuts here they would be lost in every field of the app.

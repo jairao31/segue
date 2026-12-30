@@ -65,24 +65,49 @@ extension AppModel {
 
     func deleteCue() {
         guard let track = cueSong, let pad = cuePad, track.cues[pad] != nil else { return }
-        cuesBefore = (track.uuid, HotCue.letter(pad), track.cues)
+        cuesBefore = (track.uuid, "Cue \(HotCue.letter(pad)) deleted", track.cues)
         change(track) { $0.remove(pad) }
         cuePad = nil
     }
 
-    func undoDeleteCue() {
+    func undoCueChange() {
         guard let before = cuesBefore, let track = track(before.song) else { return }
         change(track) { $0 = before.sheet }
         cuesBefore = nil
     }
 
     /// The Suggest Cues command: fills the empty pads again, also ones whose suggestion was deleted.
+    /// When the person has cues of their own on the pads A to F, it asks whether those go back to the suggestions too.
     func suggestCues(for track: Track) async {
         guard let structure = await waves.envelope(for: track)?.structure, !structure.places.isEmpty else {
             return notice(track.bpmValue == nil ? "Cues need a BPM. Analyse the track first" : "No clear places found in this song")
         }
-        change(track) { $0.suggest(structure.places, asked: true) }
-        cuesBefore = nil
+        let own = track.cues.ownInPlaceOfSuggestions
+        if own.isEmpty { bringBackCues(structure.places, for: track, replacing: false) }
+        else { cueQuestion = CueQuestion(song: track.uuid, letters: own.map(\.letter), places: structure.places) }
+    }
+
+    func bringBackCues(_ places: [CuePlace], for track: Track, replacing: Bool) {
+        let before = track.cues
+        change(track) { $0.suggest(places, asked: true, replacing: replacing) }
+        cuePad = nil
+        cuesBefore = before == track.cues ? nil : (track.uuid, "Suggested cues are back", before)
+        if cuesBefore == nil { notice("Every suggestion is there already") }
+    }
+
+    /// What Segue suggests for a pad that has something else now. Nil when it has nothing for it.
+    func suggestion(for pad: Int, of track: Track) -> CuePlace? {
+        track.cues[pad]?.isMine == false ? nil : waves.known(track)?.structure?.places.first { $0.kind.pad == pad }
+    }
+
+    /// Puts one pad back to Segue's suggestion.
+    func useSuggestion(for pad: Int, of track: Track) {
+        guard let place = suggestion(for: pad, of: track) else { return }
+        let before = track.cues
+        change(track) { $0.reset(pad, to: place) }
+        goTo(place.time, in: track)
+        cuePad = nil
+        cuesBefore = (track.uuid, "\(HotCue.letter(pad)) is Segue's suggestion again", before)
     }
 
     func showHotCues() {
@@ -96,6 +121,18 @@ extension AppModel {
         edit(&sheet)
         if sheet != track.cues { track.cues = sheet }
         if saves { saveChanges() }
+    }
+}
+
+/// Suggest Cues met cues the person set.
+struct CueQuestion {
+    let song: UUID
+    let letters: [String]
+    let places: [CuePlace]
+
+    var title: String { letters.count == 1 ? "Replace Your Cue \(letters[0]) Too?" : "Replace Your \(letters.count) Cues Too?" }
+    var message: String {
+        "You set \(letters.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))) yourself. Replace puts the pads A to F back to what Segue suggests. G and H stay as they are. You can undo it."
     }
 }
 

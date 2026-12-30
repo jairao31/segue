@@ -1268,6 +1268,26 @@ UX:
 - Access: ⌥⌘X, Return exports, Escape cancels
 Status: done
 
+### S-107 Understand the pads, start over, and see cues in the list
+As the user, I see what each pad is for, bring back Segue's cues after I spoiled them, and see in the Crate which songs have cues.
+Screens: hot-cues, hot-cues-empty, hot-cues-ask, crate-cues, crate-cues-panel, crate-own-cues
+Depends: S-104, S-105, S-106
+Acceptance:
+- [snap] A list at the end of the Hot Cues tab says what A to H are for. An empty pad has the name of its job.
+- [snap] The name of a cue is a field with a menu of usual names. Any other name can be typed.
+- [self] Suggest Cues asks before it replaces cues of the person on A to F. G and H stay. Undo brings everything back. One cue can go back by itself.
+- [snap] Export stands over the Crate's list. [self] It starts with the open folder, or the whole Crate, not with the selected song.
+- [snap] Every row of the Crate has a small waveform with its cues. In a narrow list the Time column makes room, and in a small window a flag marks songs with cues of the person.
+- [self] The filter My cues shows songs with a cue the person set, moved or named.
+- [unit] The first drop is found in songs that are in full swing long before their biggest jump.
+UX:
+- Flow: Suggest Cues -> Keep Mine or Replace -> "Suggested cues are back" with Undo
+- Surface: a question (it can replace someone's work), a menu in the field, a column in the list
+- States: no cues of your own "No Cues of Yours Yet"; a song that is not analysed has a flat line
+- Words: "What each pad is for", "Yours", "Use Segue's Suggestion", "My cues", "Export"
+- Access: ⌥⌘C, ⌃⌥⌘U for one cue, ⌃⌘Z undoes
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

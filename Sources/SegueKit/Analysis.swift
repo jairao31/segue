@@ -18,6 +18,8 @@ public enum AudioAnalysis {
         public var earlierBPM: Double?
         /// Where hot cues could go. Nil when nobody looked, as in a recorded set. Empty when the song has no clear places.
         public var places: [CuePlace]?
+        /// The waveform for lists. Nil when only a part of the song was heard.
+        public var wave: Data?
 
         public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0, energy: Int? = nil, earlierBPM: Double? = nil,
                     places: [CuePlace]? = nil) {
