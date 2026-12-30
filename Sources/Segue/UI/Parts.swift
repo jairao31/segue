@@ -49,7 +49,7 @@ struct Chip: View {
     }
 }
 
-/// Energy from 1 to 10 as a small bar with its number.
+/// Energy from 1 to 10 as a small upright bar with its number. It is narrow, so that names get the room.
 struct EnergyMeter: View {
     let value: Int
     /// The bar takes the color of the song's key.
@@ -58,10 +58,10 @@ struct EnergyMeter: View {
     var body: some View {
         if value > 0 {
             HStack(spacing: Space.sm) {
-                Capsule().fill(Light.raised).frame(width: 40, height: 4)
-                    .overlay(alignment: .leading) {
+                Capsule().fill(Light.raised).frame(width: 4, height: 28)
+                    .overlay(alignment: .bottom) {
                         Capsule().fill(CamelotColor.bar(key))
-                            .frame(width: 40 * CGFloat(min(10, value)) / 10, height: 4)
+                            .frame(width: 4, height: 28 * CGFloat(min(10, value)) / 10)
                     }
                 Text("\(value)").monospacedDigit().foregroundStyle(.secondary)
             }

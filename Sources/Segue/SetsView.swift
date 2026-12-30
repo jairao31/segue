@@ -225,7 +225,7 @@ private struct SetRow: View {
                     if !track.artist.isEmpty { Text(track.artist).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer()
-                EnergyMeter(value: track.energy, key: track.key).frame(width: 72, alignment: .leading)
+                EnergyMeter(value: track.energy, key: track.key).frame(width: 40, alignment: .leading)
                 KeyBadge(key: track.key, unsure: track.keyIsUnsure).frame(width: 104, alignment: .leading)
                 Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...2))) } ?? "–")
                     .monospacedDigit().frame(width: 64, alignment: .trailing)

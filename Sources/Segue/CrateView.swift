@@ -36,7 +36,7 @@ struct CrateView: View {
     @State private var hasPreviewRoom = true
     /// With the preview in a list that is only just wide enough, the names need the room of the Time column.
     @State private var hasTimeRoom = true
-    private static let previewRoom: CGFloat = 640, everyColumn: CGFloat = 740
+    private static let previewRoom: CGFloat = 640, everyColumn: CGFloat = 780
     private var selection: Binding<Set<PersistentIdentifier>> {
         Binding(get: {
             if let id = model.selectedTrack?.persistentModelID { return [id] }
@@ -272,7 +272,7 @@ struct CrateView: View {
                 TableColumn("Hot Cues") { track in
                     CuePreview(wave: track.smallWave, cues: track.cues.cues, seconds: track.durationSeconds, key: track.key).equatable()
                 }
-                .width(min: 140, ideal: hasTimeRoom ? 180 : 140, max: hasTimeRoom ? 320 : 140).customizationID("cues")
+                .width(hasTimeRoom ? 196 : 140).customizationID("cues") // One width, so that all other room goes to the names.
             }
             // The artist is under the title. This column is for sorting: right-click the header to show it.
             TableColumn("Artist", value: \.artist) { track in
@@ -286,22 +286,22 @@ struct CrateView: View {
                     KeyBadge(key: track.key, unsure: track.keyIsUnsure)
                 }
             }
-            .width(min: 100, ideal: 108, max: 124).customizationID("key")
+            .width(min: 100, ideal: 104, max: 108).customizationID("key")
             TableColumn("BPM", value: \.bpm) { track in
                 Text(track.bpmValue.map { $0.formatted(.number.precision(.fractionLength(0...2))) }
                      ?? (model.analysingIDs.contains(track.uuid) ? "…" : "–"))
                     .monospacedDigit()
             }
-            .width(min: 56, ideal: 60, max: 72).customizationID("bpm")
+            .width(min: 52, ideal: 52, max: 56).customizationID("bpm")
             TableColumn("Energy", value: \.energy) { EnergyMeter(value: $0.energy, key: $0.key) }
-                .width(min: 72, ideal: 76, max: 88).customizationID("energy")
+                .width(min: 48, ideal: 48, max: 52).customizationID("energy")
             if hasTimeRoom {
                 TableColumn("Time", value: \.durationSeconds) { track in
                     Text(Duration.seconds(track.durationSeconds).formatted(.time(pattern: .minuteSecond)))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
-                .width(min: 48, ideal: 52, max: 64).customizationID("time")
+                .width(min: 44, ideal: 44, max: 48).customizationID("time")
             }
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
