@@ -16,13 +16,17 @@ public enum AudioAnalysis {
         /// What Segue would have answered before it measured tempo against rekordbox. It tells an old automatic
         /// tempo from one that came from somewhere else.
         public var earlierBPM: Double?
+        /// Where hot cues could go. Nil when nobody looked, as in a recorded set. Empty when the song has no clear places.
+        public var places: [CuePlace]?
 
-        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0, energy: Int? = nil, earlierBPM: Double? = nil) {
+        public init(bpm: Double? = nil, key: CamelotKey? = nil, keyConfidence: Double = 0, energy: Int? = nil, earlierBPM: Double? = nil,
+                    places: [CuePlace]? = nil) {
             self.bpm = bpm
             self.key = key
             self.keyConfidence = keyConfidence
             self.energy = energy
             self.earlierBPM = earlierBPM
+            self.places = places
         }
     }
 
@@ -42,6 +46,16 @@ public enum AudioAnalysis {
         let key = KeyFinder.estimate(samples)
         return Result(bpm: tempo, key: key?.key, keyConfidence: key?.confidence ?? 0,
                       energy: Energy.estimate(part, bpm: tempo), earlierBPM: Tempo.earlier(onsets.all))
+    }
+
+    /// The same sound at `sampleRate`, so a beat is found at the same place whatever the rate of the file is.
+    public static func resample(_ samples: [Float], from rate: Double) -> [Float] {
+        guard abs(rate - sampleRate) > 1, rate > 0, samples.count > 1 else { return samples }
+        let step = rate / sampleRate
+        return (0..<Int(Double(samples.count - 1) / step)).map { i in
+            let place = Double(i) * step, k = Int(place), part = Float(place - Double(k))
+            return samples[k] * (1 - part) + samples[k + 1] * part
+        }
     }
 
     static func middle(_ samples: [Float], seconds: Double) -> [Float] {

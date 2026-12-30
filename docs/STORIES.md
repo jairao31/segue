@@ -1219,6 +1219,37 @@ UX:
 - Access: ⌘6 and ⌘? open it, ⌥⌘/ shows the shortcuts
 Status: done
 
+### S-104 Set hot cues
+As the user, I put up to eight hot cues in a song, on the pads A to H, like on the controller.
+Screens: hot-cues, hot-cues-empty
+Depends: S-031
+Acceptance:
+- [snap] Hot Cues is the third tab beside Mixes Well and Bold Moves. It shows the song up close and as a whole, eight pads, and the open cue with its name.
+- [self] An empty pad takes the place of the song, on the nearest beat. A pad with a cue plays from it. So do the keys 1 to 8, but a field gets its numbers.
+- [self] A cue can be dragged by its letter, moved a beat at a time, named, and deleted with Undo.
+- [self] Marks from before are cues now.
+- [snap] The player and the decks show the cues with their letters, in the key's color.
+UX:
+- Flow: Crate -> song -> Hot Cues -> play or click the waveform -> pad. The pad opens the cue for its name and place
+- Surface: a tab in the panel that is there (it is about the selected song)
+- States: no cues "Set here" on each pad; while Segue looks "Looking for good places…"; deleted "Cue C deleted" with Undo
+- Words: "Hot Cues", "Snap to Beat", "Suggest Cues", "Suggested by Segue", "Set by you"
+- Access: Cues menu, ⇧⌘C opens the tab, ⌃⌘← and → move the cue
+Status: done
+
+### S-105 Get hot cues with every analysis
+As the user, I download a song and find its cues set when it is analysed.
+Screens: hot-cues
+Depends: S-104
+Acceptance:
+- [self] The first analysis and every later one set Start, Build-up, Drop, Breakdown, Drop 2 and Mix out, always on the same pads. A pad stays empty when the song has no such place.
+- [self] It never changes a cue the person set, moved or named. A deleted suggestion stays away until Suggest Cues.
+- [unit] The beat and the first beat of the bar are found by weights learned from rekordbox's own beats.
+UX:
+- Flow: none; Analyse Again and Analyse All Tracks Again do it too
+- States: outlined letter for a suggestion, filled for the person's own
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

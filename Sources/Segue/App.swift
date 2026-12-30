@@ -145,6 +145,28 @@ struct SegueApp: App {
                 Button("Generate Set…") { model.sidebar = .sets; model.showsGenerator = true }.keyboardShortcut("g", modifiers: [.command,.option])
                 Button("Add Multiple Links…") { model.sidebar = .home; model.showsBatch = true }.keyboardShortcut("b", modifiers: [.command,.shift])
             }
+            CommandMenu("Cues") {
+                Button("Show Hot Cues") { model.showHotCues() }
+                    .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(!model.hasTracks)
+                Button("Suggest Cues") { if let t = model.selectedTrack { model.showHotCues(); Task { await model.suggestCues(for: t) } } }
+                    .keyboardShortcut("c", modifiers: [.command, .option]).disabled(model.selectedTrack == nil)
+                Toggle("Snap to Beat", isOn: Bindable(model).snapsCues)
+                    .keyboardShortcut("s", modifiers: [.command, .option, .shift])
+                Divider()
+                Button("Move Cue One Beat Earlier") { model.nudgeCue(-1) }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .control]).disabled(model.cueSong == nil || model.cuePad == nil)
+                Button("Move Cue One Beat Later") { model.nudgeCue(1) }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .control]).disabled(model.cueSong == nil || model.cuePad == nil)
+                Button("Delete Cue") { model.deleteCue() }
+                    .keyboardShortcut("d", modifiers: [.command, .control, .option]).disabled(model.cueSong == nil || model.cuePad == nil)
+                Button("Undo Delete Cue") { model.undoDeleteCue() }
+                    .keyboardShortcut("z", modifiers: [.command, .control]).disabled(model.cuesBefore == nil)
+                Divider()
+                // The keys 1 to 8 press them too (PadKeys). As shortcuts here they would be lost in every field of the app.
+                ForEach(HotCue.pads, id: \.self) { pad in
+                    Button("Pad \(HotCue.letter(pad))") { if let track = model.cueSong { model.press(pad: pad, of: track) } }.disabled(model.cueSong == nil)
+                }
+            }
             CommandGroup(after: .pasteboard) {
                 Button("Search Crate") { model.sidebar = .crate; Task { model.crateSearchRequest += 1 } }
                     .keyboardShortcut("f").disabled(!model.hasTracks)

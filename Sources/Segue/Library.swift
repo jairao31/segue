@@ -104,7 +104,7 @@ extension AppModel {
             saved.durationSeconds = info.durationSeconds
             saved.codec = info.codec
             saved.bitrate = info.bitrate
-            saved.markers = saved.markers.filter { $0 < Double(info.durationSeconds) }
+            saved.cues.cut(at: Double(info.durationSeconds))
             if !saved.locked {
                 saved.keyCode = info.key?.code ?? ""
                 saved.keyConfidence = nil

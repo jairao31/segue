@@ -430,16 +430,13 @@ private struct TitleCell: View {
 
 /// Beside the Crate: what mixes with the selected track, the key wheel, and the practice pair.
 struct MixFinderPanel: View {
-    enum Tab: String, CaseIterable { case safe = "Mixes Well", bold = "Bold Moves" }
-
     @Environment(AppModel.self) private var model
     @Query(sort: \Track.title) private var tracks: [Track]
     @Query(sort: \GoodMix.createdAt, order: .reverse) private var mixes: [GoodMix]
-    @AppStorage("mixFinder.tab") private var tab = Tab.safe
     @AppStorage("mixFinder.wheelOpen") private var wheelOpen = true
 
     var body: some View {
-        let selected = model.selectedTrack
+        let selected = model.selectedTrack, tab = model.finderTab
         let found = selected.map { $0.key == nil ? [] : model.suggestions(for: $0, in: tracks, includeAdvanced: true) } ?? []
         let safe = found.filter { $0.move.isCompatible }
         let bold = found.filter { !$0.move.isCompatible }
@@ -449,7 +446,7 @@ struct MixFinderPanel: View {
                 VStack(alignment: .leading, spacing: Space.lg) {
                     header(selected)
                     headerActions(selected)
-                    if selected.key != nil { tabs(safe: safe.count, bold: bold.count) }
+                    tabs(safe: safe.count, bold: bold.count, cues: selected.cues.cues.count)
                 }
                 .padding(Space.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -457,7 +454,10 @@ struct MixFinderPanel: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.lg) {
-                    if let selected {
+                    if let selected, tab == .cues {
+                        if !selected.fileExists { Button("File missing · Relink…") { model.relink(selected) } }
+                        HotCuesView(track: selected)
+                    } else if let selected {
                         notices(selected)
                         saved(selected)
                         suggestions(for: selected, shown: tab == .safe ? safe : bold)
@@ -474,6 +474,7 @@ struct MixFinderPanel: View {
                                                description: Text("Select a track to see what mixes with it."))
                             .frame(maxWidth: .infinity)
                     }
+                    if selected == nil || tab != .cues {
                     Divider()
                     DisclosureGroup("Key Wheel", isExpanded: $wheelOpen) {
                         CamelotWheel(base: model.wheelKey ?? selected?.key, chosen: model.wheelKey) { model.chooseWheelKey($0) }
@@ -485,6 +486,7 @@ struct MixFinderPanel: View {
                     .font(.headline)
                     Divider()
                     PracticeCorner()
+                    }
                 }
                 .padding(Space.lg)
             }
@@ -574,8 +576,8 @@ struct MixFinderPanel: View {
         }
     }
 
-    private func tabs(safe: Int, bold: Int) -> some View {
-        Segments(title: "Show", selection: $tab, options: [(.safe, "Mixes Well (\(safe))"), (.bold, "Bold Moves (\(bold))")], fills: true)
+    private func tabs(safe: Int, bold: Int, cues: Int) -> some View {
+        Segments(title: "Show", selection: Bindable(model).finderTab, options: [(.safe, "Mixes Well (\(safe))"), (.bold, "Bold Moves (\(bold))"), (.cues, "Hot Cues (\(cues))")], fills: true)
     }
 
     @ViewBuilder
@@ -601,7 +603,7 @@ struct MixFinderPanel: View {
         } else {
             let matches = shown.prefix(40)
             HStack(spacing: Space.md) {
-                Text(tab == .safe ? "Same key, or one step on the wheel. Easy to blend."
+                Text(model.finderTab == .safe ? "Same key, or one step on the wheel. Easy to blend."
                                   : "Changes the mood. Try these by ear.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

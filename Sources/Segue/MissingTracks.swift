@@ -119,6 +119,7 @@ extension Track {
         new.collection = collection
         new.lastPlayed = lastPlayed
         new.markers = markers
+        new.cueData = cueData
         new.codec = codec
         new.bitrate = bitrate
         new.analysisVersion = analysisVersion
@@ -126,7 +127,7 @@ extension Track {
     }
 
     /// How many properties `copy` takes over, with the path.
-    static let copiedProperties = 27
+    static let copiedProperties = 28
 }
 
 /// The line over the Crate's list: how many songs are missing, or that they were removed.

@@ -84,7 +84,7 @@ nonisolated struct Envelope: Sendable {
         result.strong = most[Int(Double(most.count - 1) * 0.98)]
         result.fullestBand = stride(from: 0, to: result.moments.count, by: second).map { result.average($0..<min(result.moments.count, $0 + second)).max() }.max() ?? 0
         result.rms = sqrt(sum / Double(max(1,count)))
-        if wantsBeats, let bpm { result.structure = TrackStructure.find(mono, rate: rate / Double(step), bpm: bpm) }
+        if wantsBeats, let bpm { result.structure = TrackStructure.find(AudioAnalysis.resample(mono, from: rate / Double(step)), rate: AudioAnalysis.sampleRate, bpm: bpm) }
         result.findHits()
         return result
     }
@@ -100,6 +100,9 @@ nonisolated struct Envelope: Sendable {
         let stamp = try? t.fileURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         return "\(t.path)|\(stamp?.timeIntervalSince1970 ?? 0)|\(t.bpm)"
     }
+
+    /// What is known already, without reading the file.
+    func known(_ t: Track) -> Envelope? { cache[key(t)] }
 
     func envelope(for t: Track) async -> Envelope? {
         let key = key(t), url = t.fileURL, bpm = t.bpmValue
@@ -337,7 +340,7 @@ struct LoopMenu<Name: View>: View {
     }
 }
 
-/// Cue marks and levels of the song that plays.
+/// The hot cues and levels of the song that plays.
 private struct CueMenu: View {
     @Environment(AppModel.self) private var model
 
@@ -345,18 +348,20 @@ private struct CueMenu: View {
         let p = model.player
         Menu {
             if let track = p.track {
+                let sheet = track.cues
+                ForEach(sheet.cues) { cue in
+                    Button("\(cue.letter) · \(cue.name) · \(StatusText.duration(Int(cue.time)))") { p.seek(cue.time) }
+                }
+                if !sheet.cues.isEmpty { Divider() }
+                Button("Set Cue Here") { if let pad = sheet.freePad { model.setCue(pad, in: track, at: p.time) } }.disabled(sheet.freePad == nil)
+                Button("Show Hot Cues") { model.showPlayingInCrate(); model.showHotCues() }
                 if let wave = p.wave {
+                    Divider()
                     Text(String(format: "Peak %.1f dBFS · RMS %.1f dBFS", 20 * log10(max(0.00001, Double(wave.peak))), 20 * log10(max(0.00001, wave.rms))))
                     if wave.peak >= 1 { Text("Full-scale peaks · Check for clipping") }
-                    Divider()
                 }
-                Button("Mark here") { track.markers.append(p.time); track.markers.sort(); model.saveChanges() }
-                ForEach(track.markers.indices, id: \.self) { i in
-                    Button("Cue \(i + 1) · \(StatusText.duration(Int(track.markers[i])))") { p.seek(track.markers[i]) }
-                }
-                Button("Clear markers", role: .destructive) { track.markers = []; model.saveChanges() }
             }
-        } label: { Image(systemName: "flag.fill") }.fixedSize().help("Cue markers").disabled(p.track == nil)
+        } label: { Image(systemName: "flag.fill") }.fixedSize().help("Hot cues: jump to one, or set one here").disabled(p.track == nil)
     }
 }
 
@@ -617,7 +622,7 @@ enum WaveDrawing {
         ctx.fill(core, with: .color(color.core))
     }
 
-    static func marks(_ ctx: GraphicsContext, size: CGSize, wave: Envelope?, duration: Double, cues: [Double], mix: ClosedRange<Double>?, key: CamelotKey?) {
+    static func marks(_ ctx: GraphicsContext, size: CGSize, wave: Envelope?, duration: Double, mix: ClosedRange<Double>?, key: CamelotKey?) {
         let w = size.width, h = size.height, length = max(0.01, duration)
         if let mix {
             let zone = CGRect(x: w * mix.lowerBound / length, y: 0, width: w * (mix.upperBound - mix.lowerBound) / length, height: h)
@@ -635,7 +640,16 @@ enum WaveDrawing {
                 }
             }
         }
-        for cue in cues { ctx.fill(Path(CGRect(x: w * cue / length, y: 0, width: 2, height: h)), with: .color(.orange)) }
+    }
+
+    /// A hot cue: a line with the letter of its pad on top. Outlined when Segue suggested it, filled when the person set it.
+    static func flag(_ ctx: GraphicsContext, _ cue: HotCue, at x: CGFloat, height: CGFloat, key: CamelotKey?, ground: Color = StudioStyle.panel) {
+        let side: CGFloat = 16, color = CamelotColor.bar(key), left = min(max(0, x - side / 2), (ctx.clipBoundingRect.maxX) - side)
+        ctx.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: height)), with: .color(color))
+        let box = Path(roundedRect: CGRect(x: left, y: 0, width: side, height: side).insetBy(dx: 0.75, dy: 0.75), cornerRadius: 4)
+        ctx.fill(box, with: .color(cue.isMine ? color : ground))
+        ctx.stroke(box, with: .color(color), lineWidth: 1.5)
+        ctx.draw(Text(cue.letter).font(.system(size: 10, weight: .bold)).foregroundStyle(cue.isMine ? CamelotColor.onBar(key) : color), at: CGPoint(x: left + side / 2, y: side / 2))
     }
 }
 
@@ -644,7 +658,7 @@ private struct SongWave: View {
     let wave: Envelope?
     let duration: Double
     let key: CamelotKey?
-    var cues: [Double] = []
+    var cues: [HotCue] = []
     var mix: ClosedRange<Double>?
     var isDeck = false
     /// Nil when another song plays.
@@ -652,9 +666,10 @@ private struct SongWave: View {
 
     var body: some View {
         ZStack {
-            Canvas { ctx, size in WaveDrawing.marks(ctx, size: size, wave: wave, duration: duration, cues: cues, mix: mix, key: key) }
+            Canvas { ctx, size in WaveDrawing.marks(ctx, size: size, wave: wave, duration: duration, mix: mix, key: key) }
             bars.opacity(player == nil ? 1 : 0.4)
             if let player { bars.mask { Head(player: player, duration: duration, isMask: true) } }
+            Canvas { ctx, size in for cue in cues { WaveDrawing.flag(ctx, cue, at: cue.time / max(0.01, duration) * size.width, height: size.height, key: key, ground: isDeck ? StudioStyle.panel : StudioStyle.bar) } }
             if let player { Head(player: player, duration: duration, isMask: false, onGlass: !isDeck) }
         }
     }
@@ -694,7 +709,7 @@ struct WaveStrip: View {
     var height: CGFloat = 36
     var body: some View {
         GeometryReader { proxy in
-            SongWave(wave: player.wave, duration: player.duration, key: player.track?.key, cues: player.track?.markers ?? [], player: player)
+            SongWave(wave: player.wave, duration: player.duration, key: player.track?.key, cues: player.track?.cues.cues ?? [], player: player)
                 .contentShape(.rect)
                 .gesture(DragGesture(minimumDistance: 0).onChanged { player.seek($0.location.x / max(1, proxy.size.width) * player.duration) })
         }
@@ -716,7 +731,7 @@ struct DeckWave: View {
     var body: some View {
         let playing = model.player.id == track.uuid
         GeometryReader { proxy in
-            SongWave(wave: wave, duration: Double(track.durationSeconds), key: track.key, cues: track.markers, mix: mix, isDeck: true, player: playing ? model.player : nil)
+            SongWave(wave: wave, duration: Double(track.durationSeconds), key: track.key, cues: track.cues.cues, mix: mix, isDeck: true, player: playing ? model.player : nil)
                 .contentShape(.rect)
                 .onTapGesture { point in
                     let time = point.x / max(1, proxy.size.width) * Double(track.durationSeconds)

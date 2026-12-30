@@ -203,6 +203,9 @@ enum Snapshot {
                 ("batch-editor", .crate, { model.crateMulti = Set(model.tracks.prefix(5).map(\.uuid)); model.showsBatchEditor = true },
                  { model.showsBatchEditor = false; model.crateMulti = [] }),
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
+                // Suggested cues, one of the person's own, and the drop open for a new name.
+                ("hot-cues", .crate, { sampleCues(model) }, { model.player.close(); clearCues(model) }),
+                ("hot-cues-empty", .crate, { model.crateSelection = model.tracks.first { $0.title == "Untitled 4" }?.uuid; model.finderTab = .cues }, { clearCues(model) }),
                 ("studio-playing", .studio, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 // Long titles must not push Your progress below the mix.
                 ("studio-long-titles", .studio, { renameNext(model, "Kaz James - Sun Is Shining on the Longest Day of the Year (Extended Mix)", "Me Roar All Night Long (Format:B Remix, 2026 Remaster)") },
@@ -390,7 +393,26 @@ enum Snapshot {
         }
     }
 
-    /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
+    private static func sampleCues(_ model: AppModel) {
+        guard let song = model.tracks.first(where: { $0.title == "Midnight Drive" }) else { return }
+        model.crateSelection = song.uuid
+        model.finderTab = .cues
+        try? model.player.load(song, at: 86, autoPlay: false)
+        Task {
+            if let places = await model.waves.envelope(for: song)?.structure?.places, places.count > 3 { song.cues.suggest(places) }
+            else { song.cues.suggest(zip(CuePlace.Kind.allCases, [0.2, 60, 86, 150, 210, 300]).map { CuePlace(kind: $0, time: $1) }) }
+            model.setCue(6, in: song, at: 101)
+            model.renameCue(6, in: song, to: "Vocal")
+            if let drop = song.cues[2] { model.player.seek(drop.time); model.cuePad = 2 }
+        }
+    }
+
+    private static func clearCues(_ model: AppModel) {
+        model.tracks.forEach { $0.cueData = nil }
+        model.finderTab = .safe; model.cuePad = nil
+        model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid
+    }
+
     private static var sampleAlbums: [FoundCollection] {
         [("Glass", "Album • Nova Lane • 2026"), ("Midnight Drive (Remixes)", "EP • Nova Lane & Pier 9 • 2025"), ("Slow Orbit", "Single • Tala Wren & Nova Lane • 2025"),
          ("An Album Title That Also Goes On for Quite Some Time", "Album • The Long Name Orchestra • 2024"), ("Low Tide", "Album • Cassia Rowe • 2023")]
@@ -412,6 +434,7 @@ enum Snapshot {
                 Suggestions.Shelf(id: "b", title: "More Like “Glass Rooms”", detail: "Cassia Rowe", songs: songs(2))]
     }
 
+    /// Downloads one song into an empty list and prints the height of every row, so a row that is cut off shows up.
     private static func firstDownload(_ model: AppModel, dir: String) async {
         model.sidebar = .home
         for run in 1...3 {

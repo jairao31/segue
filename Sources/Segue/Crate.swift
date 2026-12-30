@@ -315,7 +315,7 @@ extension AppModel {
 
 extension AppModel {
     /// Bumps when the analysis learns something new. Tracks with an older number are looked at once more.
-    static let analysisVersion = 4
+    static let analysisVersion = 5
 
     /// Tracks that nobody has looked at yet, then the ones an older version of Segue analysed.
     var pendingTracks: [Track] {
@@ -359,7 +359,7 @@ extension AppModel {
     /// Analyses the given tracks, two at a time. Without `force`, only the key or tempo a track lacks is filled in.
     func analyse(_ targets: [Track], force: Bool) async {
         let generation = analysisGeneration
-        let work = targets.map { (id: $0.uuid, path: $0.path, duration: $0.durationSeconds) }
+        let work = targets.map { (id: $0.uuid, path: $0.path, duration: $0.durationSeconds, bpm: force && !$0.locked ? nil : $0.bpmValue) }
         let workPaths = Dictionary(uniqueKeysWithValues: work.map { ($0.id, $0.path) })
         let ffmpeg = tools.directory.appending(path: "ffmpeg")
         let toolsPath = tools.directory.path
@@ -385,7 +385,7 @@ extension AppModel {
                 next += 1
                 group.addTask {
                     if let custom { return (item.id, await custom(item.path, item.duration)) }
-                    return (item.id, await Self.decodeAndAnalyse(path: item.path, duration: item.duration, ffmpeg: ffmpeg, toolsPath: toolsPath))
+                    return (item.id, await Self.decodeAndAnalyse(path: item.path, duration: item.duration, bpm: item.bpm, ffmpeg: ffmpeg, toolsPath: toolsPath))
                 }
             }
             for _ in 0..<min(2, work.count) { launch() }
@@ -417,6 +417,12 @@ extension AppModel {
         }
         // Energy never replaces a number someone chose.
         if track.energy == 0, let energy = result.energy { track.energy = energy }
+        // Suggested cues only ever fill pads the person left alone, so a locked track gets them too.
+        if let places = result.places {
+            var cues = track.cues
+            cues.suggest(places)
+            if cues != track.cues { track.cues = cues }
+        }
         guard !track.locked else { return }
         // A key is replaced when it is missing, when asked, or when an older Segue worked it out. One that was typed
         // or came with the file counts as sure (1), and stays.
@@ -431,8 +437,9 @@ extension AppModel {
         track.analysisState = 1
     }
 
-    /// Decodes the song, or the middle twelve minutes of a longer one, to plain audio, then finds its tempo and key.
-    nonisolated static func decodeAndAnalyse(path: String, duration: Int, ffmpeg: URL, toolsPath: String) async -> AudioAnalysis.Result? {
+    /// Decodes the song, or the middle twelve minutes of a longer one, to plain audio, then finds its tempo, its key
+    /// and the places for hot cues. `bpm` is the tempo the song keeps, or nil to use the one found here.
+    nonisolated static func decodeAndAnalyse(path: String, duration: Int, bpm: Double?, ffmpeg: URL, toolsPath: String) async -> AudioAnalysis.Result? {
         let length = 720
         let start = duration > length ? (duration - length) / 2 : 0
         let arguments = ["-v", "error", "-nostdin", "-ss", String(start), "-t", String(length), "-i", path,
@@ -442,7 +449,14 @@ extension AppModel {
         let count = output.stdout.count / 4
         var samples = [Float](repeating: 0, count: count)
         samples.withUnsafeMutableBytes { _ = output.stdout.copyBytes(to: $0, count: count * 4) }
-        return await Task.detached(priority: .utility) { AudioAnalysis.analyse(samples) }.value
+        return await Task.detached(priority: .utility) {
+            var found = AudioAnalysis.analyse(samples)
+            // Places in a part of a song would be counted from the wrong start.
+            if start == 0, duration <= length, let tempo = bpm ?? found.bpm {
+                found.places = TrackStructure.find(samples, rate: AudioAnalysis.sampleRate, bpm: tempo)?.places ?? []
+            }
+            return found
+        }.value
     }
 
     /// Adds new songs from the watched folders, then looks at every track once more and replaces its key and tempo.

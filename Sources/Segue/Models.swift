@@ -105,7 +105,10 @@ nonisolated final class Track {
     var source: String = ""
     var collection: String = ""
     var lastPlayed: Date?
+    /// Marks from before Hot Cues. `cues` reads them until the song gets a cue sheet.
     var markers: [Double] = []
+    /// The hot cues, as `CueSheet` writes them. Nil until the first one is set or suggested.
+    var cueData: Data?
     var codec: String = ""
     var bitrate: Int = 0
     var analysisVersion: Int = 0
@@ -149,6 +152,11 @@ nonisolated final class Track {
 
     var key: CamelotKey? { keyCode.isEmpty ? nil : CamelotKey(keyCode) }
     var bpmValue: Double? { bpm > 0 ? bpm : nil }
+
+    var cues: CueSheet {
+        get { cueData.flatMap(CueSheet.init(data:)) ?? CueSheet(marks: markers) }
+        set { cueData = newValue.data; markers = [] }
+    }
     var fileURL: URL { URL(fileURLWithPath: path) }
     var fileExists: Bool { FileManager.default.fileExists(atPath: path) }
 
@@ -337,6 +345,16 @@ final class AppModel {
     /// Said when a Practice Pair cannot be found.
     var practiceMessage: String?
     var showsMixFinder = true
+    /// What the Mix Finder shows for the selected song.
+    var finderTab = Preferences.finderTab { didSet { Preferences.finderTab = finderTab } }
+    // Hot Cues (HotCues.swift)
+    /// The pad whose cue is open for a new name or place.
+    var cuePad: Int?
+    /// The chosen moment in a song that is not in the player.
+    var cueSpot: (song: UUID, time: Double)?
+    var snapsCues = Preferences.snapsCues { didSet { Preferences.snapsCues = snapsCues } }
+    /// The cues before the last one was deleted, for Undo.
+    var cuesBefore: (song: UUID, letter: String, sheet: CueSheet)?
     /// The folders beside the Crate's songs (FolderColumn.swift). Without room for them, a menu above the list has them.
     var showsCrateFolders = true
     var lacksFolderRoom = false
@@ -935,6 +953,14 @@ enum Preferences {
     static var playsNext: Bool {
         get { Store.isOverridden ? true : (UserDefaults.standard.object(forKey: "crate.playsNext") as? Bool ?? true) }
         set { if !Store.isOverridden { UserDefaults.standard.set(newValue, forKey: "crate.playsNext") } }
+    }
+    /// The tab of the Mix Finder. Tests keep it in memory only.
+    static var finderTab: FinderTab = Store.isOverridden ? .safe : FinderTab(rawValue: UserDefaults.standard.string(forKey: "mixFinder.tab") ?? "") ?? .safe {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(finderTab.rawValue, forKey: "mixFinder.tab") } }
+    }
+    /// A hot cue goes on the nearest beat. On unless switched off.
+    static var snapsCues: Bool = Store.isOverridden || UserDefaults.standard.object(forKey: "cues.snap") as? Bool ?? true {
+        didSet { if !Store.isOverridden { UserDefaults.standard.set(snapsCues, forKey: "cues.snap") } }
     }
     /// The bundle id of the browser for links. Nil is the Mac's default. Tests keep it in memory only.
     static var browser: String? = Store.isOverridden ? nil : UserDefaults.standard.string(forKey: "links.browser") {

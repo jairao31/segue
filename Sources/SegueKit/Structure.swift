@@ -14,6 +14,8 @@ public struct TrackStructure: Equatable, Sendable {
     public var mixOut: Double?
     /// The first phrase, where this track can start under another one.
     public var mixIn: Double?
+    /// The places Segue suggests for hot cues.
+    public var places: [CuePlace] = []
 
     public init(beat: Double, phrases: [Double], changes: [Double], mixOut: Double?, mixIn: Double?) {
         self.beat = beat; self.phrases = phrases; self.changes = changes; self.mixOut = mixOut; self.mixIn = mixIn
@@ -21,21 +23,34 @@ public struct TrackStructure: Equatable, Sendable {
 
     static let window = 1024, hop = 512
     static let beatsInPhrase = 32
+    /// A kick shows in the levels this many steps after it starts. Measured against the beats of rekordbox in 90 songs.
+    static let lag = 2.58
+
+    /// The beat nearest to a moment.
+    public func snap(_ time: Double) -> Double {
+        guard beat > 0, let first = phrases.first else { return time }
+        let place = first + ((time - first) / beat).rounded() * beat
+        return place < 0 ? place + beat : place
+    }
 
     /// `samples` is the whole track as mono audio at `rate`. Nil when there is no tempo or too little music.
     public static func find(_ samples: [Float], rate: Double, bpm: Double) -> TrackStructure? {
         let seconds = Double(samples.count) / rate
-        guard (60...220).contains(bpm), seconds > 60 / bpm * Double(beatsInPhrase) * 3 else { return nil }
+        guard (60...220).contains(bpm), seconds > 60 / (bpm) * Double(beatsInPhrase) * 3 else { return nil }
         let bands = bandLevels(samples, rate: rate)
         let fps = rate / Double(hop)
-        guard bands.count > 100, let tempo = refine(bands, fps: fps, bpm: bpm) else { return nil }
+        guard bands.count > 100, var tempo = refine(bands, fps: fps, bpm: bpm) else { return nil }
         let step = 60 / tempo.bpm * fps
+        // Beat 0 is the first one in the song, and `bar` the first one that starts a bar.
+        let first = BarFinder.firstBeat(bands, phase: tempo.phase, step: step) ?? tempo.phase
+        tempo.phase = (first + lag).truncatingRemainder(dividingBy: step) - lag
+        let bar = Int(((first - tempo.phase) / step).rounded()) % 4
         let count = Int((Double(bands.count) - tempo.phase) / step)
         guard count > beatsInPhrase * 2 else { return nil }
 
         // How each beat sounds: low, middle, and high level.
         let beats: [[Double]] = (0..<count).map { n in
-            let a = Int(tempo.phase + Double(n) * step), b = min(bands.count, max(a + 1, Int(tempo.phase + Double(n + 1) * step)))
+            let a = max(0, Int(tempo.phase + Double(n) * step)), b = min(bands.count, max(a + 1, Int(tempo.phase + Double(n + 1) * step)))
             var sum = [0.0, 0, 0]
             for i in a..<b { for k in 0..<3 { sum[k] += bands[i][k] } }
             return sum.map { $0 / Double(b - a) }
@@ -47,25 +62,26 @@ public struct TrackStructure: Equatable, Sendable {
             let lo = max(0, a), hi = min(count, b)
             return hi > lo ? zip(running[hi], running[lo]).map { ($0 - $1) / Double(hi - lo) } : [0, 0, 0]
         }
-        func change(at beat: Int) -> Double {
-            zip(mean(beat - 16, beat), mean(beat, beat + 16)).reduce(0) { $0 + abs($1.0 - $1.1) }
+        let novelty = (0..<count).map { beat in
+            beat < 4 || beat > count - 4 ? 0 : zip(mean(beat - 16, beat), mean(beat, beat + 16)).reduce(0) { $0 + abs($1.0 - $1.1) }
         }
-        let novelty = (0..<count).map { $0 < 4 || $0 > count - 4 ? 0 : change(at: $0) }
-        let line = (0..<beatsInPhrase).max { a, b in
+        let line = stride(from: bar, to: beatsInPhrase, by: 4).max { a, b in
             func total(_ first: Int) -> Double { stride(from: first, to: count, by: beatsInPhrase).reduce(0) { $0 + novelty[$1] * novelty[$1] } }
             return total(a) < total(b)
-        } ?? 0
+        } ?? bar
 
-        func time(_ beat: Int) -> Double { (tempo.phase + Double(beat) * step) / fps }
+        func time(_ beat: Int) -> Double { (tempo.phase + lag + Double(beat) * step) / fps }
         let starts = Array(stride(from: line, to: count, by: beatsInPhrase))
         let typical = starts.map { novelty[$0] }.sorted()
-        let bar = max(0.35, typical[typical.count / 2] * 1.3)
-        let strong = starts.filter { novelty[$0] >= bar }
+        let least = max(0.35, typical[typical.count / 2] * 1.3)
+        let strong = starts.filter { novelty[$0] >= least }
         // Leave at least one phrase after it to blend, and stay in the last part of the track.
         let late = strong.filter { time($0) > seconds * 0.55 && count - $0 >= 32 }
         let out = late.last ?? starts.last { count - $0 >= 64 }
-        return TrackStructure(beat: 60 / tempo.bpm, phrases: starts.map(time), changes: strong.map(time),
-                              mixOut: out.map(time), mixIn: starts.first.map(time))
+        var found = TrackStructure(beat: 60 / tempo.bpm, phrases: starts.map(time), changes: strong.map(time),
+                                   mixOut: out.map(time), mixIn: starts.first.map(time))
+        found.places = CuePlace.find(count: count, line: line, novelty: novelty, mean: mean).map { CuePlace(kind: $0.kind, time: time($0.beat)) }
+        return found
     }
 
     /// The level of the low, middle, and high part of the sound in each step, on a log scale.

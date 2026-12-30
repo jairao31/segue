@@ -1280,6 +1280,7 @@ enum SelfTest {
         await checkWatchedFolders(model)
         await checkMissingSongs(model)
         await checkRenamedFolders(model)
+        await checkHotCues(model)
 
         // Clear Crate
         model.asksToClearCrate = true
@@ -1464,7 +1465,7 @@ enum SelfTest {
         await model.folderCheck?.value
         guard let ash = song("Ash"), let cedar = song("Cedar") else { check("the songs for the missing check are in the Crate", false); return }
         check("songs with a file are not missing", !["Ash", "Birch", "Cedar", "Dogwood", "Elm"].contains(where: isMissing))
-        ash.notes = "keep me"; ash.stars = 4; ash.energy = 7; ash.markers = [12, 48]; ash.favourite = true
+        ash.notes = "keep me"; ash.stars = 4; ash.energy = 7; ash.cues.set(0, at: 12, name: "In"); ash.cues.set(1, at: 48); ash.favourite = true
         let ashID = ash.uuid
         let list = Playlist(name: "Missing check")
         model.context.insert(list)
@@ -1505,7 +1506,7 @@ enum SelfTest {
         await model.undoRemoveMissing()
         let back = song("Ash")
         check("Undo brings them back with notes, cues and rating",
-              back?.uuid == ashID && back?.notes == "keep me" && back?.stars == 4 && back?.energy == 7 && back?.markers == [12, 48] && back?.favourite == true
+              back?.uuid == ashID && back?.notes == "keep me" && back?.stars == 4 && back?.energy == 7 && back?.cues.cues.map(\.time) == [12, 48] && back?.cues[0]?.name == "In" && back?.favourite == true
               && back?.keyCode == "8A" && song("Birch") != nil && song("Elm") != nil && model.removedMissing.isEmpty)
         let properties = Schema([Track.self]).entities.first { $0.name == "Track" }?.attributes.count ?? 0
         check("Undo copies every property of a track", properties == Track.copiedProperties, "\(properties)")
@@ -1731,6 +1732,127 @@ enum SelfTest {
             data[0][i] = Float(0.8 * sin(2 * .pi * 60 * since) * exp(-since / 0.06) + 0.1 * sin(2 * .pi * 90 * time))
         }
         try audio.write(from: buffer)
+    }
+
+    /// Kicks with a noise over them, louder in some parts: a quiet start, a drop on beat 64, a breakdown on 128, a drop on 160, and an end from 224.
+    static func writeSongWithParts(to url: URL) throws {
+        let rate = 22_050, bpm = 120, seconds = 128
+        let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 1)!
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * seconds))!
+        buffer.frameLength = buffer.frameCapacity
+        var noise: UInt32 = 7
+        for i in 0..<Int(buffer.frameLength) {
+            let place = Double(i) / Double(rate) * Double(bpm) / 60, beat = Int(place), since = (place - Double(beat)) * 60 / Double(bpm)
+            let isFull = (64..<128).contains(beat) || (160..<224).contains(beat)
+            noise = noise &* 1_664_525 &+ 1_013_904_223
+            let kick = exp(-since * 30) * sin(2 * .pi * 60 * since) * (beat % 4 == 0 ? 0.6 : 0.5)
+            buffer.floatChannelData![0][i] = Float(kick * (isFull ? 1 : 0.15) + (Double(noise >> 16) / 32_768 - 1) * (isFull ? 0.2 : 0.01))
+        }
+        try file.write(from: buffer)
+    }
+
+    // S-104, S-105 hot cues.
+    /// A bare kick reads up to 40 ms late: the beat finder is set for real songs, where the kick stands in other sound.
+    private static func checkHotCues(_ model: AppModel) async {
+        let file = URL(fileURLWithPath: "/tmp/Segue-cues-test.wav")
+        guard (try? writeSongWithParts(to: file)) != nil else { check("a song for the hot cues", false); return }
+        defer { try? FileManager.default.removeItem(at: file) }
+        let song = Track(TrackInfo(path: file.path, title: "Cue Test", artist: "Zed", bpm: 120, key: CamelotKey("8A"), durationSeconds: 128))
+        song.analysisVersion = AppModel.analysisVersion
+        song.analysisState = 1
+        song.markers = [12, 48]
+        model.context.insert(song)
+        model.saveChanges()
+        let snaps = model.snapsCues
+        model.showHotCues()
+        model.crateSelection = song.uuid
+        check("marks from before are cues G and H", song.cues.cues.map(\.letter) == ["G", "H"] && song.cues[6]?.time == 12 && song.cues[6]?.isMine == true)
+
+        await model.suggestCues(for: song)
+        func time(_ pad: Int) -> Double { song.cues[pad]?.time ?? -1 }
+        check("Suggest Cues finds the start, the drops and the breakdown on the beat",
+              time(0) < 2.1 && abs(time(2) - 32) < 0.05 && abs(time(3) - 64) < 0.05 && abs(time(4) - 80) < 0.05, song.cues.cues.map { "\($0.letter) \($0.time)" }.joined(separator: ", "))
+        check("suggested cues are not marked as the person's own", song.cues[2]?.isMine == false && song.cues[6]?.isMine == true)
+
+        model.goTo(20.2, in: song)
+        model.press(pad: 7, of: song)
+        check("a pad with a cue plays from it", await waitUntil(3) { model.player.id == song.uuid && model.player.playing && model.player.time >= 48 } && model.cuePad == 7)
+        model.player.toggle()
+        model.cuePad = 1
+        model.deleteCue()
+        check("a cue can be deleted", song.cues[1] == nil && model.cuesBefore?.letter == "B")
+        model.goTo(20.2, in: song)
+        model.press(pad: 1, of: song)
+        check("an empty pad takes the place of the song, on the nearest beat", abs(time(1) - 20) < 0.05 && song.cues[1]?.isMine == true, "\(time(1))")
+        model.nudgeCue(1)
+        check("an arrow moves the cue one beat", abs(time(1) - 20.5) < 0.05 && abs(model.player.time - time(1)) < 0.001, "\(time(1))")
+        model.snapsCues = false
+        model.setCue(1, in: song, at: 20.2)
+        check("without Snap to Beat a cue goes exactly there", time(1) == 20.2)
+        model.snapsCues = snaps
+        model.moveCue(2, in: song, to: 40.1)
+        model.renameCue(2, in: song, to: "Big drop")
+
+        // S-105 every analysis sets the cues, and never touches the person's own
+        let saved = model.analyseFile
+        model.analyseFile = { _, _ in AudioAnalysis.Result(bpm: 120, key: CamelotKey("8A"), keyConfidence: 0.9, energy: 5, places: [CuePlace(kind: .start, time: 1), CuePlace(kind: .drop, time: 33), CuePlace(kind: .mixOut, time: 100)]) }
+        model.cuePad = 3
+        model.deleteCue()
+        await model.analyse([song], force: true)
+        check("analysing again brings new suggestions", time(0) == 1 && time(5) == 100 && song.cues[4] == nil)
+        check("and keeps the cues someone set, moved or named", abs(time(2) - 40) < 0.05 && song.cues[2]?.name == "Big drop" && time(1) == 20.2 && time(6) == 12)
+        check("a suggestion that was deleted stays away", song.cues[3] == nil)
+        let new = Track(TrackInfo(path: file.path + "2", title: "Cue Test New", durationSeconds: 128))
+        model.context.insert(new)
+        await model.analyse([new], force: false)
+        check("a new song gets its cues with its first analysis", new.cues.cues.map(\.letter) == ["A", "C", "F"] && new.bpm == 120)
+        model.context.delete(new)
+        model.analyseFile = saved
+
+        // The number keys press the pads, on this tab only.
+        func presses(_ letter: String, _ code: UInt16) -> Bool {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0,
+                             context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code).map { PadKeys.take($0, for: model) } ?? false
+        }
+        model.player.seek(5)
+        check("the 7 key plays cue G, and 9 does nothing", presses("7", 26) && !presses("9", 25) && model.cuePad == 6 && model.player.time >= 12, "\(model.player.time)")
+        if model.player.playing { model.player.toggle() }
+        model.finderTab = .bold
+        check("on another tab the number keys do nothing", !presses("4", 21))
+        model.finderTab = .cues
+        let alone = NSApp.mainMenu.map { menu in !menu.items.flatMap { $0.submenu?.items ?? [] }.contains { "12345678".contains($0.keyEquivalent) && !$0.keyEquivalent.isEmpty && $0.keyEquivalentModifierMask.isEmpty } }
+        check("no menu command takes a bare number away from a field", alone == true)
+        // In a field they write a number.
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(nil)
+            if await waitUntil(3, { NSApp.isActive && window.isKeyWindow }) {
+                func type(_ letter: String, _ code: UInt16) async {
+                    if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                    context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code) { NSApp.sendEvent(event) }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+                let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 80, height: 20))
+                window.contentView?.addSubview(field)
+                window.makeFirstResponder(field)
+                await type("3", 20)
+                check("in a field, 3 is a number", field.stringValue == "3" || field.currentEditor()?.string == "3")
+                model.finderTab = .safe
+                try? await Task.sleep(for: .milliseconds(300))
+                await type("4", 21)
+                check("also when another tab is open", field.currentEditor()?.string == "34", field.currentEditor()?.string ?? "")
+                window.makeFirstResponder(nil)
+                field.removeFromSuperview()
+            } else { print("SKIP number keys in a field: another app keeps the front") }
+        }
+        model.finderTab = .safe
+        model.player.close()
+        model.cuePad = nil
+        model.crateSelection = nil
+        model.context.delete(song)
+        model.saveChanges()
     }
 
     private static func writeSilence(to url: URL, seconds: Int = 1) throws {

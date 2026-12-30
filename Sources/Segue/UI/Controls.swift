@@ -76,9 +76,10 @@ struct Segments<Value: Hashable>: View {
             ForEach(options, id: \.value) { option in
                 let isOn = option.value == selection
                 Button { selection = option.value } label: {
-                    Text(option.name).fontWeight(.medium).lineLimit(1)
+                    // Three choices in a panel need the room: numbers can have three digits.
+                    Text(option.name).font(fills && options.count > 2 ? .callout.weight(.medium) : .body.weight(.medium)).lineLimit(1)
                         .foregroundStyle(isOn ? .primary : .secondary)
-                        .padding(.horizontal, Space.md)
+                        .padding(.horizontal, fills && options.count > 2 ? Space.xs : Space.md)
                         .frame(maxWidth: fills ? .infinity : nil).frame(height: 24)
                         .background(isOn ? Light.chosen : .clear, in: .capsule)
                         .contentShape(.capsule)

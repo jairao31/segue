@@ -71,6 +71,8 @@ enum CamelotColor {
     }
     /// Bars that stand alone, on light and dark.
     static func bar(_ key: CamelotKey?) -> Color { let c = KeyColor.of(key); return Color(light: c.rich, dark: c.base) }
+    /// Letters on `bar`.
+    static func onBar(_ key: CamelotKey?) -> Color { Color(light: 0xFFFFFF, dark: KeyColor.of(key).ink) }
     /// The body and the core of a waveform on the Practice page, where one color means one deck.
     static func deck(_ key: CamelotKey?) -> (body: Color, core: Color) {
         let c = KeyColor.of(key)

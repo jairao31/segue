@@ -22,7 +22,7 @@ enum RealCheck {
                 for path in files {
                     let tags = await model.readTags(of: [path]).first
                     let duration = tags?.durationSeconds ?? 0
-                    let r = await AppModel.decodeAndAnalyse(path: path, duration: duration, ffmpeg: ffmpeg, toolsPath: model.tools.directory.path)
+                    let r = await AppModel.decodeAndAnalyse(path: path, duration: duration, bpm: nil, ffmpeg: ffmpeg, toolsPath: model.tools.directory.path)
                     let name = URL(fileURLWithPath: path).lastPathComponent
                     print("ANALYSE \(name) | found \(r?.bpm.map { String(format: "%.1f", $0) } ?? "-") \(r?.key?.code ?? "-") conf \(String(format: "%.2f", r?.keyConfidence ?? 0)) | tags \(tags?.bpm.map { String($0) } ?? "-") \(tags?.key?.code ?? "-")")
                 }
