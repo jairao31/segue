@@ -15,6 +15,7 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 - **Find and hear music in one place.** Search YouTube Music or browse songs picked to go with your Crate, and listen before you download.
 - **Songs from a DJ set.** Paste the link of a set that lists its songs, check the match for each song, and download the ones you pick.
 - **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
+- **Hot cues that set themselves.** Segue finds the start, build-up, drop, breakdown, second drop and mix out of each song, and sends them to rekordbox with one export.
 - **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
 - **Key, BPM and energy** for every track, worked out on your Mac.
 - **Lows, mids and highs at a glance.** The player's waveform shows them in three shades of the song's key color.
@@ -23,6 +24,10 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 - **Color you can mix by.** Songs and waveforms take the color of their musical key, so keys that go together look alike.
 
 ![Full Player: a large cover with the title, artist, key and BPM under it, and the song's waveform across the window behind it](docs/images/full-player.png)
+
+| Hot cues | Export to rekordbox |
+| --- | --- |
+| ![Hot Cues for one song: its waveform with cues A to F, a pad for each one, and a list of what each pad is for](docs/images/hot-cues.png) | ![Export to rekordbox, with a choice of one song, a folder, a playlist or the whole Crate](docs/images/rekordbox-export.png) |
 
 New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with sample music](#try-it-with-sample-music).
 
@@ -111,11 +116,11 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 | Crate and Mix Finder | Change a deck's track |
 | --- | --- |
-| ![Track library with its folders, covers, keys, BPM and energy, and the tracks that mix well with the selected one](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
+| ![Track library with its folders, covers, hot cues on small waveforms, keys, BPM and energy, and the tracks that mix well with the selected one](docs/images/crate.png) | ![Track list with the tracks that fit the other deck first, each with the reason](docs/images/track-picker.png) |
 
-**Learn**
-
-![A DDJ-FLX4 drawn on screen, with a knob turned and its job explained below](docs/images/learn.png)
+| Learn | Guide |
+| --- | --- |
+| ![A DDJ-FLX4 drawn on screen, with a knob turned and its job explained below](docs/images/learn.png) | ![The Guide's first page: six steps from an empty app to a first mix, with a button for each](docs/images/guide.png) |
 
 **Light mode**
 
@@ -185,7 +190,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
 - Suggested cues are estimates, so listen to them once. Segue learned the parts of a song from rekordbox's phrases in 962 songs. In a test on songs it had not learned from, the drop was exactly on the start of a phrase in 8 of 10 house songs and 2 of 3 Hindi ones. The first beat of the bar was right in 5 of 6 songs. Build-up and Mix out are the weakest. Songs longer than 12 minutes get none.
 - rekordbox imports the cues only after a few clicks there: Segue never changes rekordbox's own database.
-- The folder export has not yet been confirmed to import cleanly into rekordbox.
+- The import into rekordbox was tried with single songs and their cues. A whole folder or Crate, and the numbered folder of a set, have not been tried there yet.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 
