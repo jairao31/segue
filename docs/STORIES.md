@@ -1288,6 +1288,18 @@ UX:
 - Access: ⌥⌘C, ⌃⌥⌘U for one cue, ⌃⌘Z undoes
 Status: done
 
+### S-108 Cues that sit where a DJ would put them
+As the user, I download a song and its cues are on the real drop, breakdown and return, without setting them by hand.
+Depends: S-104, S-107
+Acceptance:
+- [unit] A melody with a soft bass that comes in before the kick is not the drop.
+- [unit] A song that never changes gets only Start.
+- [unit] The learned numbers are complete.
+- [manual] On songs left out of the learning, more cues are right than with the rules of S-107: first beat of the bar 84% (79%), drop exactly on a phrase 74% (66%), breakdown 67% (50%), the very first drop 42% (31%).
+- [manual] All My Fault has its drops at 0:37 and 1:56, Golden State at 0:24 and 2:17.
+- [self] The whole Crate is analysed once more. Cues of the person stay.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

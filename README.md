@@ -183,7 +183,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - Phrase lines assume 4/4 music with a steady tempo.
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
-- Suggested cues are estimates. In a test against rekordbox's own phrases on 220 songs, the drop was at the start of a phrase in about 9 of 10 house songs and 8 of 10 Hindi ones, and at the start of a chorus in 3 of 4 and a little over half. Songs longer than 12 minutes get none.
+- Suggested cues are estimates, so listen to them once. Segue learned the parts of a song from rekordbox's phrases in 962 songs. In a test on songs it had not learned from, the drop was exactly on the start of a phrase in 8 of 10 house songs and 2 of 3 Hindi ones. The first beat of the bar was right in 5 of 6 songs. Build-up and Mix out are the weakest. Songs longer than 12 minutes get none.
 - rekordbox imports the cues only after a few clicks there: Segue never changes rekordbox's own database.
 - The folder export has not yet been confirmed to import cleanly into rekordbox.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.

@@ -114,22 +114,33 @@ struct CuePlaceTests {
         #expect(time(.start) < 2.1 && time(.buildUp) < time(.drop) && time(.mixOut) > time(.secondDrop))
     }
 
-    /// The low, middle and high level of each beat. Loud beats have a kick, soft ones only a bass.
-    private func places(_ parts: [(beats: Int, level: [Double])]) -> [CuePlace.Kind: Int] {
-        let beats = parts.flatMap { Array(repeating: $0.level, count: $0.beats) }
-        func mean(_ a: Int, _ b: Int) -> [Double] {
-            let part = beats[max(0, a)..<max(max(0, a) + 1, min(beats.count, b))]
-            return (0..<3).map { band in part.reduce(0) { $0 + $1[band] } / Double(part.count) }
+    /// Seen in a real song (All My Fault): the melody and a soft bass come in first, the kick eight bars later.
+    @Test func aBassThatComesInEarlyIsNotTheDrop() throws {
+        let rate = AudioAnalysis.sampleRate, beat = rate / 2
+        // Beats 0 to 31 soft, 32 to 63 with a melody and a soft bass, then the kick to 191. A break, and the kick again.
+        let samples = (0..<Int(beat * 384)).map { i -> Float in
+            let n = Int(Double(i) / beat), t = Double(i) / rate, inBeat = Double(i).truncatingRemainder(dividingBy: beat)
+            let full = (64..<192).contains(n) || (224..<352).contains(n), melody = (32..<352).contains(n)
+            let note = [220.0, 262, 330, 294][n / 4 % 4]
+            var out = 0.02 * sin(2 * .pi * 440 * t)
+            if melody { out += 0.12 * sin(2 * .pi * note * t) + 0.03 * sin(2 * .pi * 55 * t) }
+            if full { out += 0.8 * exp(-inBeat / 900) * sin(2 * .pi * 60 * inBeat / rate) + 0.15 * sin(2 * .pi * note / 4 * t) }
+            return Float(out)
         }
-        return Dictionary(uniqueKeysWithValues: CuePlace.find(count: beats.count, line: 0, novelty: beats.map { _ in 1 }, mean: mean).map { ($0.kind, $0.beat) })
+        let found = try #require(TrackStructure.find(samples, rate: rate, bpm: 120)).places
+        #expect(found.first { $0.kind == .drop }.map { abs($0.time - 32) < 0.1 } == true, "\(found)")
     }
 
-    @Test func aBassThatComesInEarlyIsNotTheDrop() {
-        // Seen in a real song: a soft bass from the ninth bar, the kick eight bars later, and the biggest jump near the end.
-        let quiet = [0.7, 3, 0.2], bass = [3.4, 3.3, 1.4], full = [4.5, 3.3, 2.5]
-        let found = places([(32, quiet), (32, bass), (192, full), (96, bass), (32, quiet), (96, full), (32, quiet)])
-        #expect(found[.drop] == 64, "\(found)")
-        #expect(found[.secondDrop] == 384, "\(found)")
+    @Test func aSongThatNeverChangesHasNoDrop() throws {
+        let samples = ListeningTests.track(seconds: 120, bpm: 120)
+        let found = try #require(TrackStructure.find(samples, rate: AudioAnalysis.sampleRate, bpm: 120)).places
+        #expect(found.map(\.kind) == [.start], "\(found)")
+    }
+
+    @Test func theLearnedNumbersAreComplete() {
+        let net = Networks.shared
+        #expect(net.cues.count == 5 && net.rank.count == 21 && net.first.first.count == 294 * 32)
+        #expect((net.first.first + net.kind.first + net.phrase.second).allSatisfy { $0.isFinite && abs($0) < 10 })
     }
 
     @Test func eachKindHasItsOwnPad() {

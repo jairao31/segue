@@ -37,12 +37,14 @@ public struct TrackStructure: Equatable, Sendable {
     public static func find(_ samples: [Float], rate: Double, bpm: Double) -> TrackStructure? {
         let seconds = Double(samples.count) / rate
         guard (60...220).contains(bpm), seconds > 60 / (bpm) * Double(beatsInPhrase) * 3 else { return nil }
-        let bands = bandLevels(samples, rate: rate)
+        let (bands, levels) = bandLevels(samples, rate: rate)
         let fps = rate / Double(hop)
         guard bands.count > 100, var tempo = refine(bands, fps: fps, bpm: bpm) else { return nil }
         let step = 60 / tempo.bpm * fps
         // Beat 0 is the first one in the song, and `bar` the first one that starts a bar.
-        let first = BarFinder.firstBeat(bands, phase: tempo.phase, step: step) ?? tempo.phase
+        let parts = SongParts(sound: SongSound(levels: levels, samples: samples), step: step)
+        let first = parts.firstBeat(near: BarFinder.firstBeat(bands, phase: tempo.phase, step: step) ?? tempo.phase)
+        let songBars = parts.bars(from: first)
         tempo.phase = (first + lag).truncatingRemainder(dividingBy: step) - lag
         let bar = Int(((first - tempo.phase) / step).rounded()) % 4
         let count = Int((Double(bands.count) - tempo.phase) / step)
@@ -65,10 +67,7 @@ public struct TrackStructure: Equatable, Sendable {
         let novelty = (0..<count).map { beat in
             beat < 4 || beat > count - 4 ? 0 : zip(mean(beat - 16, beat), mean(beat, beat + 16)).reduce(0) { $0 + abs($1.0 - $1.1) }
         }
-        let line = stride(from: bar, to: beatsInPhrase, by: 4).max { a, b in
-            func total(_ first: Int) -> Double { stride(from: first, to: count, by: beatsInPhrase).reduce(0) { $0 + novelty[$1] * novelty[$1] } }
-            return total(a) < total(b)
-        } ?? bar
+        let line = bar + songBars.line * 4
 
         func time(_ beat: Int) -> Double { (tempo.phase + lag + Double(beat) * step) / fps }
         let starts = Array(stride(from: line, to: count, by: beatsInPhrase))
@@ -80,18 +79,20 @@ public struct TrackStructure: Equatable, Sendable {
         let out = late.last ?? starts.last { count - $0 >= 64 }
         var found = TrackStructure(beat: 60 / tempo.bpm, phrases: starts.map(time), changes: strong.map(time),
                                    mixOut: out.map(time), mixIn: starts.first.map(time))
-        found.places = CuePlace.find(count: count, line: line, novelty: novelty, mean: mean).map { CuePlace(kind: $0.kind, time: time($0.beat)) }
+        found.places = parts.cues(songBars, from: first).map { CuePlace(kind: $0.kind, time: time(bar + $0.bar * 4)) }
         return found
     }
 
-    /// The level of the low, middle, and high part of the sound in each step, on a log scale.
-    static func bandLevels(_ samples: [Float], rate: Double) -> [[Double]] {
+    /// The level of the low, middle, and high part of the sound in each step, on a log scale. Then the same for the nine
+    /// bands of `SongSound`.
+    static func bandLevels(_ samples: [Float], rate: Double) -> (three: [[Double]], nine: [Float]) {
         let fft = FFT(size: window), hann = FFT.hann(window)
         let width = rate / Double(window)
         let low = max(2, Int(160 / width)), middle = Int(2_000 / width), high = min(window / 2, Int(9_000 / width))
         var re = [Float](repeating: 0, count: window), im = re
-        var out: [[Double]] = []
-        out.reserveCapacity(samples.count / hop)
+        var out: [[Double]] = [], nine: [Float] = []
+        out.reserveCapacity(samples.count / hop); nine.reserveCapacity(samples.count / hop * SongSound.bands)
+        let edges = SongSound.edges
         var start = 0
         while start + window <= samples.count {
             for i in 0..<window { re[i] = samples[start + i] * hann[i]; im[i] = 0 }
@@ -102,9 +103,14 @@ public struct TrackStructure: Equatable, Sendable {
                 if b <= low { sum.0 += power } else if b <= middle { sum.1 += power } else { sum.2 += power }
             }
             out.append([sum.0, sum.1, sum.2].map { log10(1 + Double($0)) })
+            for band in 0..<SongSound.bands {
+                var power: Float = 0
+                for b in edges[band]..<edges[band + 1] { power += re[b] * re[b] + im[b] * im[b] }
+                nine.append(log10(1 + power))
+            }
             start += hop
         }
-        return out
+        return (out, nine)
     }
 
     /// The exact tempo and the step of the first beat: the pair whose beats land on the most hits.
