@@ -14,7 +14,7 @@ struct CueLetter: View {
             .foregroundStyle(isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(isMine ? CamelotColor.onBar(key) : CamelotColor.bar(key)))
             .frame(width: 20, height: 20)
             .background(isMine ? CamelotColor.bar(key) : .clear, in: shape)
-            .overlay { shape.strokeBorder(isEmpty ? AnyShapeStyle(Light.line) : AnyShapeStyle(CamelotColor.bar(key)), lineWidth: 1.5) }
+            .overlay { shape.strokeBorder(isEmpty ? AnyShapeStyle(Light.line) : AnyShapeStyle(CamelotColor.bar(key)), lineWidth: 1) }
             .accessibilityHidden(true)
     }
 }
@@ -122,7 +122,7 @@ private struct Pad: View {
             .padding(Space.sm).frame(maxWidth: .infinity, alignment: .leading)
             .background(hovering ? Light.raisedHover : cue == nil ? .clear : Light.raised, in: shape)
             .overlay {
-                if isOpen { shape.strokeBorder(CamelotColor.bar(track.key), lineWidth: 1.5) }
+                if isOpen { shape.strokeBorder(CamelotColor.bar(track.key), lineWidth: 2) }
                 else if cue == nil { shape.strokeBorder(Light.raisedHover, style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
             }
             .contentShape(shape)

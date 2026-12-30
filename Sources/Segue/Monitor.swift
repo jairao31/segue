@@ -648,7 +648,7 @@ enum WaveDrawing {
         ctx.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: height)), with: .color(color))
         let box = Path(roundedRect: CGRect(x: left, y: 0, width: side, height: side).insetBy(dx: 0.75, dy: 0.75), cornerRadius: 4)
         ctx.fill(box, with: .color(cue.isMine ? color : ground))
-        ctx.stroke(box, with: .color(color), lineWidth: 1.5)
+        ctx.stroke(box, with: .color(color), lineWidth: 1)
         ctx.draw(Text(cue.letter).font(.system(size: 10, weight: .bold)).foregroundStyle(cue.isMine ? CamelotColor.onBar(key) : color), at: CGPoint(x: left + side / 2, y: side / 2))
     }
 }
@@ -670,7 +670,7 @@ private struct SongWave: View {
             bars.opacity(player == nil ? 1 : 0.4)
             if let player { bars.mask { Head(player: player, duration: duration, isMask: true) } }
             Canvas { ctx, size in for cue in cues { WaveDrawing.flag(ctx, cue, at: cue.time / max(0.01, duration) * size.width, height: size.height, key: key, ground: isDeck ? StudioStyle.panel : StudioStyle.bar) } }
-            if let player { Head(player: player, duration: duration, isMask: false, onGlass: !isDeck) }
+            if let player { Head(player: player, duration: duration, isMask: false, onGlass: !isDeck, cues: cues) }
         }
     }
 
@@ -691,13 +691,16 @@ private struct SongWave: View {
         let duration: Double
         let isMask: Bool
         var onGlass = false
+        var cues: [HotCue] = []
         var body: some View {
             GeometryReader { proxy in
                 let x = proxy.size.width * min(1, player.time / max(0.01, duration))
                 if isMask { Rectangle().frame(width: x) }
                 else {
                     // The primary color turns gray on the player's glass, so the line has the shade of the highs there.
-                    Capsule().fill(onGlass ? CamelotColor.wave(player.track?.key)[2] : Color.primary).frame(width: 2).offset(x: max(0, x - 1)) // grid: ok the playhead follows the time
+                    Capsule().fill(onGlass ? CamelotColor.wave(player.track?.key)[2] : Color.primary).frame(width: 2)
+                        .padding(.top, cues.contains { abs(proxy.size.width * $0.time / max(duration, 1) - x) < 8 } ? 16 : 0) // Never over the letter of a cue.
+                        .offset(x: max(0, x - 1)) // grid: ok the playhead follows the time
                 }
             }.allowsHitTesting(false)
         }

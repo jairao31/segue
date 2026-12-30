@@ -92,7 +92,7 @@ struct RekordboxExportSheet: View {
         }
         .padding(.horizontal, Space.lg).frame(height: 52)
         .background(isChosen ? Light.raised : Light.well, in: shape)
-        .overlay { if isChosen { shape.strokeBorder(.tint, lineWidth: 1.5) } }
+        .overlay { if isChosen { shape.strokeBorder(.tint, lineWidth: 2) } }
         .opacity(isOn ? 1 : 0.5).disabled(!isOn)
     }
 

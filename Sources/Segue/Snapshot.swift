@@ -205,7 +205,7 @@ enum Snapshot {
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 // Suggested cues, one of the person's own, and the drop open for a new name.
                 ("hot-cues", .crate, { sampleCues(model) }, { model.player.close(); clearCues(model) }),
-                ("hot-cues-empty", .crate, { model.crateSelection = model.tracks.first { $0.title == "Untitled 4" }?.uuid; model.finderTab = .cues }, { clearCues(model) }),
+                ("hot-cues-empty", .crate, { model.crateSelection = model.tracks.first { $0.title == "Untitled 4" }?.uuid; model.finderTab = .cues; model.snapsCues = false }, { model.snapsCues = true; clearCues(model) }),
                 ("export", .crate, { sampleCues(model); sampleRekordbox(model); model.rekordboxScope = .crate; model.showsRekordboxExport = true },
                  { model.showsRekordboxExport = false; Preferences.rekordboxLibrary = nil; model.player.close(); clearCues(model) }),
                 ("export-first", .crate, { sampleFolders(model); model.crateFolder = "House"; model.beginRekordboxExport() },
