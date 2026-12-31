@@ -250,7 +250,7 @@ struct PlaylistRow: View {
             Button("View Items") { composer.showsItems = true }
                 .help("Choose which items to download")
         }
-        .sheet(isPresented: $composer.showsItems) { PlaylistSheet(info: info).sheetLook() }
+        .sheet(isPresented: $composer.showsItems) { PlaylistSheet(info: info).modifier(FolderSheetHost(isOnPlaylist: true)).sheetLook() }
     }
 
     private var details: String {

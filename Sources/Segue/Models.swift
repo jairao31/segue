@@ -326,6 +326,13 @@ final class AppModel {
     /// The main music folder and its chosen subfolders, or nil when Segue watches nothing (MusicFolder.swift).
     var watched = Preferences.watchedFolder
     var showsWatchedFolders = false
+    /// While set, the window that asks for a folder by name is open (NewFolder.swift).
+    var folderRequest: FolderRequest?
+    /// The list that shows a field for a new folder.
+    var newFolderPlace: NewFolderPlace?
+    /// The songs that moved last, for Undo (SongMoves.swift).
+    var movedSongs: MovedSongs?
+    @ObservationIgnored var isMovingSongs = false
     /// Words that show for a moment after Check for New Songs.
     var crateNotice: String?
     /// Songs whose file was deleted (MissingTracks.swift).

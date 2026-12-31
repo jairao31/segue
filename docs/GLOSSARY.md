@@ -67,6 +67,8 @@ One name per idea. Use these words in buttons, menus, titles, tooltips, and erro
 | More Like This | A list of new songs that go with one song. Its icon is a record with two more behind it | radio, similar songs, recommendations |
 | Play Next Song | When a song from the Crate ends, the one below it in the list plays | autoplay, queue |
 | Folders | The watched folders beside the Crate's songs | file manager, tree |
+| New Folder | Makes a real folder in the main music folder. It is watched from the start | Add folder, Create category |
+| Move to Folder | Moves the files of songs in the Crate to another watched folder. Notes, cues and playlists stay | Transfer, Sort |
 | Hot Cue | A place in a song on one of the pads A to H. Short: cue | marker, mark, memory cue |
 | Pad | One of the eight buttons for the Hot Cues, A to H | slot, button |
 | Suggested by Segue, Set by you | Who made a Hot Cue. Outlined letter or filled letter | automatic, manual |

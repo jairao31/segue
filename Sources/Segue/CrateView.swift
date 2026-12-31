@@ -59,6 +59,7 @@ struct CrateView: View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
             MissingBar()
+            MovedBar()
             if tracks.isEmpty {
                 ContentUnavailableView {
                     Label("No Tracks", systemImage: "music.note.list")
@@ -173,6 +174,7 @@ struct CrateView: View {
                 Button(model.showsCrateFolders ? "Hide Folders" : "Show Folders", systemImage: "sidebar.squares.left") { model.showsCrateFolders.toggle() }
                     .disabled(model.lacksFolderRoom || model.crateFolders.isEmpty)
                 Divider()
+                Button("New Folder…", systemImage: "folder.badge.plus") { model.askForNewFolder() }
                 Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
                 Button("Check for New Songs", systemImage: "arrow.clockwise") { Task { await model.checkFoldersNow() } }
                 Divider()
@@ -231,7 +233,8 @@ struct CrateView: View {
             if !model.hasFolderColumn {
                 PillPicker(title: "Folder", selection: $model.crateFolder,
                            options: [(nil, "All folders")] + model.crateFolders.map { ($0, $0.isEmpty ? "Songs not in a subfolder" : $0) },
-                           showsTitle: false, maxNameWidth: 180, more: ("Watched Folders…", { model.showsWatchedFolders = true }))
+                           showsTitle: false, maxNameWidth: 180,
+                           more: (model.watched == nil ? [] : [("New Folder…", { model.askForNewFolder() })]) + [("Watched Folders…", { model.showsWatchedFolders = true })])
                     .help(model.crateFolder ?? "Show one of your watched folders")
             }
             Text("BPM").foregroundStyle(.secondary).fixedSize()
@@ -263,7 +266,7 @@ struct CrateView: View {
     }
 
     private func table(_ shown: [Track]) -> some View {
-        Table(shown, selection: selection, sortOrder: $sortOrder, columnCustomization: $columns) {
+        Table(of: Track.self, selection: selection, sortOrder: $sortOrder, columnCustomization: $columns) {
             TableColumn("Title", value: \.title) { track in
                 TitleCell(model: model, track: track, showsFlag: !hasPreviewRoom, isTight: !hasTimeRoom)
             }
@@ -303,6 +306,9 @@ struct CrateView: View {
                 }
                 .width(min: 44, ideal: 44, max: 48).customizationID("time")
             }
+        } rows: {
+            // Onto a folder beside the list, to move the file there.
+            ForEach(shown) { TableRow($0).draggable(DraggedSong(id: $0.uuid)) }
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
             let chosen = shown.filter { ids.contains($0.persistentModelID) }
@@ -317,6 +323,7 @@ struct CrateView: View {
                     Button("Practise together") { model.coach(chosen[0], chosen[1]) }
                     Button("Save as Good Mix") { model.saveGoodMix(chosen[0], chosen[1]) }
                 }
+                MoveToFolderMenu(model: model, tracks: chosen)
                 PlaylistMenu(model: model, tracks: chosen)
                 Menu("Add \(chosen.count) tracks to set") {
                     ForEach(model.sets) { set in
@@ -339,6 +346,7 @@ struct CrateView: View {
                     .disabled(!track.fileExists)
                 Button("Good With…") { model.beginGoodMix(with: track) }
                 Button("More Like This") { model.moreLike(track) }
+                MoveToFolderMenu(model: model, tracks: [track])
                 PlaylistMenu(model: model, tracks: [track])
                 Menu("Add to Set") {
                     ForEach(model.sets) { set in

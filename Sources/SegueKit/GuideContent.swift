@@ -83,7 +83,7 @@ public enum Guide {
             GuideItem("Songs of a DJ set", "waveform.badge.magnifyingglass", "Paste the link of a DJ set. If its page lists the songs, Segue finds each one, and you pick what to download.", "Find Songs in Set…", "⌥⌘F"),
         ]),
         GuideTopic(id: "downloads", title: "Downloads", symbol: "arrow.down.circle", summary: "Where songs go, and what happens on the way.", place: .downloads, items: [
-            GuideItem("Save to", "folder", "The Save to menu on Home shows where new songs go. It lists your watched folders, and Segue remembers the last one."),
+            GuideItem("Save to", "folder", "The Save to menu on Home shows where new songs go. It lists your watched folders, and New Folder… makes another one. Segue remembers the last one."),
             GuideItem("Change the folder later", "folder.badge.gearshape", "Each download has a menu to move it to another folder, also when it is finished.", "Move Download To…", "⌃⌘M"),
             GuideItem("The list of downloads", "list.bullet", "Press Downloads at the top of Home to see what runs, waits, or just finished.", "Show Downloads", "⌥⌘L"),
             GuideItem("Pause everything", "pause.circle", "Hold all downloads, and go on later. If you quit halfway, Segue can resume them the next time.", "Queue", "⌥⌘P"),
@@ -95,6 +95,9 @@ public enum Guide {
             GuideItem("Add music by hand", "plus", "Add files or a folder without watching it. You can also drop them on the Studio page.", "Add Music to Crate…", "⇧⌘O"),
             GuideItem("Search and filter", "line.3.horizontal.decrease", "Search by title, artist or tag, and set a BPM range. The chips show Favourites, Added today, Warm up, Peak time and more.", "Search Crate", "⌘F"),
             GuideItem("Folders beside the songs", "sidebar.squares.left", "Click a folder to see only its songs. The folder of the song you play or select is marked.", "Folders in Crate", "⌃⌘E"),
+            GuideItem("Make a folder", "folder.badge.plus", "Press + above the folders and type a name. The folder is a real one, inside your main music folder, and Segue watches it from the start.", "New Folder…", "⌥⇧⌘N"),
+            GuideItem("Move songs to a folder", "folder", "Drag songs from the list onto a folder. The files move, and notes, cues and playlists stay. You can undo it.", "Move to Folder…", "⌥⇧⌘M"),
+            GuideItem("Moved songs in rekordbox", "arrow.triangle.branch", "rekordbox still looks in the old folder. Choose File > Display All Missing Files there, then Auto Relocate. If it finds none, use Relocate."),
             GuideItem("Edit a song", "slider.horizontal.3", "Change the key, BPM, genre, tags or energy. Select several songs to edit them together.", "Edit", "⌘I"),
             GuideItem("Check a key by ear", "ear", "A “?” after a key means Segue is not sure of it. Play the song and correct the key if it is wrong. Your value stays."),
             GuideItem("Tidy Crate", "wand.and.sparkles", "Cleans names like “03_Artist_-_Title_[FREE DL]”, finds songs added twice, and fills in genres. Your files are never changed.", "Tidy Crate…", "⌥⌘T"),

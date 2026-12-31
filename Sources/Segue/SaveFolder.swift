@@ -114,20 +114,21 @@ extension AppModel {
                 analyseAgainWhenFree(track)
             }
         }
+        ownedEdition += 1
         try? context.save()
         if left > 0 { problem = "Unable to move \(left == 1 ? "the file" : "\(left) files") to “\(folder.lastPathComponent)”. Check that you can write to that folder." }
         return left == 0
     }
 
-    nonisolated private static func moveFile(_ from: URL, into folder: URL) -> URL? {
+    nonisolated static func moveFile(_ from: URL, into folder: URL, named: String? = nil) -> URL? {
         let fm = FileManager.default
-        let name = DuplicateFinder.uniqueName(from.lastPathComponent) { fm.fileExists(atPath: folder.appending(path: $0).path) }
+        let name = DuplicateFinder.uniqueName(named ?? from.lastPathComponent) { fm.fileExists(atPath: folder.appending(path: $0).path) }
         let to = folder.appending(path: name)
         do { try fm.moveItem(at: from, to: to); return to } catch { return nil }
     }
 
     /// An analysis that was running drops its answer when the file moves.
-    private func analyseAgainWhenFree(_ track: Track) {
+    func analyseAgainWhenFree(_ track: Track) {
         let id = track.uuid
         guard track.analysisState == 0 || analysingIDs.contains(id) else { return }
         Task { [weak self] in
@@ -143,6 +144,8 @@ struct FolderChoices: View {
     @Environment(AppModel.self) private var model
     let current: URL?
     let message: String
+    /// What a new folder is used for.
+    let newWords: String
     let pick: (URL) -> Void
 
     var body: some View {
@@ -151,6 +154,9 @@ struct FolderChoices: View {
         if watched.isEmpty {
             Divider()
             Button("Choose Other Folder…") { if let url = model.pickFolder(message: message) { pick(url) } }
+        } else {
+            Divider()
+            Button("New Folder…") { model.folderRequest = FolderRequest(job: .pick(words: newWords, run: pick)) }
         }
     }
 
@@ -173,7 +179,7 @@ struct SaveFolderMenu: View {
         HStack(spacing: Space.sm) {
             if showsTitle { Text("Save to").foregroundStyle(.secondary) }
             Menu {
-                FolderChoices(current: model.saveFolder, message: "Choose where Segue saves downloads") { model.useFolder($0) }
+                FolderChoices(current: model.saveFolder, message: "Choose where Segue saves downloads", newWords: "New downloads go there.") { model.useFolder($0) }
             } label: {
                 MenuName(model.saveFolder.shortName, symbol: "folder", maxWidth: maxNameWidth)
             }
@@ -192,7 +198,7 @@ struct MoveToMenu: View {
 
     var body: some View {
         Menu("Move To") {
-            FolderChoices(current: downloads.first?.folder, message: "Choose a folder for \(downloads.count == 1 ? "this song" : "these songs")") { folder in
+            FolderChoices(current: downloads.first?.folder, message: "Choose a folder for \(downloads.count == 1 ? "this song" : "these songs")", newWords: downloads.count == 1 ? "This song goes there." : "These songs go there.") { folder in
                 let ids = downloads.map(\.uuid)
                 Task { await model.move(ids, to: folder) }
             }
@@ -217,7 +223,7 @@ struct SaveNoticeBar: View {
                 }
                 .help(notice.folder.path(percentEncoded: false))
                 Menu("Change Folder") {
-                    FolderChoices(current: notice.folder, message: "Choose a folder for \(notice.title) and the next downloads") { folder in
+                    FolderChoices(current: notice.folder, message: "Choose a folder for \(notice.title) and the next downloads", newWords: "\(notice.title) and the next downloads go there.") { folder in
                         Task { await model.changeFolder(of: notice, to: folder) }
                     }
                 }

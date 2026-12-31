@@ -16,6 +16,11 @@
 <key>CFBundleURLName</key><string>com.jaiganeshrao.segue</string>
 <key>CFBundleURLSchemes</key><array><string>segue</string></array>
 </dict></array>
+<key>UTExportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>com.jaiganeshrao.segue.song</string>
+<key>UTTypeDescription</key><string>Song in Segue</string>
+<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+</dict></array>
 <key>ATSApplicationFontsPath</key><string>Fonts</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>

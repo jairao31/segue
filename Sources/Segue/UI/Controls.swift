@@ -100,8 +100,8 @@ struct PillPicker<Value: Hashable>: View {
     var showsTitle = true
     /// A longer name is cut on the button. The menu shows all of it.
     var maxNameWidth: CGFloat?
-    /// A command under the choices.
-    var more: (name: String, run: () -> Void)?
+    /// Commands under the choices.
+    var more: [(name: String, run: () -> Void)] = []
 
     var body: some View {
         let current = options.first { $0.value == selection }?.name ?? "–"
@@ -111,9 +111,9 @@ struct PillPicker<Value: Hashable>: View {
                 Picker(title, selection: $selection) {
                     ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
                 }.pickerStyle(.inline).labelsHidden()
-                if let more {
+                if !more.isEmpty {
                     Divider()
-                    Button(more.name) { more.run() }
+                    ForEach(more, id: \.name) { command in Button(command.name) { command.run() } }
                 }
             } label: { MenuName(current, maxWidth: maxNameWidth) }
             .menuIndicator(.hidden)

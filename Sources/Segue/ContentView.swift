@@ -58,6 +58,7 @@ struct ContentView: View {
                 .background { DeckWatcher() }
                 .windowButtonsInBar()
                 .modifier(PlaylistNamePrompt())
+                .modifier(FolderSheetHost())
                 .sheet(isPresented: Bindable(model.setFinder).isOpen) { SetFinderSheet().sheetLook() }
                 .ask("Segue", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } }), message: model.problem ?? "",
                      actions: [AskAction(title: "OK", kind: .main)])

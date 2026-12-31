@@ -242,6 +242,7 @@ extension AppModel {
         try? context.save()
         missing = MissingTracks()
         removedMissing = []
+        movedSongs = nil
         crateSelection = nil
         wheelKey = nil
         practicePair = nil

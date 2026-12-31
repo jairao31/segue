@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import SwiftUI
 import AVFoundation
 import AppKit
@@ -1280,6 +1281,7 @@ enum SelfTest {
         await checkWatchedFolders(model)
         await checkMissingSongs(model)
         await checkRenamedFolders(model)
+        await checkNewFolders(model)
         await checkHotCues(model)
 
         // Clear Crate
@@ -1631,6 +1633,184 @@ enum SelfTest {
         for track in inside() { model.removeFromCrate(track) }
         if let item { model.remove(item, trashFile: false) }
         for url in [home, URL(fileURLWithPath: "/tmp/Segue-selftest-renamed-away", isDirectory: true)] { try? fm.removeItem(at: url) }
+    }
+
+    // MARK: New folders, and moving songs (S-109, S-110)
+
+    private static func checkNewFolders(_ model: AppModel) async {
+        let fm = FileManager.default
+        let home = URL(fileURLWithPath: "/tmp/Segue-selftest-newfolder", isDirectory: true), saveBefore = model.saveFolder, recent = Preferences.recentFolders
+        try? fm.removeItem(at: home)
+        let place = AppModel.resolved(home.path)
+        func file(_ path: String) -> String { place + "/" + path }
+        func put(_ path: String) {
+            let url = URL(fileURLWithPath: file(path))
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(count: 500).write(to: url)
+        }
+        func inside() -> [Track] { model.tracks.filter { $0.path.contains("Segue-selftest-newfolder") } }
+        func song(_ title: String) -> Track? { inside().first { $0.title == title } }
+        func settle() async {
+            try? await Task.sleep(for: .seconds(3))
+            while let check = model.folderCheck { await check.value; await Task.yield() }
+        }
+        func name(_ made: Result<String, FolderProblem>) -> String? { try? made.get() }
+        put("House/Zed - Iris [Am 124].wav")
+        // A real one, to play while it moves.
+        if let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1), let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100 * 30),
+           let sound = try? AVAudioFile(forWriting: URL(fileURLWithPath: file("House/Zed - Iris [Am 124].wav")), settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16]) {
+            silence.frameLength = silence.frameCapacity
+            try? sound.write(from: silence)
+        }
+        put("House/Zed - Rose [Am 124].mp3"); put("House/Zed - Lily [Am 124].mp3")
+        put("Melodic/Zed - Rose [Am 124].mp3"); put("Practice/Zed - Tick [Am 120].mp3")
+        model.setWatched(WatchedFolder(root: place, skipped: ["Practice"]))
+        _ = await waitUntil(15) { inside().count == 4 }
+        await settle()
+        guard let iris = song("Iris"), let lily = song("Lily"), inside().count == 4 else { check("the songs for the folder check are in the Crate", false, "\(inside().map(\.path))"); return }
+
+        check("a new folder is on the disk, in the Crate and in Save to at once", name(model.makeWatchedFolder(" Afro House ")) == "Afro House" && fm.fileExists(atPath: file("Afro House"))
+              && model.crateFolders == ["Afro House", "House", "Melodic"] && model.watchedChoices.contains { $0.lastPathComponent == "Afro House" }, "\(model.crateFolders)")
+        let folders = AppModel.folderNames(in: place).count
+        check("a name that is there gives that folder and makes no second one", name(model.makeWatchedFolder("afro house")) == "Afro House" && AppModel.folderNames(in: place).count == folders)
+        check("a name with a slash is refused", name(model.makeWatchedFolder("Hip-Hop/R&B")) == nil && AppModel.folderNames(in: place).count == folders)
+        check("an unticked folder with that name is ticked again", name(model.makeWatchedFolder("practice")) == "Practice" && model.watched?.skipped == [])
+        check("and its songs join the Crate", await waitUntil(15) { song("Tick") != nil })
+        await settle()
+
+        // Moving, with everything Segue knows about the songs.
+        iris.notes = "keep me"
+        iris.cues.set(0, at: 12)
+        let id = iris.uuid
+        model.beginNewPlaylist(with: [iris])
+        model.playlistNaming?.name = "Movers"
+        model.commitPlaylistName()
+        let list = model.currentPlaylist
+        let item = Download(url: URL(string: "https://youtu.be/movedsong01")!, title: "Iris", thumbnail: nil, durationSeconds: 60, options: DownloadOptions(audioFormat: .m4a))
+        item.state = .done; item.filePath = iris.path; item.folderPath = file("House")
+        model.context.insert(item)
+        try? model.player.load(iris, at: 0)
+        let edition = model.ownedEdition
+        let rose = inside().first { $0.path == file("House/Zed - Rose [Am 124].mp3") }
+        await model.moveSongs([id, rose?.uuid ?? id], to: "Melodic")
+        check("songs move with their files, and one with a name that is taken gets a number", iris.path == file("Melodic/Zed - Iris [Am 124].wav") && iris.fileExists && !fm.fileExists(atPath: file("House/Zed - Iris [Am 124].wav"))
+              && rose?.path == file("Melodic/Zed - Rose [Am 124] 2.mp3") && rose?.fileExists == true && fm.fileExists(atPath: file("Melodic/Zed - Rose [Am 124].mp3")), "\(iris.path) \(rose?.path ?? "-")")
+        check("notes, cues, playlists, the player and the download go along", iris.notes == "keep me" && iris.cues[0]?.time == 12 && list?.trackIDs == [id] && model.player.id == id
+              && item.filePath == iris.path && item.folderPath == file("Melodic") && model.crateFolder(of: iris) == "Melodic" && model.ownedEdition > edition, "\(item.filePath)")
+        let time = model.player.time
+        check("a song that plays goes on while its file moves", await waitUntil(5) { model.player.playing && model.player.time > time + 0.5 })
+        await settle()
+        check("a move adds no song twice and none looks missing", inside().count == 5 && !model.showsMissing, "\(inside().map(\.path))")
+        await model.moveSongs([id], to: "Melodic")
+        check("a song that is there already stays", iris.path == file("Melodic/Zed - Iris [Am 124].wav") && model.movedSongs?.moves.count == 2)
+        await model.undoMoveSongs()
+        check("Undo puts them back under their old names", iris.path == file("House/Zed - Iris [Am 124].wav") && iris.fileExists && rose?.path == file("House/Zed - Rose [Am 124].mp3") && rose?.fileExists == true
+              && item.filePath == iris.path && model.movedSongs == nil, "\(iris.path) \(rose?.path ?? "-")")
+        await model.moveSongs([lily.uuid], to: "Afro House")
+        try? fm.moveItem(atPath: file("Afro House"), toPath: file("Afro"))
+        model.followFolders()
+        await model.undoMoveSongs()
+        check("Undo works after the folder got another name", lily.path == file("House/Zed - Lily [Am 124].mp3") && lily.fileExists, lily.path)
+        try? fm.removeItem(atPath: lily.path)
+        await model.moveSongs([lily.uuid], to: "Melodic")
+        check("a song without a file is named, not moved", model.problem?.contains("no file to move") == true && model.movedSongs == nil, model.problem ?? "-")
+        model.problem = nil
+        model.crateMulti = [id, lily.uuid]
+        check("a drag on a selected song takes all selected ones, on another only that", Set(model.songs(dragged: [id])) == [id, lily.uuid] && model.songs(dragged: [rose?.uuid ?? id]) == [rose?.uuid ?? id])
+        model.crateMulti = []
+        await settle()
+        await checkFolderColumn(model, song: iris, file: file)
+
+        model.player.close()
+        if let list { model.delete(list) }
+        model.context.delete(item)
+        model.movedSongs = nil
+        model.setWatched(nil)
+        model.saveFolderMoved(to: saveBefore)
+        Preferences.recentFolders = recent
+        for track in inside() { model.removeFromCrate(track) }
+        model.missing = MissingTracks()
+        try? fm.removeItem(at: home)
+    }
+
+    /// The field beside the songs with real keys, and a song dropped on a folder.
+    private static func checkFolderColumn(_ model: AppModel, song: Track, file: (String) -> String) async {
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else { return check("the window is there", false) }
+        model.showCrate()
+        guard await waitUntil(5, { model.hasFolderColumn && NSApp.pageTable != nil }) else { return print("SKIP the folders beside the songs: the window has no room") }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        if await waitUntil(3, { window.isKeyWindow }) {
+            func key(_ letters: String, _ code: UInt16) {
+                if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code) { NSApp.sendEvent(event) }
+            }
+            func type(_ words: String) async {
+                model.askForNewFolder()
+                _ = await waitUntil(3) { (window.firstResponder as? NSTextView)?.isEditable == true }
+                (window.firstResponder as? NSTextView)?.insertText(words, replacementRange: NSRange(location: 0, length: 0))
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            await type("Tech House 2")
+            key("\r", 36)
+            let made = await waitUntil(3) { model.newFolderPlace == nil }
+            if !made, !window.isKeyWindow { print("SKIP the field for a new folder: another app came to the front") } else {
+                check("a name typed beside the songs makes the folder with Return", made && model.crateFolders.contains("Tech House 2") && model.crateFolder == nil, "\(model.crateFolders)")
+                await type("Nothing")
+                key("\u{1b}", 53)
+                let closed = await waitUntil(3) { model.newFolderPlace == nil }
+                check("Escape closes the field and makes nothing", closed && !FileManager.default.fileExists(atPath: file("Nothing")))
+            }
+        } else { print("SKIP the field for a new folder: another app keeps the front") }
+
+        // The list hands out its songs, and a folder takes them. macOS moves the pointer in between, so that part is left out.
+        let table = NSApp.pageTable, outline = table as? NSOutlineView
+        guard let table, table.numberOfRows > 0,
+              let writer = outline.flatMap({ view in view.item(atRow: 0).flatMap { view.dataSource?.outlineView?(view, pasteboardWriterForItem: $0) } }) ?? table.dataSource?.tableView?(table, pasteboardWriterForRow: 0) else {
+            return check("a row of the Crate can be dragged", false, "\(table.map { "\(type(of: $0)) \(String(describing: $0.dataSource)) \($0.numberOfRows)" } ?? "no table")")
+        }
+        let board = NSPasteboard(name: NSPasteboard.Name("Segue-selftest-drag"))
+        board.clearContents()
+        check("a row of the Crate can be dragged, as a song and nothing else", writer.writableTypes(for: board).contains { $0.rawValue == UTType.segueSong.identifier } && !writer.writableTypes(for: board).contains(.fileURL),
+              "\(writer.writableTypes(for: board).map(\.rawValue))")
+        let dragged = NSPasteboardItem()
+        if let data = try? JSONEncoder().encode(DraggedSong(id: song.uuid)) { dragged.setData(data, forType: .init(UTType.segueSong.identifier)) }
+        board.writeObjects([dragged])
+        // SwiftUI puts one view for drops over each folder, from top to bottom.
+        func targets(in view: NSView) -> [NSView] { (view.registeredDraggedTypes.isEmpty || view.bounds.height != 32 ? [] : [view]) + view.subviews.flatMap(targets) }
+        let rows = (window.contentView.map(targets) ?? []).sorted { $0.convert($0.bounds, to: nil).minY > $1.convert($1.bounds, to: nil).minY }
+        let place = model.crateFolders.firstIndex(of: "Melodic") ?? 0
+        guard rows.count == model.crateFolders.count else { return check("every folder takes songs", false, "\(rows.count) of \(model.crateFolders.count)") }
+        let frame = rows[place].convert(rows[place].bounds, to: nil)
+        let drop = TestDrop(board: board, window: window, place: NSPoint(x: frame.midX, y: frame.midY))
+        let welcome = !rows[place].draggingEntered(drop).isEmpty
+        try? await Task.sleep(for: .milliseconds(200))
+        let taken = welcome && rows[place].prepareForDragOperation(drop) && rows[place].performDragOperation(drop)
+        rows[place].concludeDragOperation(drop)
+        let took = await waitUntil(5) { song.path == file("Melodic/Zed - Iris [Am 124].wav") }
+        check("a song dropped on a folder moves there", took && song.fileExists && model.movedSongs?.moves.map(\.song) == [song.uuid], "\(welcome) \(taken) \(song.path)")
+        if took { await model.undoMoveSongs() }
+        board.releaseGlobally()
+    }
+
+    /// Stands in for macOS while a song is held over a folder.
+    private final class TestDrop: NSObject, NSDraggingInfo {
+        let draggingPasteboard: NSPasteboard
+        let draggingDestinationWindow: NSWindow?
+        let draggingLocation: NSPoint
+        init(board: NSPasteboard, window: NSWindow, place: NSPoint) { draggingPasteboard = board; draggingDestinationWindow = window; draggingLocation = place }
+        var draggingSourceOperationMask: NSDragOperation { [.copy, .move, .generic] }
+        var draggedImageLocation: NSPoint { draggingLocation }
+        var draggedImage: NSImage? { nil }
+        var draggingSource: Any? { nil }
+        let draggingSequenceNumber = Int.random(in: 1...1_000_000)
+        var draggingFormation = NSDraggingFormation.default
+        var animatesToDestination = false
+        var numberOfValidItemsForDrop = 1
+        var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+        func slideDraggedImage(to screenPoint: NSPoint) {}
+        func resetSpringLoading() {}
+        func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
     }
 
     private actor PathLog {

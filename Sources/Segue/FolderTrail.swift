@@ -95,6 +95,7 @@ extension AppModel {
         if let path = new(FolderList.clean(saveFolder.path)) { saveFolderMoved(to: URL(fileURLWithPath: path, isDirectory: true)) }
         if let before = folderBefore, let path = new(FolderList.clean(before.path)) { folderBefore = URL(fileURLWithPath: path, isDirectory: true) }
         Preferences.recentFolders = Preferences.recentFolders.reversed().reduce([]) { FolderList.adding(new($1) ?? $1, to: $0) }
+        if let moved = movedSongs { movedSongs?.moves = moved.moves.map { MovedSongs.Move(song: $0.song, from: new($0.from) ?? $0.from, to: new($0.to) ?? $0.to) } }
         if let notice = saveNotice, let path = new(FolderList.clean(notice.folder.path)) { saveNotice?.folder = URL(fileURLWithPath: path, isDirectory: true) }
         if folder != watched {
             let isElsewhere = folder?.root != watched?.root

@@ -8,6 +8,7 @@ struct WatchedFoldersSheet: View {
     @State private var root: String?
     @State private var choices: [SubfolderChoice] = []
     @State private var isLoading = false
+    private var isNaming: Bool { model.newFolderPlace == .watchedFolders }
 
     private var newSongs: Int { choices.filter(\.isOn).map(\.newSongs).reduce(0, +) }
 
@@ -32,6 +33,7 @@ struct WatchedFoldersSheet: View {
                 } else if choices.isEmpty {
                     ContentUnavailableView("No Folders or Songs", systemImage: "folder", description: Text("Songs you put here later are found by themselves."))
                         .frame(minHeight: 280)
+                    newFolder.controlSize(.small)
                 } else {
                     List($choices) { $choice in
                         Toggle(isOn: $choice.isOn) {
@@ -47,9 +49,13 @@ struct WatchedFoldersSheet: View {
                     HStack {
                         Button("Tick All") { for i in choices.indices { choices[i].isOn = true } }
                         Button("Untick All") { for i in choices.indices { choices[i].isOn = false } }
+                        newFolder
                         Spacer()
                         Text(newSongs == 0 ? "Nothing new to add" : "\(newSongs.formatted()) new \(newSongs == 1 ? "song" : "songs") to add").monospacedDigit()
                     }.controlSize(.small)
+                }
+                if isNaming {
+                    NewFolderField(folder: root.map { WatchedFolder(root: $0, skipped: Set(choices.filter { !$0.isOn }.map(\.name))) }, make: { model.makeFolder($0, in: root) }) { add($0) }
                 }
                 Text("Folders you make later are ticked for you. Unticking a folder keeps the songs that are already in the Crate.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -60,10 +66,11 @@ struct WatchedFoldersSheet: View {
                         .help("Songs already in the Crate stay")
                 }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                // While a folder is named, Return and Escape belong to the field.
+                Button("Cancel") { dismiss() }.keyboardShortcut(isNaming ? nil : .cancelAction)
                 Button(newSongs == 0 ? "Watch Folders" : "Watch and Add \(newSongs.formatted())") { save() }
                     .mainAction()
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(isNaming ? nil : .defaultAction)
                     .disabled(root == nil || isLoading)
             }
         }
@@ -71,6 +78,7 @@ struct WatchedFoldersSheet: View {
         .frame(width: 520)
         .noInitialFocus()
         .onAppear { if root == nil { root = model.suggestedMusicFolder } }
+        .onDisappear { model.newFolderPlace = nil }
         .task(id: root) {
             guard let root else { return }
             isLoading = true
@@ -79,6 +87,19 @@ struct WatchedFoldersSheet: View {
             choices = found
             isLoading = false
         }
+    }
+
+    private var newFolder: some View {
+        Button("New Folder", systemImage: "plus") { model.newFolderPlace = .watchedFolders }.disabled(isNaming).help("Make a folder in the main folder")
+    }
+
+    /// A new folder is ticked, and so is one that was there under this name.
+    private func add(_ name: String?) {
+        model.newFolderPlace = nil
+        guard let name else { return }
+        if let index = choices.firstIndex(where: { $0.name == name }) { choices[index].isOn = true; return }
+        choices.append(SubfolderChoice(name: name, songs: 0, newSongs: 0, isOn: true))
+        choices.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func detail(_ choice: SubfolderChoice) -> String {

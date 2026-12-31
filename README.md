@@ -46,7 +46,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Press the arrow on a song to open its page on YouTube Music in your browser, for example to save it to one of your playlists. The player there has the arrow too. If you use more than one browser, pick the one for links in **Settings > General**.
 - Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Songs you already have carry a mark with their folder, like **In Melodic**, and other versions have a mark too. Click a mark to see the file you have, listen to it, or show it in the Crate. Before a playlist downloads, Segue says how many of its songs you have, and one click gets only the new ones.
 - Watch each song download right where you started it, with speed, time left and Cancel. When YouTube refuses a download, Segue tries again by itself.
-- See where each song is saved when you click Download, and send it to another folder right there. Segue remembers the folder.
+- See where each song is saved when you click Download, and send it to another folder right there. **New Folder…** in the same menu makes one for the next downloads. Segue remembers the folder.
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
 - Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
@@ -65,6 +65,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
 - Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Your folders stand beside the songs, like in a file manager: click one to see only its songs (⌃⌘E hides them). Play or select a song and its folder is marked. Rename or move a folder in Finder, and Segue follows it.
+- Make a folder with **+** above the list (⌥⇧⌘N): it is a real folder in Finder, and Segue watches it from the start. Drag songs onto a folder to move them there, one or many at once, with their notes, cues and playlists. Undo brings them back.
 - Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
 - Shows the cover stored in each file. Point at it to play the track.
 - Deleted songs in Finder? Segue notices and offers to take them out of the Crate in one click, with Undo. Songs in your playlists, sets and Good Mixes stay.
@@ -191,6 +192,7 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 - Suggested cues are estimates, so listen to them once. Segue learned the parts of a song from rekordbox's phrases in 962 songs. In a test on songs it had not learned from, the drop was exactly on the start of a phrase in 8 of 10 house songs and 2 of 3 Hindi ones. The first beat of the bar was right in 5 of 6 songs. Build-up and Mix out are the weakest. Songs longer than 12 minutes get none.
 - rekordbox imports the cues only after a few clicks there: Segue never changes rekordbox's own database.
 - The import into rekordbox was tried with single songs and their cues. A whole folder or Crate, and the numbered folder of a set, have not been tried there yet.
+- When you move songs that rekordbox knows already, it still looks in the old folder. Let it find them with **File > Display All Missing Files > Auto Relocate** before you export again.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
 

@@ -1300,6 +1300,43 @@ Acceptance:
 - [self] The whole Crate is analysed once more. Cues of the person stay.
 Status: done
 
+### S-109 Make a folder without leaving Segue
+As the user, I make a new folder for my music where I need it, and it is ready to use at once.
+Screens: new-folder, new-folder-taken, new-folder-save, watched-folders-new
+Depends: S-060, S-095
+Acceptance:
+- [self] A new folder is a real one in the main music folder. It is watched, and in the Crate, on Home and in Save to at once.
+- [self] A name that is there gives that folder, however it is typed. One that was unticked is watched again, and the words say so first.
+- [unit] Names with / or :, hidden names and names that are too long are refused with the reason.
+- [snap] Save to, Move To and Change Folder have New Folder… at the end. The folder is used right away.
+- [self] In the Crate the field opens in the list. Return makes the folder, Escape makes nothing.
+UX:
+- Flow: + above the folders, Save to > New Folder…, Watched Folders > New Folder, File > New Folder… -> name -> Return
+- Surface: a field in the list; a sheet where there is no list to put it in
+- States: "“House” is there already."; "“Practice” is there, but not watched. Press Return to watch it."
+- Words: "New Folder…", "Folder name", "Create", "Use Folder"
+- Access: ⌥⇧⌘N, Return, Escape
+Left out: folders in folders, and renaming or deleting. Finder does that, and Segue follows a rename.
+Status: done
+
+### S-110 Move songs to another folder
+As the user, I drag songs I already have onto a folder, and the files go there.
+Screens: move-songs, moved-songs
+Depends: S-109
+Acceptance:
+- [self] The files move. Notes, cues, playlists, the player and the download go along, and a song that plays goes on.
+- [self] A drag on a selected song takes every selected one. A folder shows that it takes them.
+- [self] Undo puts them back under their old names, also after the folder got another name.
+- [self] A name that is taken gets a number. A song that is there already stays. A song without a file is named.
+- [self] A move adds no song twice, and none looks missing.
+- [manual] rekordbox finds moved songs with Auto Relocate.
+UX:
+- Flow: drag onto a folder, or right-click > Move to Folder > folder or New Folder…, or File > Move to Folder… -> "Moved 4 songs to House" with Undo
+- Surface: a line over the list (nothing to decide), a sheet with the folders for the keyboard
+- Words: "Move to Folder", "Move 4 Songs", "Already in rekordbox?"
+- Access: ⌥⇧⌘M with the arrow keys, ⌥⇧⌘Z undoes
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

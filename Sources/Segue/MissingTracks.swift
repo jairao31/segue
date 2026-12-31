@@ -20,7 +20,7 @@ extension AppModel {
     /// and nothing counts while the main music folder is away.
     func findMissing() async {
         // Until the tools are ready, moved songs cannot be followed and would look deleted.
-        guard watched == nil || tools.isReady else { return }
+        guard watched == nil || tools.isReady, !isMovingSongs else { return }
         let places = tracks.map { ($0.uuid, $0.path) }
         let root = watched?.root
         let found = await Task.detached(priority: .utility) { () -> Set<UUID> in
@@ -29,6 +29,7 @@ extension AppModel {
             let deleted = Set(MissingSongs.deleted(gone.map(\.1), mainFolder: root) { files.fileExists(atPath: $0) })
             return Set(gone.filter { deleted.contains($0.1) }.map(\.0))
         }.value
+        guard !isMovingSongs else { return }
         let used = usedTrackIDs
         let now = MissingTracks(removable: found.subtracting(used), kept: found.intersection(used).count)
         if missing != now { missing = now; ownedEdition += 1 }
@@ -138,7 +139,7 @@ struct MissingBar: View {
     var body: some View {
         if model.showsMissing {
             let count = model.missing.removable.count
-            bar("\(songs(count)) \(count == 1 ? "is" : "are") missing", symbol: "questionmark.folder",
+            CrateNote(title: "\(songs(count)) \(count == 1 ? "is" : "are") missing", symbol: "questionmark.folder",
                 detail: model.missing.kept == 0 ? "The \(count == 1 ? "file is" : "files are") gone from your Mac."
                     : "\(model.missing.kept) more \(model.missing.kept == 1 ? "is" : "are") in a playlist, set or Good Mix and will stay.") {
                 if model.shelf != .missing {
@@ -150,7 +151,7 @@ struct MissingBar: View {
                 close("Hide until another song goes missing") { model.hideMissing() }
             }
         } else if !model.removedMissing.isEmpty {
-            bar("Removed \(songs(model.removedMissing.count))", symbol: "checkmark.circle", detail: "Undo brings back their notes and cues too.") {
+            CrateNote(title: "Removed \(songs(model.removedMissing.count))", symbol: "checkmark.circle", detail: "Undo brings back their notes and cues too.") {
                 Button("Undo") { Task { await model.undoRemoveMissing() } }.help("Bring the removed songs back (⌥⌘Z)")
                 close("Close. The songs stay removed") { model.removedMissing = [] }
             }
@@ -163,15 +164,24 @@ struct MissingBar: View {
         Button("Close", systemImage: "xmark", action: action).labelStyle(.iconOnly).help(help)
     }
 
-    private func bar(_ title: String, symbol: String, detail: String, @ViewBuilder buttons: () -> some View) -> some View {
+}
+
+/// A line over the Crate's list that says what happened, with buttons.
+struct CrateNote<Buttons: View>: View {
+    let title: String
+    let symbol: String
+    let detail: String
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
         HStack(spacing: Space.md) {
             Image(systemName: symbol).foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).fontWeight(.medium)
+                Text(title).fontWeight(.medium).lineLimit(1)
                 Text(detail).font(.callout).foregroundStyle(.secondary)
             }.accessibilityElement(children: .combine)
             Spacer(minLength: Space.sm)
-            HStack(spacing: Space.sm) { buttons() }.fixedSize()
+            HStack(spacing: Space.sm) { buttons }.fixedSize()
         }
         .padding(.horizontal, Space.lg).padding(.vertical, Space.md).surface()
         .padding(.horizontal, Space.margin).padding(.top, Space.md)

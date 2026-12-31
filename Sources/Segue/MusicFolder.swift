@@ -60,7 +60,7 @@ extension AppModel {
     /// Adds the songs in the chosen folders that are not in the Crate. A song that only moved keeps its notes and cues.
     @discardableResult
     func addNewSongs() async -> Int {
-        guard let folder = watched, tools.isReady else { return 0 }
+        guard let folder = watched, tools.isReady, !isMovingSongs else { return 0 }
         let paths = tracks.map(\.path)
         let scan = await Task.detached(priority: .utility) { () -> (new: [String], moved: [String: String]) in
             let known = Set(paths.map(Self.resolved))
@@ -80,7 +80,7 @@ extension AppModel {
         let infos = await readTags(of: scan.new)
         // The choice can change while the tags are read, and a folder can get another name.
         followFolders()
-        guard let now = watched, now.root == folder.root else { return 0 }
+        guard let now = watched, now.root == folder.root, !isMovingSongs else { return 0 }
         var fresh: [TrackInfo] = []
         for info in infos where now.includes(info.path) && !now.ignored.contains(info.path) {
             if let old = scan.moved[info.path], let track = tracks.first(where: { $0.path == old }), abs(track.durationSeconds - info.durationSeconds) <= 2 {

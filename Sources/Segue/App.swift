@@ -235,6 +235,14 @@ struct SegueApp: App {
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                 Button("Watched Folders…") { model.sidebar = .crate; model.showsWatchedFolders = true }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button("New Folder…") { model.askForNewFolder() }
+                    .keyboardShortcut("n", modifiers: [.command, .option, .shift])
+                Button("Move to Folder…") { model.askToMoveSongs() }
+                    .keyboardShortcut("m", modifiers: [.command, .option, .shift])
+                    .disabled(model.sidebar != .crate || (model.crateSelection == nil && model.crateMulti.isEmpty))
+                Button("Undo Move to Folder") { Task { await model.undoMoveSongs() } }
+                    .keyboardShortcut("z", modifiers: [.command, .option, .shift])
+                    .disabled(model.movedSongs == nil)
                 Button("Check for New Songs") { Task { await model.checkFoldersNow() } }
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                 Button("Pick a Practice Pair") { model.pickPracticePair() }

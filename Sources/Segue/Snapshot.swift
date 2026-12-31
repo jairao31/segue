@@ -294,6 +294,21 @@ enum Snapshot {
                 ("playlist", .playlists, { model.playlistID = model.playlists.first?.uuid }, { model.playlistID = nil }),
                 ("crate-good-mixes", .crate, { model.crateSelection = model.tracks.first { $0.title == "Midnight Drive" }?.uuid }, {}),
                 ("good-with", .crate, { model.goodMixFor = model.selectedTrack }, { model.goodMixFor = nil }),
+                // A name typed in the list, a folder that is there already, and the windows that ask for one.
+                ("new-folder", .crate, { sampleFolders(model); model.newFolderPlace = .crate; typeWords("Afro House") }, { model.newFolderPlace = nil; model.watched = nil; model.crateFolders = [] }),
+                ("new-folder-taken", .crate, { sampleFolders(model); model.newFolderPlace = .crate; typeWords(model.crateFolders.first ?? "") }, { model.newFolderPlace = nil; model.watched = nil; model.crateFolders = [] }),
+                ("new-folder-save", .home, { sampleFolders(model); model.askForNewFolder(); typeWords("Afro House") }, { model.folderRequest = nil; model.watched = nil; model.crateFolders = [] }),
+                ("move-songs", .crate, { sampleFolders(model); model.folderRequest = FolderRequest(job: .move(model.tracks.prefix(4).map(\.uuid))) }, { model.folderRequest = nil; model.watched = nil; model.crateFolders = [] }),
+                ("moved-songs", .crate, {
+                    sampleFolders(model)
+                    model.movedSongs = MovedSongs(moves: model.tracks.prefix(4).map { MovedSongs.Move(song: $0.uuid, from: $0.path, to: $0.path) }, folder: model.crateFolders.last ?? "")
+                }, { model.movedSongs = nil; model.watched = nil; model.crateFolders = [] }),
+                ("watched-folders-new", .crate, {
+                    sampleFolders(model)
+                    model.showsWatchedFolders = true
+                    // The button is pressed once the sheet is open.
+                    Task { try? await Task.sleep(for: .milliseconds(500)); model.newFolderPlace = .watchedFolders; typeWords("Afro House") }
+                }, { model.showsWatchedFolders = false; model.watched = nil; model.crateFolders = [] }),
                 ("watched-folders", .crate, { model.showsWatchedFolders = true }, { model.showsWatchedFolders = false }),
                 ("song-search", .home, {
                     let all = (try? model.context.fetch(FetchDescriptor<Download>())) ?? []
@@ -573,6 +588,19 @@ enum Snapshot {
         titles = [(first, first.title), (second, second.title)]
         first.title = a
         second.title = b
+    }
+
+    /// Types into the field that has the focus, a moment later.
+    private static func typeWords(_ words: String) {
+        Task {
+            // Another app can have the front, so there may be no key window.
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let field = NSApp.windows.compactMap({ $0.firstResponder as? NSTextView }).first(where: \.isEditable) else { continue }
+                field.insertText(words, replacementRange: NSRange(location: 0, length: 0))
+                return
+            }
+        }
     }
 
     private static func sampleFolders(_ model: AppModel) {

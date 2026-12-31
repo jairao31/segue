@@ -10,6 +10,8 @@ struct FolderColumn: View {
     @Environment(AppModel.self) private var model
     let tracks: [Track]
     @State private var counts: [String: Int] = [:]
+    /// The folder made last. It scrolls into view.
+    @State private var newest: String?
 
     private struct Need: Equatable { let songs: Int, folders: [String], moved: Int, edition: Int }
 
@@ -22,15 +24,28 @@ struct FolderColumn: View {
                 HStack(spacing: Space.xs) {
                     Text(mainFolder).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(model.watched?.root ?? "")
                     Spacer(minLength: 0)
+                    Button("New Folder", systemImage: "plus") { model.newFolderPlace = .crate }
+                        .buttonStyle(QuietButton(isBare: true)).labelStyle(.iconOnly).controlSize(.small)
+                        .help("Make a folder in \(mainFolder) (⌥⇧⌘N)")
                     Button("Watched Folders…", systemImage: "folder.badge.gearshape") { model.showsWatchedFolders = true }
                         .buttonStyle(QuietButton(isBare: true)).labelStyle(.iconOnly).controlSize(.small)
                         .help("Choose which folders Segue watches")
                 }
                 .padding(.leading, Space.md).padding(.top, Space.md).padding(.bottom, Space.xs)
+                if model.newFolderPlace == .crate {
+                    NewFolderField(folder: model.watched, make: { model.makeWatchedFolder($0) }) { name in
+                        model.newFolderPlace = nil
+                        guard let name else { return }
+                        // One that was there is opened. A new one is empty, so the list stays, ready to drag songs from.
+                        if counts[name] != nil { model.crateFolder = name } else { newest = name }
+                    }
+                    .padding(.horizontal, Space.xs).padding(.bottom, Space.xs)
+                }
                 ForEach(model.crateFolders, id: \.self) { folder in
                     let isOn = model.crateFolder == folder
                     FolderRow(title: folder.isEmpty ? "Not in a Subfolder" : folder, symbol: folder.isEmpty ? "tray" : isOn ? "folder.fill" : "folder",
                               count: counts[folder] ?? 0, isOn: isOn, song: songFolder == folder ? song?.title : nil) { model.crateFolder = folder }
+                        .modifier(TakesSongs(folder: folder))
                         .id(folder)
                         .contextMenu {
                             Button("Show in Finder") { if let url = url(folder) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
@@ -40,6 +55,7 @@ struct FolderColumn: View {
             .padding(Space.sm)
         }
         // With many folders, bring the one of the marked song into view.
+        .onChange(of: newest) { if let newest { scroll.scrollTo(newest) } }
         .onChange(of: songFolder) { if let songFolder { scroll.scrollTo(songFolder) } }
         }
         .frame(width: Self.width)
@@ -57,6 +73,24 @@ struct FolderColumn: View {
         let paths = tracks.map(\.path)
         let found = await Task.detached(priority: .userInitiated) { AppModel.songs(paths, perFolderOf: watched) }.value
         if !Task.isCancelled { counts = found }
+    }
+}
+
+/// Songs dragged from the list onto a folder move there.
+private struct TakesSongs: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let folder: String
+    @State private var isOver = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(isOver ? Light.raisedHover : .clear, in: .rect(cornerRadius: Space.sm))
+            .overlay { if isOver { RoundedRectangle(cornerRadius: Space.sm).strokeBorder(.tint, lineWidth: 2).allowsHitTesting(false) } }
+            .dropDestination(for: DraggedSong.self) { songs, _ in
+                let ids = model.songs(dragged: songs.map(\.id))
+                Task { await model.moveSongs(ids, to: folder) }
+                return !ids.isEmpty
+            } isTargeted: { isOver = $0 }
     }
 }
 
