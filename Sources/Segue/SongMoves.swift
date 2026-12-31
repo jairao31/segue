@@ -12,8 +12,13 @@ struct MovedSongs: Equatable {
         var from: String
         var to: String
     }
+    /// How long the line about them stays.
+    static let lineStays = Duration.seconds(10)
+    let id = UUID()
     var moves: [Move]
     var folder: String
+    /// The line over the list closes by itself. Undo in the File menu stays.
+    var showsLine = true
 }
 
 /// A song dragged out of the Crate's list. Only Segue's folders take it.
@@ -131,13 +136,31 @@ struct MovedBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let moved = model.movedSongs {
-            let count = moved.moves.count
-            CrateNote(title: "Moved \(count == 1 ? "“\(model.track(moved.moves[0].song)?.title ?? "1 song")”" : "\(count.formatted()) songs") to \(moved.folder)", symbol: "folder.fill",
-                      detail: "Already in rekordbox? Choose File > Display All Missing Files there, then Auto Relocate.") {
-                Button("Undo") { Task { await model.undoMoveSongs() } }.help("Move \(count == 1 ? "the song" : "the songs") back (⌥⇧⌘Z)")
-                Button("Close", systemImage: "xmark") { model.movedSongs = nil }.labelStyle(.iconOnly).help("Close. The songs stay in \(moved.folder)")
-            }
+        if let moved = model.movedSongs, moved.showsLine { MovedLine(moved: moved).id(moved.id) }
+    }
+}
+
+private struct MovedLine: View {
+    @Environment(AppModel.self) private var model
+    let moved: MovedSongs
+    @State private var isUnderPointer = false
+
+    var body: some View {
+        let count = moved.moves.count
+        CrateNote(title: "Moved \(count == 1 ? "“\(model.track(moved.moves[0].song)?.title ?? "1 song")”" : "\(count.formatted()) songs") to \(moved.folder)", symbol: "folder.fill",
+                  detail: "Already in rekordbox? Choose File > Display All Missing Files there, then Auto Relocate.") {
+            Button("Undo") { Task { await model.undoMoveSongs() } }.help("Move \(count == 1 ? "the song" : "the songs") back (⌥⇧⌘Z)")
+            Button("Close", systemImage: "xmark") { close() }.labelStyle(.iconOnly).help("Close. The songs stay in \(moved.folder)")
         }
+        .onHover { isUnderPointer = $0 }
+        // The wait starts again when the pointer leaves, so nobody loses the line while they read it.
+        .task(id: isUnderPointer) {
+            guard !isUnderPointer, (try? await Task.sleep(for: MovedSongs.lineStays)) != nil else { return }
+            close()
+        }
+    }
+
+    private func close() {
+        if model.movedSongs?.id == moved.id { model.movedSongs?.showsLine = false }
     }
 }

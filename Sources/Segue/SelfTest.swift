@@ -17,6 +17,8 @@ enum SelfTest {
     /// Read by AppDelegate.applicationWillTerminate.
     static var exitCode: Int32 = 0
     private static var failures = 0
+    private static var inputs = 0
+    private static var leftFront = false
     private static var count = 0
 
     static func runIfRequested(model: AppModel) {
@@ -28,6 +30,8 @@ enum SelfTest {
             finish(code: 1)
             return
         }
+        // Someone who uses the Mac can click or type in the test's window as it opens.
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in inputs += 1; return event }
         Task {
             try? await Task.sleep(for: .seconds(0.5))
             await run(model)
@@ -50,16 +54,17 @@ enum SelfTest {
 
         check("Segue opens on Home, first in the sidebar", model.sidebar == .home && model.musicTab == .forYou && SidebarItem.home.title == "Home")
         func typing() -> Bool { NSApp.windows.contains { $0.canBecomeMain && $0.firstResponder is NSTextView } }
-        check("no field has the cursor when Segue opens", !typing(), "key: \(NSApp.keyWindow != nil)")
+        func focus() -> String { "key: \(NSApp.keyWindow != nil), active: \(NSApp.isActive), clicks and keys: \(inputs)" }
+        check("no field has the cursor when Segue opens", !typing(), focus())
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
         try? await Task.sleep(for: .seconds(0.5))
-        check("a window that comes to the front leaves the search field alone", !typing(), "key: \(NSApp.keyWindow != nil)")
+        check("a window that comes to the front leaves the search field alone", !typing(), focus())
         model.sidebar = .studio
         try? await Task.sleep(for: .seconds(0.4))
         model.sidebar = .home
         try? await Task.sleep(for: .seconds(0.4))
-        check("going to Home leaves the search field alone", !typing(), "key: \(NSApp.keyWindow != nil)")
+        check("going to Home leaves the search field alone", !typing(), focus())
         // S-001 tools
         check("the tools are ready", model.tools.isReady && model.tools.isInstalled)
         await checkToolFetch()
@@ -1751,15 +1756,19 @@ enum SelfTest {
                 (window.firstResponder as? NSTextView)?.insertText(words, replacementRange: NSRange(location: 0, length: 0))
                 try? await Task.sleep(for: .milliseconds(300))
             }
+            // An empty field closes when another app comes to the front, so that says nothing about the keys.
+            leftFront = false
+            let watch = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { _ in MainActor.assumeIsolated { leftFront = true } }
+            defer { NotificationCenter.default.removeObserver(watch) }
             await type("Tech House 2")
             key("\r", 36)
             let made = await waitUntil(3) { model.newFolderPlace == nil }
-            if !made, !window.isKeyWindow { print("SKIP the field for a new folder: another app came to the front") } else {
+            if leftFront { print("SKIP the field for a new folder: another app came to the front") } else {
                 check("a name typed beside the songs makes the folder with Return", made && model.crateFolders.contains("Tech House 2") && model.crateFolder == nil, "\(model.crateFolders)")
                 await type("Nothing")
                 key("\u{1b}", 53)
                 let closed = await waitUntil(3) { model.newFolderPlace == nil }
-                check("Escape closes the field and makes nothing", closed && !FileManager.default.fileExists(atPath: file("Nothing")))
+                if leftFront { print("SKIP Escape in the field for a new folder: another app came to the front") } else { check("Escape closes the field and makes nothing", closed && !FileManager.default.fileExists(atPath: file("Nothing"))) }
             }
         } else { print("SKIP the field for a new folder: another app keeps the front") }
 
@@ -1789,7 +1798,15 @@ enum SelfTest {
         rows[place].concludeDragOperation(drop)
         let took = await waitUntil(5) { song.path == file("Melodic/Zed - Iris [Am 124].wav") }
         check("a song dropped on a folder moves there", took && song.fileExists && model.movedSongs?.moves.map(\.song) == [song.uuid], "\(welcome) \(taken) \(song.path)")
-        if took { await model.undoMoveSongs() }
+        if took {
+            let moved = ContinuousClock.now
+            try? await Task.sleep(for: .seconds(7))
+            let stayed = model.movedSongs?.showsLine == true
+            let closed = await waitUntil(8) { model.movedSongs?.showsLine == false }
+            check("the line about moved songs closes by itself after ten seconds", stayed && closed, "\(stayed) \(closed) \(moved.duration(to: .now))")
+            await model.undoMoveSongs()
+            check("Undo in the menu still works after the line closed", song.path == file("House/Zed - Iris [Am 124].wav") && song.fileExists && model.movedSongs == nil, song.path)
+        }
         board.releaseGlobally()
     }
 

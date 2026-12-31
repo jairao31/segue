@@ -96,7 +96,7 @@ public enum Guide {
             GuideItem("Search and filter", "line.3.horizontal.decrease", "Search by title, artist or tag, and set a BPM range. The chips show Favourites, Added today, Warm up, Peak time and more.", "Search Crate", "⌘F"),
             GuideItem("Folders beside the songs", "sidebar.squares.left", "Click a folder to see only its songs. The folder of the song you play or select is marked.", "Folders in Crate", "⌃⌘E"),
             GuideItem("Make a folder", "folder.badge.plus", "Press + above the folders and type a name. The folder is a real one, inside your main music folder, and Segue watches it from the start.", "New Folder…", "⌥⇧⌘N"),
-            GuideItem("Move songs to a folder", "folder", "Drag songs from the list onto a folder. The files move, and notes, cues and playlists stay. You can undo it.", "Move to Folder…", "⌥⇧⌘M"),
+            GuideItem("Move songs to a folder", "folder", "Drag songs from the list onto a folder. The files move, and notes, cues and playlists stay. File > Undo Move to Folder puts them back.", "Move to Folder…", "⌥⇧⌘M"),
             GuideItem("Moved songs in rekordbox", "arrow.triangle.branch", "rekordbox still looks in the old folder. Choose File > Display All Missing Files there, then Auto Relocate. If it finds none, use Relocate."),
             GuideItem("Edit a song", "slider.horizontal.3", "Change the key, BPM, genre, tags or energy. Select several songs to edit them together.", "Edit", "⌘I"),
             GuideItem("Check a key by ear", "ear", "A “?” after a key means Segue is not sure of it. Play the song and correct the key if it is wrong. Your value stays."),

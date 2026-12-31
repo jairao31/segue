@@ -65,7 +65,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
 - Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Your folders stand beside the songs, like in a file manager: click one to see only its songs (⌃⌘E hides them). Play or select a song and its folder is marked. Rename or move a folder in Finder, and Segue follows it.
-- Make a folder with **+** above the list (⌥⇧⌘N): it is a real folder in Finder, and Segue watches it from the start. Drag songs onto a folder to move them there, one or many at once, with their notes, cues and playlists. Undo brings them back.
+- Make a folder with **+** above the list (⌥⇧⌘N): it is a real folder in Finder, and Segue watches it from the start. Drag songs onto a folder to move them there, one or many at once, with their notes, cues and playlists. The message about it closes after 10 seconds, and **File > Undo Move to Folder** (⌥⇧⌘Z) still brings them back.
 - Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
 - Shows the cover stored in each file. Point at it to play the track.
 - Deleted songs in Finder? Segue notices and offers to take them out of the Crate in one click, with Undo. Songs in your playlists, sets and Good Mixes stay.

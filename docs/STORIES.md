@@ -1329,6 +1329,7 @@ Acceptance:
 - [self] Undo puts them back under their old names, also after the folder got another name.
 - [self] A name that is taken gets a number. A song that is there already stays. A song without a file is named.
 - [self] A move adds no song twice, and none looks missing.
+- [self] The line over the list closes after ten seconds, but not while the pointer is over it. Undo in the File menu stays.
 - [manual] rekordbox finds moved songs with Auto Relocate.
 UX:
 - Flow: drag onto a folder, or right-click > Move to Folder > folder or New Folder…, or File > Move to Folder… -> "Moved 4 songs to House" with Undo
