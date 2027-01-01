@@ -111,7 +111,7 @@ public enum Guide {
             GuideItem("Key Wheel", "circle.hexagongrid", "Open it at the bottom of the panel, and click a key to see only songs that mix with it."),
         ]),
         GuideTopic(id: "hotcues", title: "Hot Cues", symbol: "square.grid.4x3.fill", summary: "Places in a song to jump to, on the pads A to H. Set them here, then send them to rekordbox.", place: .crate, items: [
-            GuideItem("See a song's cues", "flag", "Select a song in the Crate and open Hot Cues beside it. The waveform above the pads shows where each one is.", "Show Hot Cues", "⇧⌘C"),
+            GuideItem("See a song's cues", "flag", "Select a song in the Crate and open Hot Cues beside it. The waveform above the pads shows where each one is, and the time under the pointer.", "Show Hot Cues", "⇧⌘C"),
             GuideItem("Set by the analysis", "wand.and.stars", "Every analysed song gets Start, Build-up, Drop, Breakdown, Drop 2 and Mix out, where it has them. Listen to them once: they are suggestions."),
             GuideItem("What the letters mean", "character.book.closed", "A Start, B Build-up, C Drop, D Breakdown, E Drop 2, F Mix out. They are the same in every song. G and H are free for you."),
             GuideItem("Set your own", "hand.tap", "Play to the place and press an empty pad, or a key from 1 to 8. A pad with a cue plays from it."),

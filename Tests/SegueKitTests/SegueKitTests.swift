@@ -129,6 +129,10 @@ import Testing
         #expect(StatusText.line(speed: nil, eta: 30) == "30 s left")
         #expect(StatusText.line(speed: nil, eta: nil) == "")
         #expect(StatusText.duration(635) == "10:35")
+        #expect(StatusText.exact(139.46) == "2:19.4")
+        #expect(StatusText.exact(0.3) == "0:00.3")
+        #expect(StatusText.exact(-1) == "0:00.0")
+        #expect(StatusText.exact(59.99) == "0:59.9")
     }
 }
 

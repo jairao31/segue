@@ -75,6 +75,12 @@ public enum StatusText {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
+    /// A time with tenths, for a wave up close: 2:19.4.
+    public static func exact(_ seconds: Double) -> String {
+        let tenths = Int((max(0, seconds) * 10 + 1e-6).rounded(.down))
+        return duration(tenths / 10) + ".\(tenths % 10)"
+    }
+
     public static func duration(_ seconds: Int) -> String {
         let h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)

@@ -205,6 +205,9 @@ enum Snapshot {
                 ("crate-playing", .crate, { if let a = model.tracks.first(where: { $0.title == "Midnight Drive" }) { try? model.player.load(a, at: 86, autoPlay: false) } }, { model.player.close() }),
                 // Suggested cues, one of the person's own, and the drop open for a new name.
                 ("hot-cues", .crate, { sampleCues(model) }, { model.player.close(); clearCues(model) }),
+                // The time under the pointer, up close and on the whole song: near the end its time stands at the left.
+                ("hot-cues-pointer-close", .crate, { sampleCues(model); moveUnderPointer(x: 250, y: 330) }, { model.player.close(); clearCues(model); NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.center() }),
+                ("hot-cues-pointer", .crate, { sampleCues(model); moveUnderPointer(x: 30, y: 440) }, { model.player.close(); clearCues(model); NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.center() }),
                 // The question before suggestions replace the person's own cues.
                 ("hot-cues-ask", .crate, { sampleCues(model); model.cueQuestion = model.selectedTrack.map { CueQuestion(song: $0.uuid, letters: ["B", "C"], places: []) } },
                  { model.cueQuestion = nil; model.player.close(); clearCues(model) }),
@@ -441,6 +444,19 @@ enum Snapshot {
     }
 
     /// Suggested cues in most songs, and some that the person set.
+    /// Moves the window until a place in it, from its right and top edge, is under the pointer. The pointer itself stays where it is.
+    private static func moveUnderPointer(x: CGFloat, y: CGFloat) {
+        Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else { return }
+            let mouse = NSEvent.mouseLocation
+            for step in [CGFloat(2), 0] {
+                window.setFrameOrigin(NSPoint(x: mouse.x - window.frame.width + x - step, y: mouse.y - window.frame.height + y))
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
     private static func sampleListCues(_ model: AppModel) {
         for (index, track) in model.tracks.enumerated() where index % 7 != 5 {
             let length = Double(track.durationSeconds), places = [0.001, 0.12, 0.21, 0.45, 0.58, 0.84]

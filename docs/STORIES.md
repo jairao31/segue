@@ -1338,6 +1338,27 @@ UX:
 - Access: ⌥⇧⌘M with the arrow keys, ⌥⇧⌘Z undoes
 Status: done
 
+### S-111 Open a playlist while it downloads
+As the user, I click a playlist in Downloads to see its songs, also while they come in.
+Screens: downloads
+Acceptance:
+- [self] A click on the arrow, the cover or the name opens or closes it, also while three songs report their progress.
+- [self] It stays open when its songs go to another section: between two songs, and when all are finished.
+Status: done
+
+### S-112 See the time under the pointer
+As the user, I move the pointer over the waves in Hot Cues and read the time there.
+Screens: hot-cues-pointer, hot-cues-pointer-close
+Acceptance:
+- [snap] A thin line and the time follow the pointer, on the whole song and up close. Near the right edge the time stands at the left.
+- [unit] Up close the time has tenths: 2:19.4.
+- [snap] Nothing shows before the start or after the end of the song.
+UX:
+- Flow: pointer over a wave -> line and time -> pointer leaves, both go
+- Surface: on the wave itself (information, no action)
+- Access: VoiceOver reads the time of the song from the clock under the waves
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

@@ -225,6 +225,7 @@ private struct CloseUp: View {
     let wave: Envelope?
     let cues: [HotCue]
     @State private var dragStart: Double?
+    @State private var pointer: CGPoint?
 
     var body: some View {
         let beat = wave?.structure?.beat ?? 60 / (track.bpmValue ?? 120), span = beat * 32
@@ -233,10 +234,12 @@ private struct CloseUp: View {
             ZStack(alignment: .topLeading) {
                 Strip(track: track, wave: wave, cues: cues, span: span, width: width)
                 Capsule().fill(.primary).frame(width: 2).padding(.top, 20).offset(x: width / 2 - 1) // grid: ok the playhead is in the middle
+                if let pointer { Under(track: track, place: pointer, span: span, size: proxy.size) }
             }
             .frame(width: width, height: proxy.size.height, alignment: .topLeading).clipped()
-            .contentShape(.rect)
+            .contentShape(.rect).pointerPlace($pointer)
             .gesture(DragGesture(minimumDistance: 2).onChanged { drag in
+                pointer = drag.location
                 let start = dragStart ?? model.cueTime(track)
                 dragStart = start
                 model.goTo(start - drag.translation.width / max(1, width) * span, in: track)
@@ -246,6 +249,20 @@ private struct CloseUp: View {
         .help("The song up close. Drag it to find the exact place")
         .accessibilityElement().accessibilityLabel("Waveform up close")
         .accessibilityAdjustableAction { model.goTo(model.cueTime(track) + ($0 == .increment ? beat : -beat), in: track) }
+    }
+
+    /// The song slides under the pointer, so this reads the time by itself. Nothing shows before the start and after the end.
+    private struct Under: View {
+        @Environment(AppModel.self) private var model
+        let track: Track
+        let place: CGPoint
+        let span: Double
+        let size: CGSize
+
+        var body: some View {
+            let time = model.cueTime(track) + Double(place.x / max(1, size.width) - 0.5) * span
+            if time >= 0, time <= Double(track.durationSeconds) { PointerTime(text: StatusText.exact(time), place: place, size: size) }
+        }
     }
 }
 
@@ -311,6 +328,7 @@ private struct Overview: View {
     let cues: [HotCue]
     /// The pad whose letter is dragged, or -1 while the drag moves the song.
     @State private var dragged: Int?
+    @State private var pointer: CGPoint?
 
     var body: some View {
         let length = Double(max(1, track.durationSeconds)), key = track.key
@@ -325,9 +343,13 @@ private struct Overview: View {
                     for cue in cues { WaveDrawing.flag(ctx, cue, at: cue.time / length * size.width, height: size.height, key: key) }
                 }
                 Here(track: track, length: length, width: width)
+                if let pointer {
+                    PointerTime(text: StatusText.duration(Int(min(max(0, pointer.x / width), 1) * length)), place: CGPoint(x: min(max(0, pointer.x), width - 1), y: pointer.y), size: proxy.size)
+                }
             }
-            .contentShape(.rect)
+            .contentShape(.rect).pointerPlace($pointer)
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                pointer = drag.location
                 let hit = cues.min { abs($0.time / length * width - drag.startLocation.x) < abs($1.time / length * width - drag.startLocation.x) }
                     .flatMap { drag.startLocation.y < 22 && abs($0.time / length * width - drag.startLocation.x) < 12 ? $0.pad : nil }
                 let pad = dragged ?? hit ?? -1
