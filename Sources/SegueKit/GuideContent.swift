@@ -120,7 +120,7 @@ public enum Guide {
             GuideItem("Outlined or filled", "a.square", "An outlined letter is Segue's suggestion. A filled one is yours, and no analysis changes it."),
             GuideItem("Start over", "arrow.uturn.backward", "Suggest Cues brings back what Segue suggested. It asks before it replaces a cue of yours. The curved arrow beside a name does it for one cue.", "Suggest Cues", "⌥⌘C"),
             GuideItem("See cues in the list", "waveform", "Every song in the Crate shows a small waveform with its cues. In a small window, a flag marks the songs with your own. My cues above the list shows only those."),
-            GuideItem("Export to rekordbox", "square.and.arrow.up", "Press Export over the Crate, and send one song, a folder, a playlist or the whole Crate at once. Segue writes one file and says what to press in rekordbox.", "Export to rekordbox…", "⌥⌘X"),
+            GuideItem("Export to rekordbox", "square.and.arrow.up", "Press Export over the Crate. Send one song, a folder, a playlist, or the whole Crate with a playlist for each folder. Segue then says what to press in rekordbox.", "Export to rekordbox…", "⌥⌘X"),
             GuideItem("Keep what rekordbox has", "lock", "Save your library there with File > Export Collection in xml format and choose that file in the export. Its cues and ratings stay."),
         ]),
         GuideTopic(id: colors, title: "Keys and Colors", symbol: "paintpalette", summary: "In Segue a color always means a musical key. Songs with colors that look alike mix well.", place: nil, items: [

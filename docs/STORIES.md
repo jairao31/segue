@@ -1367,6 +1367,20 @@ Acceptance:
 - [manual] Of the 919 cues in the Crate of 1 January 2027, 901 stay the same and 18 move, in 5 songs.
 Status: done
 
+### S-114 Keep the folders when the whole Crate goes to rekordbox
+As the user, I export the whole Crate once and find each folder as its own playlist in rekordbox.
+Screens: export-crate, export-done-crate
+Depends: S-106
+Acceptance:
+- [self] The one file has a playlist for each folder, with the folder's name. Songs outside them are in "Other Songs". Without folders there is one playlist, "Segue".
+- [unit] Each song is in the file once, also when two playlists have it. No name comes twice.
+- [manual] Import Playlist in rekordbox 7 brings the playlist and the cues. Not tried yet.
+UX:
+- Flow: Export -> The whole Crate -> Export -> in rekordbox, right-click each playlist -> Import Playlist
+- Surface: the same sheet
+- Words: "158 songs, with a playlist for each folder"
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).

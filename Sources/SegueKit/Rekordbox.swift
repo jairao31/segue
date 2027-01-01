@@ -105,6 +105,28 @@ public struct RekordboxSong: Sendable {
     }
 }
 
+/// One playlist in the file, with the paths of its songs.
+public struct RekordboxPlaylist: Equatable, Sendable {
+    public var name: String
+    public var paths: [String]
+
+    public init(_ name: String, _ songs: [RekordboxSong]) { self.name = name; paths = songs.map(\.path) }
+
+    /// One playlist for each folder, in the order of the folders. Songs outside all of them go into a last one,
+    /// or into one with everything when there are no folders. rekordbox allows each name only once.
+    public static func perFolder(_ songs: [RekordboxSong], folders: [String], folder: [String: String]) -> [RekordboxPlaylist] {
+        let named = folders.filter { !$0.isEmpty }
+        let inside = Dictionary(grouping: songs) { song in folder[song.path].flatMap { named.contains($0) ? $0 : nil } ?? "" }
+        var lists = named.compactMap { name in inside[name].map { RekordboxPlaylist(name, $0) } }
+        if let rest = inside[""] {
+            let name = lists.isEmpty ? "Segue" : "Other Songs"
+            if let same = lists.firstIndex(where: { $0.name.lowercased() == name.lowercased() }) { lists[same].paths += rest.map(\.path) }
+            else { lists.append(RekordboxPlaylist(name, rest)) }
+        }
+        return lists
+    }
+}
+
 public enum RekordboxFile {
     /// Each kind of cue gets its own color in rekordbox, the same in every song. These are from rekordbox's own palette.
     static func color(_ cue: HotCue) -> (Int, Int, Int) {
@@ -118,12 +140,12 @@ public enum RekordboxFile {
         }
     }
 
-    /// The file for rekordbox: these songs and one playlist with all of them.
-    public static func make(_ songs: [RekordboxSong], playlist: String, library: RekordboxLibrary?) -> Data {
+    /// The file for rekordbox: each song once, and the playlists they are in.
+    public static func make(_ songs: [RekordboxSong], playlists: [RekordboxPlaylist], library: RekordboxLibrary?) -> Data {
         let root = element("DJ_PLAYLISTS", [("Version", "1.0.0")])
         root.addChild(element("PRODUCT", [("Name", "rekordbox"), ("Version", library?.version ?? ""), ("Company", "AlphaTheta")]))
         let collection = element("COLLECTION", [("Entries", "\(songs.count)")])
-        let list = element("NODE", [("Name", playlist), ("Type", "1"), ("KeyType", "0"), ("Entries", "\(songs.count)")])
+        var ids: [String: String] = [:]
         var used = Set<String>(), next = 1
         for song in songs {
             let known = song.oldPath ?? song.path
@@ -139,11 +161,17 @@ public enum RekordboxFile {
             track.addAttribute(attribute("TrackID", id))
             put(song.cues, into: track, grid: library?.grid(of: known))
             collection.addChild(track)
-            list.addChild(element("TRACK", [("Key", id)]))
+            ids[song.path] = id
         }
         root.addChild(collection)
-        let playlists = element("PLAYLISTS", []), top = element("NODE", [("Type", "0"), ("Name", "ROOT"), ("Count", "1")])
-        top.addChild(list); playlists.addChild(top); root.addChild(playlists)
+        let lists = element("PLAYLISTS", []), top = element("NODE", [("Type", "0"), ("Name", "ROOT"), ("Count", "\(playlists.count)")])
+        for playlist in playlists {
+            let keys = playlist.paths.compactMap { ids[$0] }
+            let list = element("NODE", [("Name", playlist.name), ("Type", "1"), ("KeyType", "0"), ("Entries", "\(keys.count)")])
+            for key in keys { list.addChild(element("TRACK", [("Key", key)])) }
+            top.addChild(list)
+        }
+        lists.addChild(top); root.addChild(lists)
         let document = XMLDocument(rootElement: root)
         document.version = "1.0"
         document.characterEncoding = "UTF-8"

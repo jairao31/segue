@@ -2046,10 +2046,25 @@ enum SelfTest {
         check("songs without cues or a file are counted, not sent", plan.songs.count == 1 && plan.withoutCues == 1 && plan.missing == 1 && plan.moved.isEmpty)
         let own = await model.rekordboxPlan(for: [song], suggestions: false, library: nil)
         check("suggestions can stay out", own.songs.first?.cues.allSatisfy(\.isMine) == true && own.songs[0].cues.count < plan.songs[0].cues.count)
-        let sent = await model.exportToRekordbox(plan.songs, left: 2, playlist: "Segue - Cue list", library: library?.content)
+        let sent = await model.exportToRekordbox(plan.songs, left: 2, playlists: model.rekordboxPlaylists(of: plan.songs, scope: .playlist, folder: "", playlist: list.uuid), library: library?.content)
         let written = (try? String(contentsOf: Rekordbox.file, encoding: .utf8)) ?? ""
         check("the export writes the cues, keeps what rekordbox has, and opens rekordbox",
               sent?.songs == 1 && opened == 1 && written.contains("Big drop") && written.contains("Rating=\"153\"") && written.contains("Segue - Cue list") && (try? RekordboxLibrary(data: Data(written.utf8)))?.count == 1)
+        // S-114 the whole Crate keeps its folders
+        let oldWatched = model.watched, oldFolders = model.crateFolders
+        model.watched = WatchedFolder(root: "/Music/DJ")
+        model.crateFolders = ["House", "Techno"]
+        song.path = "/Music/DJ/House/song.mp3"
+        var outside = plan.songs
+        outside[0].path = song.path
+        if var other = plan.songs.first { other.path = "/Elsewhere/song.mp3"; outside.append(other) }
+        let lists = model.rekordboxPlaylists(of: outside, scope: .crate, folder: "", playlist: nil)
+        song.path = file.path
+        check("the whole Crate has a playlist for each folder", lists.map(\.name) == ["House", "Other Songs"] && lists.first?.paths == ["/Music/DJ/House/song.mp3"])
+        let all = await model.exportToRekordbox(outside, left: 0, playlists: lists, library: nil)
+        let crateFile = (try? String(contentsOf: Rekordbox.file, encoding: .utf8)) ?? ""
+        check("and they are all in the one file", all?.playlists == lists.map(\.name) && lists.allSatisfy { crateFile.contains("Name=\"\($0.name)\"") })
+        model.watched = oldWatched; model.crateFolders = oldFolders
         Preferences.rekordboxLibrary = nil
         model.openRekordbox = opener
         [bare, gone].forEach(model.context.delete)

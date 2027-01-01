@@ -80,7 +80,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Up to eight cues for each song, on the pads A to H, like on the controller. Set them with the pads or the keys 1 to 8, drag them by their letter, and name them. They snap to the beat. A list in the panel says what each letter is for.
 - Every row of the Crate shows a small waveform with its cues, and **My cues** filters the songs with your own.
 - Every analysed song gets suggestions: start, build-up, drop, breakdown, second drop and mix out. The cues you set are never changed, unless you ask for the suggestions back.
-- **Export to rekordbox** (⌥⌘X) sends one song, a folder, a playlist or the whole Crate with the cues, in the XML file that rekordbox imports. Give Segue your exported library and the cues, ratings and beats in it stay.
+- **Export to rekordbox** (⌥⌘X) sends one song, a folder, a playlist or the whole Crate with the cues, in the XML file that rekordbox imports. The whole Crate arrives with a playlist for each folder. Give Segue your exported library and the cues, ratings and beats in it stay.
 
 **Practice**
 - See both songs on two decks. Everywhere else the player is about the one song you play.

@@ -39,7 +39,7 @@ enum Rekordbox {
         let songs: Int
         let cues: Int
         let left: Int
-        let playlist: String
+        let playlists: [String]
     }
 }
 
@@ -71,6 +71,18 @@ extension AppModel {
         case .playlist:
             let byID = Dictionary(tracks.map { ($0.uuid, $0) }, uniquingKeysWith: { a, _ in a })
             return playlists.first { $0.uuid == playlist }?.trackIDs.compactMap { byID[$0] } ?? []
+        }
+    }
+
+    /// The playlists an export makes. The whole Crate gets one for each folder, so nothing has to be sorted again in rekordbox.
+    func rekordboxPlaylists(of songs: [RekordboxSong], scope: RekordboxScope, folder: String, playlist: UUID?) -> [RekordboxPlaylist] {
+        switch scope {
+        case .song: return [RekordboxPlaylist("Segue", songs)]
+        case .folder: return [RekordboxPlaylist("Segue - \(folder.isEmpty ? "Main folder" : folder)", songs)]
+        case .playlist: return [RekordboxPlaylist("Segue - \(playlists.first { $0.uuid == playlist }?.name ?? "")", songs)]
+        case .crate:
+            let places = Dictionary(tracks.compactMap { track in crateFolder(of: track).map { (track.path, $0) } }, uniquingKeysWith: { a, _ in a })
+            return RekordboxPlaylist.perFolder(songs, folders: crateFolders, folder: places)
         }
     }
 
@@ -116,18 +128,18 @@ extension AppModel {
     }
 
     /// Writes the file and brings rekordbox to the front.
-    func exportToRekordbox(_ songs: [RekordboxSong], left: Int, playlist: String, library: RekordboxLibrary?) async -> Rekordbox.Done? {
+    func exportToRekordbox(_ songs: [RekordboxSong], left: Int, playlists: [RekordboxPlaylist], library: RekordboxLibrary?) async -> Rekordbox.Done? {
         let file = Rekordbox.file
         do {
             try await Task.detached(priority: .userInitiated) {
                 try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try RekordboxFile.make(songs, playlist: playlist, library: library).write(to: file, options: .atomic)
+                try RekordboxFile.make(songs, playlists: playlists, library: library).write(to: file, options: .atomic)
             }.value
         } catch {
             problem = "Unable to write \(file.lastPathComponent). \(error.localizedDescription)"
             return nil
         }
         openRekordbox()
-        return Rekordbox.Done(songs: songs.count, cues: songs.reduce(0) { $0 + $1.cues.count }, left: left, playlist: playlist)
+        return Rekordbox.Done(songs: songs.count, cues: songs.reduce(0) { $0 + $1.cues.count }, left: left, playlists: playlists.map(\.name))
     }
 }

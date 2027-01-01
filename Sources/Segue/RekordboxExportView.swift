@@ -62,7 +62,7 @@ struct RekordboxExportSheet: View {
                 option(.playlist, "A playlist", model.playlists.isEmpty ? "You have no playlists yet" : "Every song in it", isOn: !model.playlists.isEmpty) {
                     PillPicker(title: "Playlist", selection: $playlist, options: model.playlists.map { ($0.uuid, $0.name) }, showsTitle: false, maxNameWidth: 160)
                 }
-                option(.crate, "The whole Crate", "\(model.tracks.count.formatted()) songs", isOn: model.hasTracks) {}
+                option(.crate, "The whole Crate", "\(count(model.tracks.count, "song"))\(model.crateFolders.count > 1 ? ", with a playlist for each folder" : "")", isOn: model.hasTracks) {}
             }
             Toggle("Include cues suggested by Segue", isOn: $suggestions).toggleStyle(TickBox())
                 .onChange(of: suggestions) { Preferences.exportsSuggestions = suggestions }
@@ -138,14 +138,10 @@ struct RekordboxExportSheet: View {
 
     private func export() {
         guard let plan else { return }
-        let name = switch scope {
-        case .song, .crate: "Segue"
-        case .folder: "Segue - \(folder.isEmpty ? "Main folder" : folder)"
-        case .playlist: "Segue - \(model.playlists.first { $0.uuid == playlist }?.name ?? "")"
-        }
+        let songs = songs, playlists = model.rekordboxPlaylists(of: songs, scope: scope, folder: folder, playlist: playlist)
         isWriting = true
         Task {
-            let done = await model.exportToRekordbox(songs, left: plan.withoutCues + plan.missing + (takesMoved ? 0 : plan.moved.count), playlist: name, library: library?.content)
+            let done = await model.exportToRekordbox(songs, left: plan.withoutCues + plan.missing + (takesMoved ? 0 : plan.moved.count), playlists: playlists, library: library?.content)
             isWriting = false
             model.rekordboxDone = done
             if done == nil { dismiss() }
@@ -162,8 +158,13 @@ struct RekordboxExportSheet: View {
             }
             VStack(alignment: .leading, spacing: Space.md) {
                 step(1, "In rekordbox, open rekordbox xml in the list on the left and press the round arrow beside it.")
-                step(2, "Open Playlists > \(done.playlist). Click a song and press ⌘A for all of them.")
-                step(3, "Right-click them and choose Import To Collection.")
+                if done.playlists.count > 1 {
+                    step(2, "Open Playlists under it. Your \(done.playlists.count.formatted()) playlists are there, one for each folder of the Crate.")
+                    step(3, "Right-click a playlist and choose Import Playlist. Do this for each one.")
+                } else {
+                    step(2, "Open Playlists > \(done.playlists.first ?? "Segue"). Click a song and press ⌘A for all of them.")
+                    step(3, "Right-click them and choose Import To Collection.")
+                }
             }
             Divider()
             VStack(alignment: .leading, spacing: Space.sm) {
