@@ -330,6 +330,8 @@ final class AppModel {
     var folderRequest: FolderRequest?
     /// The list that shows a field for a new folder.
     var newFolderPlace: NewFolderPlace?
+    /// Playlists in Downloads that show their songs (BatchRow.swift).
+    var openBatches: Set<String> = []
     /// The songs that moved last, for Undo (SongMoves.swift).
     var movedSongs: MovedSongs?
     @ObservationIgnored var isMovingSongs = false

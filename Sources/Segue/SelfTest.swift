@@ -169,6 +169,7 @@ enum SelfTest {
         await checkCrate(model)
         await checkTopBar(model)
         await checkHomeCards(model)
+        await checkPlaylistRow(model)
         await checkController(model)
         await checkFullPlayer(model)
 
@@ -2322,6 +2323,58 @@ enum SelfTest {
         check("a click on a cover at rest plays that song", playing && model.songPreview.song == songs[0], model.songPreview.song?.title ?? "none")
         model.songPreview.close()
         model.suggestions.setForTesting([])
+    }
+
+    /// A playlist in Downloads opens with every click on its left side, and stays open while its songs come and go.
+    private static func checkPlaylistRow(_ model: AppModel) async {
+        let page = model.sidebar, tab = model.musicTab
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }), let content = window.contentView else { return check("Downloads has a window", false, "\(NSApp.windows.map { "\(type(of: $0)) main \($0.canBecomeMain) sheet \($0.isSheet) visible \($0.isVisible)" })") }
+        let songs = (1...12).compactMap { n in
+            URL(string: "https://www.youtube.com/watch?v=row\(n)").map { Download(url: $0, title: "Row \(n)", thumbnail: nil, durationSeconds: 60, options: DownloadOptions(), batchID: "rows", batchTitle: "Rows", batchPosition: n) }
+        }
+        for (n, song) in songs.enumerated() { song.stateRaw = (n < 3 ? DownloadState.downloading : .queued).rawValue; model.context.insert(song) }
+        model.sidebar = .home
+        model.musicTab = .downloads
+        // Like a real download: three songs report how far they are, many times a second.
+        let ticking = Task { while !Task.isCancelled { for song in songs where song.state == .downloading { song.progress = (song.progress + 0.01).truncatingRemainder(dividingBy: 1); song.statusLine = "\(song.progress)" }; try? await Task.sleep(for: .milliseconds(50)) } }
+        defer {
+            ticking.cancel()
+            for song in songs { model.context.delete(song) }
+            try? model.context.save()
+            model.sidebar = page; model.musicTab = tab
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        guard await waitUntil(3, { window.isKeyWindow && NSApp.pageTable != nil }), let table = NSApp.pageTable else { print("SKIP the arrow of a playlist: another app keeps the front"); return }
+        try? await Task.sleep(for: .seconds(0.6))
+        let closed = table.numberOfRows
+        // The headings over the sections come and go, so a row or two more or less says nothing.
+        func isOpen() -> Bool { table.numberOfRows > closed + songs.count / 2 }
+        /// Presses at a place from the left edge of the playlist's row, 80 ms long like a finger does.
+        func click(_ x: CGFloat) async {
+            let row = table.convert(table.rect(ofRow: 1), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: row.minX + x, y: row.midY), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) { window.sendEvent(event) }
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+        var missed: [Int] = []
+        for x in stride(from: 18, through: 240, by: 6) {
+            let before = isOpen()
+            await click(CGFloat(x))
+            if await !waitUntil(1, { isOpen() != before }) { missed.append(x) }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        check("every click on the arrow, the cover or the name opens or closes a playlist that downloads", missed.isEmpty, "missed at \(missed), \(closed) rows, \(content.bounds)")
+        if !isOpen() { await click(25); _ = await waitUntil(1) { isOpen() } }
+        // Between two songs nothing runs for a moment, and at the end the playlist goes to Finished.
+        for song in songs where song.state == .downloading { song.stateRaw = DownloadState.done.rawValue; song.finishedAt = .now }
+        try? await Task.sleep(for: .seconds(0.6))
+        check("an open playlist stays open between two songs", isOpen(), "\(table.numberOfRows) rows")
+        for song in songs { song.stateRaw = DownloadState.done.rawValue; song.finishedAt = .now }
+        try? await Task.sleep(for: .seconds(0.6))
+        check("an open playlist stays open when it is finished", isOpen(), "\(table.numberOfRows) rows")
     }
 
     private static func checkTopBar(_ model: AppModel) async {

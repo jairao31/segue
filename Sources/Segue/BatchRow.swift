@@ -63,7 +63,8 @@ struct BatchRow: View {
     @Environment(AppModel.self) private var model
     let batchID: String
     let items: [Download]
-    @State private var expanded = false
+    /// Kept in the model: the row is made anew each time the playlist goes to another section, like Finished.
+    private var expanded: Bool { model.openBatches.contains(batchID) }
 
     private var summary: BatchSummary {
         BatchSummary(items: items.map { (state: $0.state, progress: $0.progress) })
@@ -73,19 +74,28 @@ struct BatchRow: View {
         // The header and each song are rows of the list.
         Group {
             HStack(spacing: Space.md) {
-                Button { withAnimation(Light.quick) { expanded.toggle() } } label: { DisclosureArrow(isOpen: expanded).frame(height: 24).contentShape(.rect) }
-                    .buttonStyle(.plain).accessibilityLabel(expanded ? "Hide the songs" : "Show the songs").help(expanded ? "Hide the songs" : "Show the songs")
-                Thumbnail(url: items.first?.thumbnailURL, square: items.first?.squareArt ?? false)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(items.first?.batchTitle ?? "Playlist").lineLimit(1)
-                    Label(summary.text, systemImage: "list.bullet")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    if summary.hasActive {
-                        ProgressView(value: summary.fraction)
+                // The arrow, the cover and the name are one button: the arrow alone is too small to hit.
+                Button { withAnimation(Light.quick) { model.openBatches.formSymmetricDifference([batchID]) } } label: {
+                    HStack(spacing: Space.md) {
+                        DisclosureArrow(isOpen: expanded)
+                        Thumbnail(url: items.first?.thumbnailURL, square: items.first?.squareArt ?? false)
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            Text(items.first?.batchTitle ?? "Playlist").lineLimit(1)
+                            Label(summary.text, systemImage: "list.bullet")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            if summary.hasActive {
+                                ProgressView(value: summary.fraction)
+                            }
+                        }
+                        Spacer(minLength: Space.md)
                     }
+                    .contentShape(.rect)
                 }
-                Spacer(minLength: Space.md)
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(items.first?.batchTitle ?? "Playlist"), \(summary.text)")
+                .accessibilityHint(expanded ? "Hides the songs" : "Shows the songs")
+                .help(expanded ? "Hide the songs" : "Show the songs")
                 if items.contains(where: \.joinsCrate) {
                     Button("Show in Crate") { Task { await model.showInCrate(batch: items) } }
                         .controlSize(.small)
