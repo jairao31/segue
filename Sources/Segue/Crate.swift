@@ -316,7 +316,7 @@ extension AppModel {
 
 extension AppModel {
     /// Bumps when the analysis learns something new. Tracks with an older number are looked at once more.
-    static let analysisVersion = 7
+    static let analysisVersion = 8
 
     /// Tracks that nobody has looked at yet, then the ones an older version of Segue analysed.
     var pendingTracks: [Track] {

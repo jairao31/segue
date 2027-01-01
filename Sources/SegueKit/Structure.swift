@@ -80,6 +80,7 @@ public struct TrackStructure: Equatable, Sendable {
         var found = TrackStructure(beat: 60 / tempo.bpm, phrases: starts.map(time), changes: strong.map(time),
                                    mixOut: out.map(time), mixIn: starts.first.map(time))
         found.places = parts.cues(songBars, from: first).map { CuePlace(kind: $0.kind, time: time(bar + $0.bar * 4)) }
+        found.places = BeatDrift.settle(found.places, in: samples, rate: rate, beat: found.beat)
         return found
     }
 

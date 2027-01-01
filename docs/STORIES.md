@@ -1359,6 +1359,14 @@ UX:
 - Access: VoiceOver reads the time of the song from the clock under the waves
 Status: done
 
+### S-113 Get cues on the beat in songs with live drums
+As the user, I jump to a cue in an old song with a live drummer and land on the beat.
+Acceptance:
+- [unit] In a song that slows down, each cue is on the real beat.
+- [unit] In a song with a steady beat, every cue stays exactly where it was, also with an off-beat rhythm in one part.
+- [manual] Of the 919 cues in the Crate of 1 January 2027, 901 stay the same and 18 move, in 5 songs.
+Status: done
+
 ## Later
 
 DJ direction, in the order Jai chose after M6: Learning (glossary and practice exercises), then Sets (order a playlist and export to rekordbox).
