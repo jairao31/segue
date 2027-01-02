@@ -10,8 +10,6 @@ A native Mac app for practising DJing. Download music you are allowed to keep, f
 
 Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. This is version 1.0. It was called Grab until December 2026.
 
-Album covers are blurred in all pictures here.
-
 ![Segue Home: songs picked to go with the Crate, a chip for each music folder, and the newest singles from artists in it](docs/images/home.png)
 
 ## Highlights
