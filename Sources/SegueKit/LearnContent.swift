@@ -41,7 +41,7 @@ public enum Drills {
               summary: "Match two tracks yourself, with sync turned off.", needsPair: true,
               steps: ["Load the pair. Play the left deck through the speakers.",
                       "Put the right channel in your headphones only (headphone CUE on, fader down).",
-                      "Press PLAY on the right deck on a beat. If it runs ahead, slide the TEMPO slider down a little. If it falls behind, slide it up.",
+                      "Press PLAY on the right deck on a beat. If it runs ahead, it is too fast: slide the TEMPO slider up a little. If it falls behind, slide it down, toward you.",
                       "Use the outer ring of the jog wheel to nudge the beats together. Do not touch the top.",
                       "When the beats stay together for 16 bars, bring the fader up."],
               goal: "Two tracks play together for 32 beats without drifting apart.",

@@ -31,6 +31,14 @@ import Testing
         #expect(panel.reading == "−6.0% · range ±6")
     }
 
+    /// The drill once said it the wrong way round.
+    @Test func beatmatchingByEarMovesTheTempoSliderTheRightWay() throws {
+        let steps = try #require(Drills.all.first { $0.id == "match-ear" }).steps
+        let step = try #require(steps.first { $0.contains("TEMPO slider") })
+        let ahead = try #require(step.range(of: "runs ahead")), behind = try #require(step.range(of: "falls behind"))
+        #expect(step[ahead.upperBound..<behind.lowerBound].contains("slider up") && step[behind.upperBound...].contains("slide it down"))
+    }
+
     @Test func shiftWithSyncChangesTheTempoRangeOfThatDeck() {
         panel.isShiftKeyDown = true
         click("left.sync")
