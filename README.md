@@ -2,7 +2,7 @@
 
 # Segue
 
-A native Mac app for practising DJing. Download music you are allowed to keep, find which tracks mix well, plan a set, and learn your controller.
+A native Mac app for practising DJing. Download music you are allowed to keep, find which tracks mix well, get hot cues set for you, and take it all to rekordbox with your playlists in place.
 
 > **Why this exists:** I built Segue to learn to DJ. The download feature is there only to get tracks to practise with. It is not meant for infringing copyright, for sharing or selling music, or for playing downloaded tracks in public or commercially. Please buy or license the music you perform with and support the artists.
 
@@ -13,21 +13,21 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 ## Highlights
 
 - **Find and hear music in one place.** Search YouTube Music or browse songs picked to go with your Crate, and listen before you download.
-- **Songs from a DJ set.** Paste the link of a set that lists its songs, check the match for each song, and download the ones you pick.
-- **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
-- **Hot cues that set themselves.** Segue finds the start, build-up, drop, breakdown, second drop and mix out of each song, and sends them to rekordbox with one export.
-- **Phrases on every waveform.** See each 8 bars, where the music changes, and where to start the next track.
 - **Key, BPM and energy** for every track, worked out on your Mac.
-- **Lows, mids and highs at a glance.** The player's waveform shows them in three shades of the song's key color.
-- **A player for one song.** Fill the window with the cover and the song's waveform behind it.
-- **Your controller on screen.** Turn the knobs, push the faders and spin the wheels of a DDJ-FLX4, and read what each one does.
+- **Know what to play next.** Pick a song and see what mixes well with it, and why.
+- **Hot cues that set themselves.** Segue finds the start, build-up, drop, breakdown, second drop and mix out of each song, also when a live drummer drifts off the tempo.
+- **One export to rekordbox.** Every folder arrives as a playlist, with the cues on the pads. [See how](#take-it-to-rekordbox).
+- **Songs from a DJ set.** Paste the link of a set that lists its songs, check the match for each one, and download the ones you pick.
+- **Practice that remembers.** Hard pairs come back the next day. Good ones wait longer.
+- **Waveforms that say something.** Lows, mids and highs in three shades, every 8 bars marked, and where to start the next track.
 - **Color you can mix by.** Songs and waveforms take the color of their musical key, so keys that go together look alike.
+- **Your controller on screen.** Turn the knobs, push the faders and spin the wheels of a DDJ-FLX4, and read what each one does.
 
 ![Full Player: a large cover with the title, artist, key and BPM under it, and the song's waveform across the window behind it](docs/images/full-player.png)
 
 | Hot cues | Export to rekordbox |
 | --- | --- |
-| ![Hot Cues for one song: its waveform with cues A to F, a pad for each one, and a list of what each pad is for](docs/images/hot-cues.png) | ![Export to rekordbox, with a choice of one song, a folder, a playlist or the whole Crate](docs/images/rekordbox-export.png) |
+| ![Hot Cues for one song: its waveform with cues A to F, the time under the pointer, a pad for each cue, and a list of what each pad is for](docs/images/hot-cues.png) | ![Export to rekordbox, with a choice of one song, a folder, a playlist or the whole Crate with a playlist for each folder](docs/images/rekordbox-export.png) |
 
 New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with sample music](#try-it-with-sample-music).
 
@@ -38,19 +38,19 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 ## What it does
 
 **Home**
-- Segue opens on songs picked to go with your Crate, from YouTube Music. No account needed, and songs you already have are left out. More shelves come as you scroll.
-- Click one of your folders at the top, like **House**, for songs that go with that folder. New downloads go there too.
-- See the latest singles of artists you have in **New from Your Artists**.
-- Click a cover to hear a song before you download it, in the suggestions, in search results, and on a pasted link. Click the arrow to download it. The player has the folder it goes to, next to Download.
-- Press the records icon on any song, here or in the Crate, for **More Like This**: a list of songs that go with that one (⌃⌘Y).
-- Press the arrow on a song to open its page on YouTube Music in your browser, for example to save it to one of your playlists. The player there has the arrow too. If you use more than one browser, pick the one for links in **Settings > General**.
-- Search YouTube Music for songs, videos, albums, artists and playlists, with more results as you scroll. Download one song, the ones you tick, or a whole album or playlist. Songs you already have carry a mark with their folder, like **In Melodic**, and other versions have a mark too. Click a mark to see the file you have, listen to it, or show it in the Crate. Before a playlist downloads, Segue says how many of its songs you have, and one click gets only the new ones.
-- Watch each song download right where you started it, with speed, time left and Cancel. When YouTube refuses a download, Segue tries again by itself.
-- See where each song is saved when you click Download, and send it to another folder right there. **New Folder…** in the same menu makes one for the next downloads. Segue remembers the folder.
+- Segue opens on songs picked to go with your Crate, from YouTube Music. No account needed, and songs you already have are left out. Click one of your folders at the top for songs that go with that folder, and see the latest singles in **New from Your Artists**.
+- Search YouTube Music for songs, videos, albums, artists and playlists. Download one song, the ones you tick, or a whole album or playlist.
+- Click a cover to hear a song before you download it. Click the arrow on the cover to download it.
+- Press the records icon on any song, here or in the Crate, for **More Like This** (⌃⌘Y). The slanted arrow opens the song on YouTube Music, in the browser you pick in **Settings > General**.
+- Songs you already have carry a mark with their folder, like **In House Mix**, and other versions have a mark too. Before a playlist downloads, Segue says how many of its songs you have, and one click gets only the new ones.
+- **Save to** shows where new songs go, and you can change it for each download. **New Folder…** in the same menu makes a new one. Segue remembers the folder.
+
+**Downloads**
 - Paste a song or playlist link, or several links at once. Everything is saved as audio (MP3 or M4A).
-- Download a whole playlist or only the tracks you pick, with pause, cancel and retry. Segue asks before you quit halfway, and you can resume later.
+- Download a whole playlist or only the tracks you pick, with pause, cancel and retry. When YouTube refuses a download, Segue tries again by itself. It asks before you quit halfway, and you can resume later.
+- Press **Downloads** at the top for everything that runs or just finished. Click a playlist's name to see its songs; it stays open while they come in.
 - Paste a link to a DJ set that lists its songs, check the match Segue found for each one, and download the ones you pick.
-- Press **Downloads** at the top for everything that runs or just finished. Press **Show in Crate** on a finished song to see what mixes with it.
+- Press **Show in Crate** on a finished song to see what mixes with it.
 
 **Studio**
 - See the next mix up close: when to start it, where the next song comes in, and how long both play. **Start Practice** takes you there.
@@ -64,10 +64,10 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 **Crate and Mix Finder**
 - Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
-- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Your folders stand beside the songs, like in a file manager: click one to see only its songs (⌃⌘E hides them). Play or select a song and its folder is marked. Rename or move a folder in Finder, and Segue follows it.
-- Make a folder with **+** above the list (⌥⇧⌘N): it is a real folder in Finder, and Segue watches it from the start. Drag songs onto a folder to move them there, one or many at once, with their notes, cues and playlists. The message about it closes after 10 seconds, and **File > Undo Move to Folder** (⌥⇧⌘Z) still brings them back.
-- Analyses key, BPM and energy (1 to 10) on your Mac, and marks keys to check by ear.
-- Shows the cover stored in each file. Point at it to play the track.
+- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Rename or move a folder in Finder, and Segue follows it.
+- Your folders stand beside the songs (⌃⌘E hides them). Click one to see only its songs. Play or select a song and its folder is marked.
+- Make a folder with **+** above the list (⌥⇧⌘N): it is a real folder in Finder. Drag songs onto a folder to move them there, with their notes, cues and playlists. **File > Undo Move to Folder** (⌥⇧⌘Z) brings them back.
+- See key, BPM and energy (1 to 10) for each track, with a "?" on keys to check by ear.
 - Deleted songs in Finder? Segue notices and offers to take them out of the Crate in one click, with Undo. Songs in your playlists, sets and Good Mixes stay.
 - Shelves for favourites, songs added today, warm up, peak time, missing files and exact copies.
 - Edit genre, tags, energy and rating for several tracks at once.
@@ -77,10 +77,11 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Hot cues**
-- Up to eight cues for each song, on the pads A to H, like on the controller. Set them with the pads or the keys 1 to 8, drag them by their letter, and name them. They snap to the beat. A list in the panel says what each letter is for.
+- Every analysed song gets suggestions on the pads A to F: start, build-up, drop, breakdown, second drop and mix out. They are the same in every song, so you always know where to press.
+- Set your own with the pads or the keys 1 to 8, drag them by their letter, and name them. They snap to the beat. G and H are free for you.
+- No analysis ever changes a cue you set. Segue's suggestions come back only when you ask for them.
+- Point at a waveform to read the time there, up close to a tenth of a second.
 - Every row of the Crate shows a small waveform with its cues, and **My cues** filters the songs with your own.
-- Every analysed song gets suggestions: start, build-up, drop, breakdown, second drop and mix out. The cues you set are never changed, unless you ask for the suggestions back.
-- **Export to rekordbox** (⌥⌘X) sends one song, a folder, a playlist or the whole Crate with the cues, in the XML file that rekordbox imports. The whole Crate arrives with a playlist for each folder. Give Segue your exported library and the cues, ratings and beats in it stay.
 
 **Practice**
 - See both songs on two decks. Everywhere else the player is about the one song you play.
@@ -108,6 +109,30 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Segue takes the key color of the song that plays, or one accent color you pick.
 - Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
 - The jog wheel in the name turns while a song from your Crate plays, and the song's waveform runs past, faint behind the name. Both stay still with Reduce Motion on.
+
+## Take it to rekordbox
+
+Segue writes one file, `Segue.xml` in your Music folder, and rekordbox imports it. Segue never touches rekordbox's own database.
+
+**Only the first time**, in rekordbox's Preferences:
+
+1. Under **View > Layout**, tick **rekordbox xml**.
+2. Under **Advanced > Database**, choose `Segue.xml` as **Imported Library**. Export once from Segue first, so the file is there.
+3. Under **Analysis > CUE Analysis**, switch off **Set CUE during analysis**. Otherwise rekordbox adds a cue of its own to each song, often on pad G.
+
+**Each time:**
+
+1. In Segue, press **Export** over the Crate (⌥⌘X), choose **The whole Crate** and press **Export**. You can also send one song, a folder or a playlist.
+2. In rekordbox, press the round arrow beside **rekordbox xml** and open **Playlists** under it. Each folder of your Crate is a playlist there.
+3. Right-click a playlist and choose **Import Playlist**.
+
+| Later | What to do in rekordbox, after a new export and the round arrow |
+| --- | --- |
+| You downloaded new songs | **Import Playlist** again, and **OK** when it asks to replace the list. Only the new songs are added and analysed. |
+| You changed cues of songs that are there already | Select those songs under **rekordbox xml**, right-click and choose **Import To Collection**. It replaces their cues in rekordbox. |
+| You set cues or ratings in rekordbox that must stay | Save your library there with **File > Export Collection in xml format**, and choose that file in Segue's export window before you export. |
+
+The Guide in the app has these steps too, under **Hot Cues**.
 
 ## Explore the app
 
@@ -186,12 +211,12 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 
 - Key detection is an estimate. On the 25 tracks it was tuned with, it matched rekordbox on 22, and other music may do worse. Keys marked with "?" need a check by ear.
 - Energy has no agreed scale. Use it to sort your own tracks.
-- Phrase lines assume 4/4 music with a steady tempo.
+- Phrase lines assume 4/4 music with a steady tempo. In songs with live drums they can drift, but Segue moves its cues onto the real beat where the drift is clear.
 - A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
 - Suggested cues are estimates, so listen to them once. Segue learned the parts of a song from rekordbox's phrases in 962 songs. In a test on songs it had not learned from, the drop was exactly on the start of a phrase in 8 of 10 house songs and 2 of 3 Hindi ones. The first beat of the bar was right in 5 of 6 songs. Build-up and Mix out are the weakest. Songs longer than 12 minutes get none.
-- rekordbox imports the cues only after a few clicks there: Segue never changes rekordbox's own database.
-- The import into rekordbox was tried with single songs and their cues. A whole folder or Crate, and the numbered folder of a set, have not been tried there yet.
+- rekordbox imports the cues only after a few clicks there, because Segue never changes rekordbox's own database.
+- The import was tried in rekordbox 7 with a whole Crate of 170 songs in four playlists, and again after adding songs. The numbered folder of a set has not been tried there yet.
 - When you move songs that rekordbox knows already, it still looks in the old folder. Let it find them with **File > Display All Missing Files > Auto Relocate** before you export again.
 - Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
