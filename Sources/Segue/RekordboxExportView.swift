@@ -160,16 +160,25 @@ struct RekordboxExportSheet: View {
                 step(1, "In rekordbox, open rekordbox xml in the list on the left and press the round arrow beside it.")
                 if done.playlists.count > 1 {
                     step(2, "Open Playlists under it. Your \(done.playlists.count.formatted()) playlists are there, one for each folder of the Crate.")
-                    step(3, "Right-click a playlist and choose Import Playlist. Do this for each one.")
+                    step(3, "Right-click a playlist and choose Import Playlist. Do this for each one. If rekordbox asks to replace the list, press OK: it adds the new songs.")
                 } else {
                     step(2, "Open Playlists > \(done.playlists.first ?? "Segue"). Click a song and press ⌘A for all of them.")
                     step(3, "Right-click them and choose Import To Collection.")
+                }
+            }
+            if done.playlists.count > 1 {
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    Text("Changed cues of songs that are there already").fontWeight(.medium)
+                    Text("Import Playlist leaves those songs as they are. Select them under rekordbox xml, right-click and choose Import To Collection.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Divider()
             VStack(alignment: .leading, spacing: Space.sm) {
                 Text("Only the first time").fontWeight(.medium)
                 Text("In rekordbox > Preferences: tick rekordbox xml under View > Layout. Then under Advanced > Database, choose this file as Imported Library.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("Under Analysis > CUE Analysis, switch off Set CUE during analysis. Otherwise rekordbox adds a cue of its own, often on pad G.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Space.md) {
                     Label(Rekordbox.file.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), systemImage: "doc").lineLimit(1).truncationMode(.middle)

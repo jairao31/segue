@@ -121,6 +121,9 @@ public enum Guide {
             GuideItem("Start over", "arrow.uturn.backward", "Suggest Cues brings back what Segue suggested. It asks before it replaces a cue of yours. The curved arrow beside a name does it for one cue.", "Suggest Cues", "⌥⌘C"),
             GuideItem("See cues in the list", "waveform", "Every song in the Crate shows a small waveform with its cues. In a small window, a flag marks the songs with your own. My cues above the list shows only those."),
             GuideItem("Export to rekordbox", "square.and.arrow.up", "Press Export over the Crate. Send one song, a folder, a playlist, or the whole Crate with a playlist for each folder. Segue then says what to press in rekordbox.", "Export to rekordbox…", "⌥⌘X"),
+            GuideItem("New songs in rekordbox", "plus.circle", "Export the whole Crate again. In rekordbox, press the round arrow beside rekordbox xml, right-click the playlist, choose Import Playlist and press OK."),
+            GuideItem("Changed cues in rekordbox", "arrow.triangle.2.circlepath", "Export again and press the round arrow. Select the songs under rekordbox xml, right-click and choose Import To Collection. It replaces their cues there."),
+            GuideItem("An extra cue on pad G", "g.square", "rekordbox adds it, on the first beat. In its Preferences > Analysis > CUE Analysis, switch off Set CUE during analysis. Then update the cues as above."),
             GuideItem("Keep what rekordbox has", "lock", "Save your library there with File > Export Collection in xml format and choose that file in the export. Its cues and ratings stay."),
         ]),
         GuideTopic(id: colors, title: "Keys and Colors", symbol: "paintpalette", summary: "In Segue a color always means a musical key. Songs with colors that look alike mix well.", place: nil, items: [

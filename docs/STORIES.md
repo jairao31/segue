@@ -1374,7 +1374,8 @@ Depends: S-106
 Acceptance:
 - [self] The one file has a playlist for each folder, with the folder's name. Songs outside them are in "Other Songs". Without folders there is one playlist, "Segue".
 - [unit] Each song is in the file once, also when two playlists have it. No name comes twice.
-- [manual] Import Playlist in rekordbox 7 brings the playlist and the cues (tried on 1 January 2027). When the playlist is there already, rekordbox asks to replace it: OK brings in the new songs (71 became 83, no copies in the list), and only those are analysed.
+- [manual] Import Playlist in rekordbox 7 brings the playlist and the cues (tried on 1 January 2027). When the playlist is there already, rekordbox asks to replace it: OK brings in the new songs (71 became 83, no copies in the list), and only those are analysed. It leaves the songs it knows as they are; Import To Collection on selected songs replaces their cues.
+- [snap] The window and the Guide say how to bring in new songs and changed cues, and how to stop rekordbox's own cue on pad G.
 UX:
 - Flow: Export -> The whole Crate -> Export -> in rekordbox, right-click each playlist -> Import Playlist
 - Surface: the same sheet
