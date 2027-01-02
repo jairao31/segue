@@ -7,7 +7,6 @@ struct MakerCredit: View {
 
     static let name = "Jaiganesh Rao"
     static let gitHub = URL(string: "https://github.com/jairao31")!
-    static let instagram = URL(string: "https://www.instagram.com/dj.dampoo/")!
 
     var body: some View {
         HStack(spacing: Space.sm) {
@@ -19,7 +18,6 @@ struct MakerCredit: View {
             .accessibilityElement().accessibilityLabel("Made with love by \(Self.name)")
             Spacer(minLength: Space.sm)
             Button("GitHub") { model.openLink(Self.gitHub) }.help("Open github.com/jairao31 in your browser")
-            Button("Instagram") { model.openLink(Self.instagram) }.help("Open @dj.dampoo on Instagram in your browser")
         }
         .lineLimit(1).buttonStyle(QuietButton())
     }

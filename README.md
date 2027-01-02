@@ -2,7 +2,7 @@
 
 # Segue
 
-A native Mac app for practising DJing. Download music you are allowed to keep, find which tracks mix well, get hot cues set for you, and take it all to rekordbox with your playlists in place.
+A native Mac app for practising DJing. Bring the music you have or download music you are allowed to keep, find which tracks mix well, get hot cues set for you, and take it all to rekordbox with your playlists in place.
 
 **[See what it does on the website](https://jairao31.github.io/segue/)**
 
@@ -14,7 +14,8 @@ Segue is a personal project. It runs on your Mac only: no account, no server, no
 
 ## Highlights
 
-- **Find and hear music in one place.** Search YouTube Music or browse songs picked to go with your Crate, and listen before you download.
+- **Bring the music you have.** Tick your music folder once. Segue adds its songs and analyses them, and every song you put there later.
+- **Find and hear new music in one place.** Search YouTube Music or browse songs picked to go with your Crate, and listen before you download.
 - **Key, BPM and energy** for every track, worked out on your Mac.
 - **Know what to play next.** Pick a song and see what mixes well with it, and why.
 - **Hot cues that set themselves.** Segue finds the start, build-up, drop, breakdown, second drop and mix out of each song, also when a live drummer drifts off the tempo.
@@ -65,17 +66,15 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - Press **Show in Crate** (⌃⌘L) to see what goes with the song that plays.
 
 **Crate and Mix Finder**
-- Keep your tracks in one library with BPM and key, shown as a note name and a Camelot code.
-- Watch your music folder: tick the subfolders you want, and new songs in them join the Crate and are analysed by themselves. Rename or move a folder in Finder, and Segue follows it.
+- Keep your tracks in one library, each with its key (a note name and a Camelot code), BPM and energy from 1 to 10. A "?" marks keys to check by ear.
+- Songs do not have to come from Segue. **Watched Folders** (⇧⌘M): tick the subfolders you want, and the songs in them join the Crate and are analysed by themselves, now and later. Rename or move a folder in Finder, and Segue follows it.
+- **Add Music** (⇧⌘O) adds files or a folder by hand, or drop them on the Crate or Studio page. MP3, M4A, AAC, FLAC, WAV, AIFF, OGG and Opus work. A key and BPM saved in the file are kept.
 - Your folders stand beside the songs (⌃⌘E hides them). Click one to see only its songs. Play or select a song and its folder is marked.
 - Make a folder with **+** above the list (⌥⇧⌘N): it is a real folder in Finder. Drag songs onto a folder to move them there, with their notes, cues and playlists. **File > Undo Move to Folder** (⌥⇧⌘Z) brings them back.
-- See key, BPM and energy (1 to 10) for each track, with a "?" on keys to check by ear.
 - Deleted songs in Finder? Segue notices and offers to take them out of the Crate in one click, with Undo. Songs in your playlists, sets and Good Mixes stay.
-- Shelves for favourites, songs added today, warm up, peak time, missing files and exact copies.
+- Filters for favourites, songs added today or in the last 7 days, your own cues, unplayed songs, warm up, peak time, keys or BPM to check, missing files, exact copies, and songs that need practice.
 - Edit genre, tags, energy and rating for several tracks at once.
 - Choose a track to see what mixes well after it, and why, on a Camelot wheel.
-- Add any song to a playlist, or make a new one, from the Crate.
-- Save two songs that sound good together as a Good Mix, with a note. Segue shows it again when you pick either song.
 - Tidy Crate: clean names like `03_Artist_-_Title_[FREE DL]_320kbps`, find songs added twice, and fill in missing genres. It changes what the Crate shows, never your files.
 
 **Hot cues**
@@ -84,6 +83,10 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 - No analysis ever changes a cue you set. Segue's suggestions come back only when you ask for them.
 - Point at a waveform to read the time there, up close to a tenth of a second.
 - Every row of the Crate shows a small waveform with its cues, and **My cues** filters the songs with your own.
+
+**Playlists and Good Mixes**
+- Keep songs together in playlists. A song can be in as many as you like, and its file stays where it is. Turn a playlist into a set, or export it to rekordbox.
+- Save two songs that sound good together as a **Good Mix**, with a note. Segue shows the pair again when you pick either song.
 
 **Practice**
 - See both songs on two decks. Everywhere else the player is about the one song you play.
@@ -101,7 +104,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 **Sets**
 - Put tracks in order and see which joins are smooth, bold or risky.
 - Generate a set for a length of time, or suggest an order, then practise any join.
-- Export an M3U8 playlist, or a folder of numbered tracks with its playlist.
+- Export an M3U8 playlist, a folder of numbered tracks with its playlist, or your transition notes.
 
 **Guide**
 - New to Segue? The **Guide**, at the bottom of the sidebar, goes from an empty app to your first mix in six steps.
@@ -109,7 +112,7 @@ New here? Follow the [practice walkthrough](docs/STUDIO.md) or [try it with samp
 
 **Look**
 - Segue takes the key color of the song that plays, or one accent color you pick.
-- Choose System, Light or Dark in **Settings → Appearance**, or with ⌃⌥⌘1, 2 and 3.
+- Choose System, Light or Dark in **Settings > Appearance**, or with ⌃⌥⌘1, 2 and 3.
 - The jog wheel in the name turns while a song from your Crate plays, and the song's waveform runs past, faint behind the name. Both stay still with Reduce Motion on.
 
 ## Take it to rekordbox
@@ -161,6 +164,8 @@ These show the real app. The colors differ because they follow the key of the so
 - macOS 26 or later
 - Xcode 26 or later (for Swift and the icon tools)
 
+You build Segue from this code; there is no ready-made app to download. It has been tried on a Mac with Apple silicon only.
+
 ## Try it with sample music
 
 Open Xcode once to finish installing its components. Then, in Terminal:
@@ -181,9 +186,9 @@ To test your own files or real downloads, run the following from the checkout. T
 ./build.sh --open
 ```
 
-The Swift package installs to `~/Applications/Segue.app`. Libraries, practice history and music stay on each Mac. Cloning the repository does not transfer them. Use **Add Music** to import local files.
+The Swift package installs to `~/Applications/Segue.app`. Libraries, practice history and music stay on each Mac. Cloning the repository does not transfer them. To start, tick your music folder under **Watched Folders**.
 
-On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The Unlicense) and [FFmpeg](https://ffmpeg.org) (GPL 3 or later, built by [Martin Riedl](https://ffmpeg.martin-riedl.de)). Neither is included in this repository. Data is kept in `~/Library/Application Support/Segue/`.
+On first launch Segue downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp) (The Unlicense) and [FFmpeg](https://ffmpeg.org) (GPL 3 or later, built by [Martin Riedl](https://ffmpeg.martin-riedl.de)). Neither is included in this repository. Segue looks for a newer yt-dlp once a day and installs it, which you can switch off in **Settings > Downloader**. Data is kept in `~/Library/Application Support/Segue/`.
 
 After an update that improves the analysis, Segue checks your tracks again in the background. Keys and tempos you typed or locked stay as they are.
 
@@ -192,9 +197,7 @@ After an update that improves the analysis, Segue checks your tracks again in th
 1. On **Home**, search for a song or paste a link, and pick something you have permission to save.
 2. Play it if you want to hear it first, choose a format and the folder to save to, then download. Press **Show in Crate** when it is done.
 
-The development Mac also had Homebrew FFmpeg and a local yt-dlp configuration enabling Node.js. Those machine-specific settings are outside this repository. Check **Settings → Downloader** if setup fails on a fresh Mac.
-
-Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in, so a download that fails on one may work on another.
+Segue does not sign in to YouTube, so private playlists do not open. Some networks make YouTube ask for a sign-in, and a download that fails on one may work on another. If every download fails, update the tool under **Settings > Downloader**.
 
 ## Development
 
@@ -203,25 +206,36 @@ Segue does not sign in to YouTube. Some networks make YouTube ask for a sign-in,
 | Unit tests | `swift test -c release -Xswiftc -enable-testing --scratch-path ~/Library/Developer/Segue/test-release` |
 | Self-test of the installed app, on a temporary database | `tools/selftest.sh` |
 | Screenshots of every page, light and dark | `tools/snap.sh` |
-| Layout checks | `tools/grid-lint.sh` |
+| Layout checks, after the screenshots | `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/Segue-shots/*-layout.json` |
 
 - `Sources/Segue/` is the SwiftUI app.
 - `Sources/SegueKit/` holds the rules and data logic, with tests in `Tests/SegueKitTests/`.
-- `docs/` has the [brief](docs/BRIEF.md), [user stories](docs/STORIES.md) and [glossary](docs/GLOSSARY.md).
+- `site/` is the [website](https://jairao31.github.io/segue/). It goes online with each push that changes it.
+- `docs/` has the [user stories](docs/STORIES.md), the [glossary](docs/GLOSSARY.md) and the first [brief](docs/BRIEF.md), from before the app had most of its pages.
 
 ## Known limits
 
-- Key detection is an estimate. On the 25 tracks it was tuned with, it matched rekordbox on 22, and other music may do worse. Keys marked with "?" need a check by ear.
+**Analysis**
+- Keys are estimates. Segue learned them from a rekordbox library of 2,016 songs. On songs left out of the learning, 78 in 100 got the same key as in rekordbox, and 92 in 100 got that key or one that mixes with it. Check keys marked with "?" by ear: about 6 in 10 of those differ.
+- The BPM was the same as in rekordbox for 93 in 100 of 2,018 songs. Another 3 were exactly double or half of it. Correct a wrong one in **Edit Track…** (⌘I).
 - Energy has no agreed scale. Use it to sort your own tracks.
-- Phrase lines assume 4/4 music with a steady tempo. In songs with live drums they can drift, but Segue moves its cues onto the real beat where the drift is clear.
-- A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
-- YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
-- Suggested cues are estimates, so listen to them once. Segue learned the parts of a song from rekordbox's phrases in 962 songs. In a test on songs it had not learned from, the drop was exactly on the start of a phrase in 8 of 10 house songs and 2 of 3 Hindi ones. The first beat of the bar was right in 5 of 6 songs. Build-up and Mix out are the weakest. Songs longer than 12 minutes get none.
-- rekordbox imports the cues only after a few clicks there, because Segue never changes rekordbox's own database.
-- The import was tried in rekordbox 7 with a whole Crate of 170 songs in four playlists, and again after adding songs. The numbered folder of a set has not been tried there yet.
+- Phrase lines assume 4/4 music with a steady tempo, so they can drift in songs with live drums. Hot cues are moved onto the real beat there, where the drift is clear.
+- Suggested cues are estimates, so listen to them once. Segue learned the parts of a song from rekordbox's phrases in 962 songs. On songs left out of the learning, the first beat of the bar was right in 84 in 100, the drop was on the start of a phrase in 74, and the breakdown in 67. House does better than Hindi music. Build-up and Mix out are the weakest.
+- Songs longer than 12 minutes get a key, BPM and energy from their middle part, but no suggested cues and no small waveform in the Crate.
+
+**rekordbox**
+- rekordbox imports the songs and cues only after a few clicks there, because Segue never changes rekordbox's own database.
+- The export was tried with rekordbox 7. The playlist file and the numbered folder of a set have not been tried there yet.
 - When you move songs that rekordbox knows already, it still looks in the old folder. Let it find them with **File > Display All Missing Files > Auto Relocate** before you export again.
-- Song search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
+
+**Finding and downloading**
+- YouTube may ask for a sign-in, more often on some networks. It also refuses some downloads at random. Segue tries up to five more times, then shows **Retry**.
+- Search and suggestions use the same service as YouTube Music's own page. It is not an official one, so it can stop working until Segue is updated. Searches send the words you type. For You sends the names of a few tracks from your Crate, and More Like This the name of one song. Neither uses an account.
+- A DJ set can only be split when its page lists the songs. Segue does not recognise songs by sound.
 - Genre lookup asks MusicBrainz and only finds songs people have tagged there, so unreleased tracks and edits often get no genre. Only artist and title are sent.
+
+**Practice**
+- Segue plays one song at a time and does not listen to your controller. Do the real mixing in rekordbox.
 
 ## Fair use
 
@@ -235,4 +249,4 @@ Pioneer DJ, DDJ-FLX4 and rekordbox are trademarks of their owners. Segue is not 
 
 ---
 
-Made with ♥ by [Jaiganesh Rao](https://github.com/jairao31) · [@dj.dampoo](https://www.instagram.com/dj.dampoo/) on Instagram
+Made with ♥ by [Jaiganesh Rao](https://github.com/jairao31)

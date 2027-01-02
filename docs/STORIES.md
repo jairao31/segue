@@ -912,9 +912,9 @@ Status: done
 As someone who uses Segue, I see who made it and can find them online.
 Screens: settings-about-light.png, settings-about-dark.png
 Acceptance:
-- [snap] Settings > About says "Made with ♥ by Jaiganesh Rao", with GitHub and Instagram buttons.
+- [snap] Settings > About says "Made with ♥ by Jaiganesh Rao", with a GitHub button.
 - [self] The heart grows with the loud parts of the song that plays.
-- [manual] The buttons open the browser. About Segue in the app menu opens this page. With Reduce Motion the heart stays still.
+- [manual] The button opens the browser. About Segue in the app menu opens this page. With Reduce Motion the heart stays still.
 Status: done
 
 ### S-079 Go from the song that plays to the songs that mix with it
@@ -1138,7 +1138,7 @@ Acceptance:
 - [snap] Settings > General has "Open links in", with the Mac's default and its name first, then every browser on this Mac.
 - [self] The browsers are found by themselves, each one once. Until one is picked, links go to the Mac's default.
 - [self] A picked browser that is no longer on this Mac gives way to the Mac's default.
-- [manual] The arrow on a song, an album in the search, and GitHub and Instagram in About all open in the picked browser.
+- [manual] The arrow on a song, an album in the search, and GitHub in About all open in the picked browser.
 Status: done
 
 ### S-099 See which folder a song is in

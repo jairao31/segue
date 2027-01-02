@@ -19,7 +19,7 @@ Playlist-only exports point at temporary files. Use folder export to keep copies
 2. Open **Crate** with ⌘2. Edit a track with ⌘I, mark it a favourite, change its tempo and key, lock the values and add tags. Search for a tag. Select two tracks and right-click to practise the pair or add both to a set.
 3. Choose **Midnight Drive** and find **Glass Rooms** in Mix Finder. Open Practice and check the pitch correction of −0.79% for 127 → 126 BPM. Switch decks and compare. Start the timer, type a note and log an attempt. A low rating puts the tracks under Needs practice.
 4. In **Sets** (⌘4), generate a 30-minute set with ⌥⌘G. Pick an overlap length and tempo direction. Pin a track via its context menu, suggest an order and undo it. Export the notes and a folder with music. Check the playlist order and paths in rekordbox before relying on it.
-5. Open **Downloads** with ⌘1. Use ⇧⌘B to paste individual YouTube links, one per line, into a named collection. Paste a playlist in the main field. To see the songs of a set, paste `https://www.youtube.com/watch?v=stubset01` and choose **Find Songs…**. All of these use simulated tools in preview mode.
+5. Open **Home** with ⌘1. Use ⇧⌘B to paste individual YouTube links, one per line, into a named collection. Paste a playlist in the main field. To see the songs of a set, paste `https://www.youtube.com/watch?v=stubset01` and choose **Find Songs…**. All of these use simulated tools in preview mode.
 
 ## Before using a real library
 
@@ -29,9 +29,9 @@ On the first normal launch against an existing database, Segue makes a SQLite re
 
 ## Limits
 
-- Key confidence says whether two ways of listening agree. It is not a probability. On the 25 tracks it was tuned with, the detector matched rekordbox on 22. Other music may do worse.
+- Keys, tempos and suggested cues are estimates. The README has [how often they match rekordbox](../README.md#known-limits).
 - Fit scores use key and tempo. Energy is worked out from the sound unless you set it yourself. The timer coaches based on elapsed time. It does not monitor controller input.
-- Beat loops use the selected position and BPM. They are approximate, not sample-accurate or quantized. Phrase lines are estimates for 4/4 music and have not been compared with rekordbox beat grids. Vocal detection, MIDI control and live mix recording are outside this release.
+- Beat loops use the selected position and BPM. They are approximate, not sample-accurate or quantized. Phrase lines are estimates for 4/4 music. Vocal detection, MIDI control and live mix recording are outside this release.
 - Set duration assumes 4/4 and the chosen overlap. Short tracks, missing values, repeated artists, and the available library can limit a generated set. Check actual timing by ear.
-- Find copies checks byte-identical files. Different encodings of the same song can still appear. Relinking preserves set references and track notes.
-- Downloading a whole real DJ set, DDJ-FLX4 hardware and rekordbox import need a separate end-to-end check.
+- The **Exact copies** filter finds byte-identical files. **Tidy Crate** also finds the same song in another encoding. Relinking preserves set references and track notes.
+- The sample library cannot show how a real export looks in rekordbox. Follow [these steps](../README.md#take-it-to-rekordbox) with your own music.
