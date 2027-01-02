@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Segue: a Mac app for DJs</title>
+<meta name="description" content="Segue is a free Mac app for DJs. It finds the key and the beat of your songs, shows what mixes well, sets the hot cues, and takes it all to rekordbox.">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://jairao31.github.io/segue/">
+<meta property="og:title" content="Segue: a Mac app for DJs">
+<meta property="og:description" content="Finds the key and the beat of your songs, shows what mixes well, sets the hot cues, and takes it all to rekordbox.">
+<meta property="og:url" content="https://jairao31.github.io/segue/">
+<meta property="og:image" content="https://jairao31.github.io/segue/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/tab.png">
+<link rel="apple-touch-icon" href="img/touch.png">
+<style>
+@font-face { font-family: Outfit; src: url(data:font/woff;base64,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) format("woff"); font-weight: 100 900; font-display: swap }
+:root {
+  --light: #79e5eb; --base: #05c5cd; --rich: #017b80;
+  --page: color-mix(in oklab, #16161b 80%, var(--rich));
+  --card: rgb(255 255 255 / .055); --raised: rgb(255 255 255 / .1); --line: rgb(255 255 255 / .09);
+  --text: #f4f4f2; --quiet: #b9b9c2;
+  --side: clamp(20px, 5vw, 72px); --edge: max(var(--side), calc((100vw - 1360px) / 2 + var(--side))); --bar: 76px;
+}
+* { box-sizing: border-box; margin: 0 }
+html { scroll-behavior: smooth; background: var(--page); scroll-padding-top: 24px }
+body { background: var(--page); color: var(--text); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; padding-bottom: var(--bar); overflow-x: clip }
+h1, h2, h3 { font-family: Outfit, system-ui, sans-serif; font-weight: 600; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance }
+h1 { font-size: clamp(2.5rem, 6vw, 4.75rem) }
+h2 { font-size: clamp(2rem, 4.2vw, 3.25rem) }
+h3 { font-size: 1.35rem; letter-spacing: -.01em; line-height: 1.2 }
+p { color: var(--quiet); max-width: 58ch; text-wrap: pretty }
+a { color: var(--light) }
+img { display: block; width: 100%; height: auto }
+:focus-visible { outline: 2px solid var(--light); outline-offset: 3px; border-radius: 6px }
+section { padding: clamp(72px, 11vw, 152px) var(--side) 0; max-width: 1360px; margin: auto; scroll-margin-top: calc(-1 * clamp(20px, 6vw, 84px)) }
+.lead { font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.5; margin-top: 20px }
+.shot { border-radius: 1.4% / 2.4%; overflow: hidden }
+.crop { border-radius: 16px; overflow: hidden; background: #1b1b24 }
+.two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 88px); align-items: center }
+.two.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) }
+.button { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 23px; font-weight: 600; text-decoration: none; background: var(--raised); color: var(--text) }
+.button:hover { background: rgb(255 255 255 / .17) }
+.button.main { background: var(--base); color: #101014 }
+.button.main:hover { background: var(--light) }
+.row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px }
+
+/* Start */
+#start { max-width: none; padding: 0; scroll-margin: 0 }
+.name { position: relative; height: clamp(240px, 40vh, 420px); margin-top: clamp(24px, 6vh, 72px) }
+.name canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.word { position: absolute; left: var(--edge); top: 50%; transform: translateY(-37.5%); width: min(74vw, 820px); background: none; border: 0; padding: 0; color: inherit; cursor: pointer }
+.word svg { display: block; width: 100%; overflow: visible }
+.intro { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; padding: clamp(16px, 4vh, 48px) var(--side) 0; max-width: 1360px; margin: auto }
+.intro .lead { margin-top: 0 }
+.window { padding: clamp(48px, 8vw, 104px) var(--side) 0; max-width: 1560px; margin: auto }
+
+/* Find music: the picture runs off the right edge */
+#find { max-width: none; padding-right: 0; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; padding-left: var(--edge) }
+#find .crop { border-radius: 16px 0 0 16px }
+ul.plain { list-style: none; padding: 0; margin-top: 28px; display: grid; gap: 14px }
+ul.plain li { color: var(--quiet); padding-top: 14px; border-top: 1px solid var(--line) }
+ul.plain b { color: var(--text); font-weight: 600 }
+
+/* What fits */
+.match { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: clamp(32px, 7vw, 104px); align-items: center; margin-top: clamp(32px, 5vw, 64px) }
+.wheel { width: 100%; display: block }
+.wheel g { cursor: pointer; outline: none }
+.wheel path { transition: opacity .25s }
+.wheel text { font: 600 15px -apple-system, system-ui, sans-serif; fill: #15151a; text-anchor: middle; dominant-baseline: central; pointer-events: none }
+.wheel g.far path { opacity: .2 }
+.wheel g.far text { fill: var(--quiet) }
+.wheel g:hover path { opacity: 1 } .wheel g:hover text { fill: #15151a }
+.wheel g:focus-visible path { stroke: #fff; stroke-width: 3 }
+.fits { list-style: none; padding: 0; margin-top: 24px }
+.fits li { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); color: var(--quiet) }
+.key { justify-self: start; padding: 4px 12px; border-radius: 14px; font-weight: 600; font-size: 15px; white-space: nowrap }
+.table { margin-top: clamp(48px, 7vw, 96px) }
+.table .crop { margin-top: 32px; max-height: 560px }
+
+/* Hot cues */
+.pads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 32px }
+.pad { background: var(--card); border-radius: 12px; padding: 14px 16px; min-height: 104px }
+.pad i, .cue i { font: 700 13px/1 -apple-system, system-ui, sans-serif; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--light); color: var(--light); border-radius: 6px }
+.pad b { display: block; margin-top: 10px; font-weight: 600 }
+.pad span { display: block; color: var(--quiet); font-size: 15px; line-height: 1.4 }
+.tall { max-width: 420px; justify-self: center }
+
+ol.steps { list-style: none; counter-reset: s; padding: 0; margin-top: 32px; display: grid; gap: 20px }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 36px 1fr; gap: 14px; color: var(--quiet) }
+ol.steps li::before { content: counter(s); width: 32px; height: 32px; border-radius: 50%; background: var(--raised); color: var(--text); display: grid; place-items: center; font-weight: 600; font-size: 15px }
+ol.steps b { color: var(--text); font-weight: 600 }
+
+.wide { margin-top: clamp(32px, 5vw, 56px) }
+.below { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 4vw, 56px); margin-top: 32px }
+.below h3 { margin-bottom: 6px }
+
+/* Every page */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 }
+.tabs button { font: inherit; font-weight: 600; font-size: 15px; color: var(--text); background: var(--raised); border: 0; border-radius: 20px; min-height: 40px; padding: 0 18px; cursor: pointer }
+.tabs button:hover { background: rgb(255 255 255 / .17) }
+.tabs [aria-selected=true], .tabs [aria-selected=true]:hover { background: var(--text); color: #15151a }
+#view { aspect-ratio: 1920 / 1050 }
+#view img { height: 100%; object-fit: cover; object-position: top }
+#said { margin-top: 18px; min-height: 3.1em }
+
+/* Get it */
+.get { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px) }
+.get > * { min-width: 0 }
+pre { background: rgb(0 0 0 / .3); border-radius: 12px; padding: 20px; margin-top: 24px; overflow-x: auto; font: 15px/1.7 ui-monospace, "SF Mono", Menlo, monospace }
+.icon { width: 112px; margin-bottom: 28px }
+.code { position: relative; margin-top: 24px } .code pre { margin: 0; padding-right: 92px }
+.copy { position: absolute; top: 12px; right: 12px; z-index: 1; font: 600 14px -apple-system, system-ui, sans-serif; color: var(--text); background: #3a3a42; border: 0; border-radius: 16px; min-height: 32px; padding: 0 14px; cursor: pointer }
+.copy:hover { background: #4a4a54 }
+p code { font: .9em ui-monospace, "SF Mono", Menlo, monospace; color: var(--text) }
+.notes { display: grid; gap: 28px; align-content: start; padding-top: 10px }
+.notes p { margin-top: 6px }
+footer { max-width: 1360px; margin: auto; padding: 72px var(--side) 48px; color: var(--quiet); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 28px }
+
+/* The player: this page as a song */
+.bar { position: fixed; inset: auto 0 0; height: var(--bar); background: color-mix(in oklab, #1e1e25 82%, var(--rich)); border-top: 1px solid var(--line); display: grid; grid-template-columns: 190px 1fr; align-items: center; z-index: 5; padding: 0 20px }
+.now { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.track { position: relative; height: 100%; cursor: pointer }
+.track canvas { position: absolute; left: 0; top: 28px; width: 100%; height: 40px }
+.cue { position: absolute; top: 0; width: 32px; height: 100%; margin-left: -16px; text-decoration: none; display: grid; justify-content: center; align-content: start; padding-top: 5px }
+.cue i { width: 20px; height: 20px; font-size: 11px; background: #1e1e25 }
+.cue:hover i { background: var(--raised) }
+.cue[aria-current] i { background: var(--light); color: #15151a }
+
+@media (max-width: 860px) {
+  .two, .two.flip, .intro, .match, .get, .below, #find { grid-template-columns: minmax(0, 1fr) }
+  #find > :first-child { padding-right: var(--side) } #find .crop img, #new .crop img { width: 760px; max-width: none }
+  #rekordbox .crop, #new .crop { order: 2 }
+  .bar { grid-template-columns: 1fr; padding: 0 22px } .now { display: none }
+  .word { width: calc(100vw - 2 * var(--side) - 24px) }
+  .name { height: 230px; margin-top: 12px }
+  .window { padding-right: 0 } .window .shot { border-radius: 10px 0 0 10px } .window img { width: 200%; max-width: none }
+  .wheel text { font-size: 17px }
+  .code pre { padding: 56px 20px 20px }
+  .table .crop img { width: 760px; max-width: none }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } * { transition: none !important } }
+</style>
+</head>
+<body>
+<main>
+<section id="start" data-cue="Start">
+  <div class="name">
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <button class="word" id="word" aria-label="Segue. Stop the waveform">
+      <svg viewBox="0 0 674 166" aria-hidden="true"><circle cx="60" cy="60" r="60" fill="#f4f4f2"/><circle cx="84" cy="36" r="12" fill="var(--rich)"/><g fill="none" stroke="#f4f4f2" stroke-width="13.5" stroke-miterlimit="10"><path transform="translate(166 10)" d="M53.45 16.72A21.75 21.75 0 0 0 35.00 6.50L28.50 6.50A21.75 21.75 0 0 0 28.50 50.00L36.00 50.00A21.75 21.75 0 0 1 36.00 93.50L28.00 93.50A21.75 21.75 0 0 1 9.55 83.28"/><path transform="translate(238 10)" d="M6.50 50.00L93.50 50.00L93.50 50.00A43.5 43.5 0 1 0 82.33 79.11"/><path transform="translate(352 10)" d="M6.5 50A43.5 43.5 0 1 1 93.5 50A43.5 43.5 0 1 1 6.5 50ZM93.50 0.00L93.50 99.00A43.5 43.5 0 0 1 11.59 119.42"/><path transform="translate(470 10)" d="M6.50 0.00L6.50 55.50A38 38 0 0 0 82.50 55.50M82.50 0.00L82.50 100.00"/><path transform="translate(573 10)" d="M6.50 50.00L93.50 50.00L93.50 50.00A43.5 43.5 0 1 0 82.33 79.11"/></g></svg>
+    </button>
+  </div>
+  <div class="intro">
+    <h1>From a song you like to a mix that works.</h1>
+    <div>
+      <p class="lead">Segue is a free Mac app for DJs. It finds the key and the beat of your songs, shows what mixes well, sets the hot cues, and takes it all to rekordbox.</p>
+      <div class="row"><a class="button main" href="#get">Get Segue</a><a class="button" href="https://github.com/jairao31/segue" target="_blank" rel="noopener">View on GitHub</a></div>
+    </div>
+  </div>
+  <div class="window"><div class="shot"><img src="img/crate.webp" width="2000" height="1171" alt="Segue's Crate: folders, songs with their hot cues, key, BPM and energy, and the songs that mix well with the selected one"></div></div>
+</section>
+
+<section id="find" data-cue="Your music">
+  <div>
+    <h2>Bring the music you have.</h2>
+    <p class="lead">Put your songs in a folder and tick it once. Segue adds them to your Crate and analyses them by itself, and every song you put there later.</p>
+    <ul class="plain">
+      <li><b>Any song you own.</b> MP3, M4A, FLAC, WAV, AIFF and more. A key and BPM saved in the file are kept.</li>
+      <li><b>Your files stay where they are.</b> Rename or move a folder in Finder, and Segue follows it.</li>
+      <li><b>Folders in the app, too.</b> Make one, or drag songs into another. Their cues and notes come along.</li>
+    </ul>
+  </div>
+  <div class="crop"><img src="img/folders.webp" width="1448" height="904" loading="lazy" alt="The folders in the Crate with the number of songs in each, beside the songs with their hot cues"></div>
+</section>
+
+<section id="new">
+  <div class="two flip">
+    <div class="crop"><img src="img/search.webp" width="1688" height="880" loading="lazy" alt="Search results in Segue. Songs that are in the Crate already are marked with their folder"></div>
+    <div>
+      <h2>Or find something new.</h2>
+      <p class="lead">Search YouTube Music inside Segue, and click a cover to hear the song first. Home also suggests songs that go with your Crate. No account needed.</p>
+      <p style="margin-top:20px">Songs you already have carry a mark with their folder, so nothing comes twice. Download only music you are allowed to keep.</p>
+    </div>
+  </div>
+</section>
+
+<section id="match" data-cue="What fits">
+  <h2>Pick a song. See what goes with it.</h2>
+  <p class="lead">Every key has its own color in Segue, and neighbours on the wheel mix well. Choose a key: this page changes to it too.</p>
+  <div class="match">
+    <svg class="wheel" id="wheel" viewBox="0 0 480 480" role="group" aria-label="Key wheel"></svg>
+    <div aria-live="polite"><h3 id="chosen"></h3><ul class="fits" id="fits"></ul></div>
+  </div>
+  <div class="table">
+    <h3>Key, BPM and energy for every song</h3>
+    <p>Segue works them out on your Mac as soon as a song arrives. A question mark means: check this key by ear.</p>
+    <div class="crop"><img src="img/table.webp" width="1600" height="1000" loading="lazy" alt="Songs in the Crate, each with a small waveform, its cues, key, BPM, energy and length"></div>
+  </div>
+</section>
+
+<section id="cues" data-cue="Hot cues">
+  <div class="two flip">
+    <div>
+      <h2>The hot cues are already set.</h2>
+      <p class="lead">Segue finds the parts of each song and puts them on the same six pads every time. Move them, name them, or set your own: those are never changed.</p>
+      <div class="pads">
+        <div class="pad"><i>A</i><b>Start</b><span>The first beat. Bring the song in here</span></div>
+        <div class="pad"><i>B</i><b>Build-up</b><span>The tension grows before the drop</span></div>
+        <div class="pad"><i>C</i><b>Drop</b><span>The main part starts, with full drums</span></div>
+        <div class="pad"><i>D</i><b>Breakdown</b><span>The drums stop. A calm part</span></div>
+        <div class="pad"><i>E</i><b>Drop 2</b><span>The main part comes back</span></div>
+        <div class="pad"><i>F</i><b>Mix out</b><span>Start the next song here</span></div>
+      </div>
+    </div>
+    <div class="crop tall"><img src="img/cues.webp" width="768" height="1002" loading="lazy" alt="The Hot Cues panel: a waveform up close, the whole song with its cues A to F, and eight pads with their times"></div>
+  </div>
+</section>
+
+<section id="rekordbox" data-cue="To rekordbox">
+  <div class="two">
+    <div class="crop"><img src="img/export.webp" width="958" height="1017" loading="lazy" alt="Export to rekordbox: this song, a folder, a playlist, or the whole Crate with a playlist for each folder"></div>
+    <div>
+      <h2>One export, and it is all in rekordbox.</h2>
+      <p class="lead">Every folder arrives as a playlist, with the cues on the pads of your controller.</p>
+      <ol class="steps">
+        <li><span><b>Export the whole Crate</b> in Segue. It is one file.</span></li>
+        <li><span><b>Press the round arrow</b> beside rekordbox xml.</span></li>
+        <li><span><b>Right-click a playlist</b> and choose Import Playlist.</span></li>
+      </ol>
+      <p style="margin-top:28px">Downloaded more songs? Do the same again. Only the new ones are added. The first time, rekordbox needs <a href="https://github.com/jairao31/segue#take-it-to-rekordbox" target="_blank" rel="noopener">a short setup</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="practice" data-cue="Practise">
+  <h2>Two songs, one plan for the blend.</h2>
+  <p class="lead">Segue gives you a pair that fits, shows where the second song comes in, and writes the steps with the tempo worked out.</p>
+  <div class="crop wide"><img src="img/blend.webp" width="1017" height="412" loading="lazy" alt="A bass swap over 16 bars: the waveforms of two songs, where they overlap, and four steps"></div>
+  <div class="below">
+    <div><h3>It remembers</h3><p>Say how the mix went. Hard pairs come back the next day, good ones wait longer.</p></div>
+    <div><h3>Plan a set</h3><p>Put songs in order and see which joins are smooth, bold or risky. Or let Segue make a set as long as you need.</p></div>
+    <div><h3>Songs from a DJ set</h3><p>Paste the link of a set that lists its songs, check the matches, and download the ones you like.</p></div>
+  </div>
+</section>
+
+<section id="learn" data-cue="Learn">
+  <div class="two">
+    <div>
+      <h2>New to the decks? Start here.</h2>
+      <p class="lead">The Learn page has a DDJ-FLX4 you can use on screen. Turn a knob, push a fader, and read what it does.</p>
+      <ul class="plain">
+        <li><b>Drills</b> to do on your controller, with songs from your Crate.</li>
+        <li><b>A glossary</b> for the words DJs use.</li>
+        <li><b>A Guide</b> from an empty app to your first mix, in six steps.</li>
+      </ul>
+    </div>
+    <div class="crop"><img src="img/controller.webp" width="996" height="763" loading="lazy" alt="A DDJ-FLX4 drawn on screen, with two wheels, the mixer and pads"></div>
+  </div>
+</section>
+
+<section id="look">
+  <h2>Have a look around.</h2>
+  <div class="tabs" role="tablist" aria-label="Pages of Segue" id="tabs"></div>
+  <div class="shot" id="view" role="tabpanel"><img alt=""></div>
+  <p id="said"></p>
+</section>
+
+<section id="get" data-cue="Get Segue">
+  <div class="get">
+    <div>
+      <img class="icon" src="img/icon.png" width="256" height="256" alt="The icon of Segue: a white jog wheel with an orange dot, on black">
+      <h2>Get Segue</h2>
+      <p class="lead">Segue is open source. Get the code and build it on your Mac, in Terminal:</p>
+      <div class="code"><button class="copy" id="copy">Copy</button><pre><code id="commands">git clone https://github.com/jairao31/segue.git
+cd segue
+./build.sh --open</code></pre></div>
+      <p style="margin-top:16px">You need macOS 26 and Xcode 26, or later. To try it with sample music first, without installing anything, run <code>./tools/review.sh</code> instead of the last line.</p>
+      <div class="row"><a class="button main" href="https://github.com/jairao31/segue" target="_blank" rel="noopener">View on GitHub</a></div>
+    </div>
+    <div class="notes">
+      <div><h3>Why it exists</h3><p>I built Segue to learn to DJ. Downloading is there to get songs to practise with, not for sharing, selling or playing them in public. Please buy the music you perform with and support the artists.</p></div>
+      <div><h3>Fair use</h3><p>Only download what you are allowed to keep: your own music, Creative Commons, public domain, or where the site permits it. You are responsible for what you download.</p></div>
+      <div><h3>Yours alone</h3><p>No account, no server, no analytics. Your library stays on your Mac.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <span>Made by <a href="https://github.com/jairao31" target="_blank" rel="noopener">Jaiganesh Rao</a></span>
+  <a href="https://www.instagram.com/dj.dampoo/" target="_blank" rel="noopener">@dj.dampoo</a>
+  <a href="https://github.com/jairao31/segue/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+  <span>Not affiliated with Pioneer DJ, rekordbox or YouTube. Album covers are blurred in the pictures.</span>
+</footer>
+<nav class="bar" aria-label="Parts of this page"><div class="now" id="now">Start</div><div class="track" id="track"><canvas id="song" aria-hidden="true"></canvas></div></nav>
+
+<script>
+const $ = id => document.getElementById(id)
+// Segue's own key colors (Sources/Segue/UI/KeyColor.swift): light, base, rich.
+const COLORS = {
+  A: ["FFC2A0 F1935B A55115","F4CA84 DAA339 8D6300","D5D789 B3B543 707105","AEE2A3 7EC36F 3E7D2F","8AE7C7 36C9A1 0D7E63","79E5EB 05C5CD 017B80","96DCFE 36BDF2 00769D","B7D2FE 7EAEFE 3C6AB6","D0CAFE AD9EFD 6C5CB1","EFBCFA D491E3 8C509A","FEBAD9 ED88BA A14876","FDBFBE F8898A AA474C"],
+  B: ["FEDDCB FFBD98 AA6237","FAE1B8 EFC785 996F18","E6E9BB D1D48A 7C7D22","D0EFC9 ADDEA2 528747","BEF2DE 8BE2C4 0E8C6D","B6F1F4 7CE1E6 10888D","C5EBFF 8DD9FE 1082AB","D7E6FD B3CFFD 5077B8","E4E1FE CCC6FF 776BB3","F7D8FE EABAF5 94619F","FFD8E9 FEB4D6 A75A80","FEDBDA FEBAB8 AF5A5C"] }
+const NAMES = { A: "Abm Ebm Bbm Fm Cm Gm Dm Am Em Bm F#m Dbm".split(" "), B: "B F# Db Ab Eb Bb F C G D A E".split(" ") }
+const step = (n, d) => (n - 1 + d + 12) % 12 + 1
+const colors = (n, m) => COLORS[m][n - 1].split(" ")
+const rgb = hex => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16))
+const still = matchMedia("(prefers-reduced-motion: reduce)")
+const noise = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
+
+// The page moves one step around the wheel from part to part, like a smooth mix.
+let key = { n: 8, m: "A" }, part = 0
+const parts = [...document.querySelectorAll("section[data-cue]")], MATCH = parts.findIndex(s => s.id == "match")
+let shown = colors(6, "A").map(rgb), goal = shown
+const css = (i, a = 1) => `rgb(${shown[i].map(Math.round).join(" ")} / ${a})`
+function tune() { goal = colors(step(key.n, part - MATCH), key.m).map(rgb); wake() }
+
+// The pads in the bar at the bottom.
+const track = $("track")
+const cues = parts.map((s, i) => {
+  const a = document.createElement("a")
+  a.className = "cue"; a.href = "#" + s.id; a.innerHTML = `<i>${"ABCDEFGH"[i]}</i>`; a.setAttribute("aria-label", s.dataset.cue); a.title = `${s.dataset.cue} (${i + 1})`
+  track.append(a); return a
+})
+const room = () => Math.max(1, document.documentElement.scrollHeight - innerHeight)
+let places = []
+function place() {
+  places = parts.map(s => Math.min(1, (s.getBoundingClientRect().top + scrollY) / room()))
+  cues.forEach((a, i) => a.style.left = places[i] * 100 + "%")
+  fit($("song")); fit($("wave")); wake()
+}
+function fit(c) { const r = devicePixelRatio || 1; c.width = c.clientWidth * r; c.height = c.clientHeight * r; c.getContext("2d").setTransform(r, 0, 0, r, 0, 0) }
+track.addEventListener("click", e => { if (!e.target.closest("a")) { const b = track.getBoundingClientRect(); scrollTo({ top: (e.clientX - b.left) / b.width * room() }) } })
+addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const s = parts[+e.key - 1]; if (s) s.scrollIntoView() })
+
+function bar(c, x, w, y, h, a) {
+  for (const [i, f] of [[2, 1], [1, .68], [0, .34]]) { c.fillStyle = css(i, a); c.beginPath(); c.roundRect(x, y - h * f / 2, w, Math.max(w, h * f), w / 2); c.fill() }
+}
+const loud = [.3, .55, .95, .9, .4, .7, 1, .55]
+function drawSong() {
+  const cv = $("song"), c = cv.getContext("2d"), W = cv.clientWidth, H = cv.clientHeight, at = scrollY / room() * W
+  c.clearRect(0, 0, W, H)
+  for (let x = 0, i = 0; x < W; x += 4, i++) {
+    let p = places.findLastIndex(v => v * W <= x); if (p < 0) p = 0
+    const h = H * loud[p] * (.35 + .65 * noise(i)) * (i % 4 ? .8 : 1)
+    bar(c, x, 2, H / 2, h, x < at ? 1 : .38)
+  }
+  c.fillStyle = "#fff"; c.fillRect(Math.min(W - 2, at), 0, 2, H)
+}
+// Behind the name: brightest right after its last letter, where the song "plays".
+let time = 0, last = 0, runs = !still.matches
+function drawWave() {
+  const cv = $("wave"), c = cv.getContext("2d"), W = cv.clientWidth, H = cv.clientHeight, small = W < 860
+  const gap = small ? 8 : 13, w = small ? 3 : 5, word = $("word").getBoundingClientRect(), now = word.right + (small ? 8 : 18), y = H / 2
+  c.clearRect(0, 0, W, H)
+  const first = Math.floor((time - now) / gap)
+  for (let k = first; ; k++) {
+    const x = k * gap - time + now; if (x > W) break
+    const part = .45 + .55 * Math.abs(Math.sin(k * .021 + 1)), h = H * .94 * part * (k % 4 ? .25 + .6 * noise(k) : .75 + .25 * noise(k))
+    const d = Math.abs(x - now), glow = Math.max(0, 1 - d / (small ? 50 : 130))
+    bar(c, x, w, y, h, Math.min(1, (x < now ? .16 : .42) + glow * .6))
+  }
+}
+let awake = 0, frame = 0
+function wake() { awake = performance.now() + 1200; if (!frame) frame = requestAnimationFrame(tick) }
+function tick(t) {
+  const gone = Math.min(1000, t - last), dt = Math.min(50, gone); last = t
+  const k = still.matches ? 1 : 1 - Math.exp(-gone / 220)
+  if (shown.some((c, i) => c.some((v, j) => Math.abs(v - goal[i][j]) > .4))) {
+    shown = shown.map((c, i) => c.map((v, j) => v + (goal[i][j] - v) * k)); paint(); awake = Math.max(awake, t + 100)
+  }
+  const seen = scrollY < innerHeight
+  if (runs && seen) time += dt * .045
+  if (seen) drawWave()
+  drawSong()
+  frame = (runs && seen) || t < awake ? requestAnimationFrame(tick) : 0
+}
+function paint() { ["light", "base", "rich"].forEach((n, i) => document.documentElement.style.setProperty("--" + n, css(i))) }
+function scrolled() {
+  let p = 0; parts.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * .5) p = i })
+  if (p != part || !cues[p].hasAttribute("aria-current")) {
+    part = p; $("now").textContent = parts[p].dataset.cue
+    cues.forEach((a, i) => i == p ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")); tune()
+  }
+  wake()
+}
+$("word").onclick = () => { runs = !runs; $("word").setAttribute("aria-label", runs ? "Segue. Stop the waveform" : "Segue. Play the waveform"); wake() }
+
+// The key wheel, with the words Segue uses.
+const wheel = $("wheel"), NS = "http://www.w3.org/2000/svg", slices = []
+for (const m of ["B", "A"]) for (let n = 1; n <= 12; n++) {
+  const [r1, r2] = m == "B" ? [166, 234] : [98, 163], a = (n * 30 - 90 - 14.4) * Math.PI / 180, b = (n * 30 - 90 + 14.4) * Math.PI / 180, mid = (a + b) / 2
+  const P = (r, t) => `${240 + r * Math.cos(t)} ${240 + r * Math.sin(t)}`, g = document.createElementNS(NS, "g")
+  g.innerHTML = `<path fill="#${colors(n, m)[1]}" d="M${P(r1, a)}L${P(r2, a)}A${r2} ${r2} 0 0 1 ${P(r2, b)}L${P(r1, b)}A${r1} ${r1} 0 0 0 ${P(r1, a)}Z"/><text x="${240 + (r1 + r2) / 2 * Math.cos(mid)}" y="${240 + (r1 + r2) / 2 * Math.sin(mid)}">${n}${m}</text>`
+  g.setAttribute("role", "button"); g.setAttribute("tabindex", "0"); g.setAttribute("aria-label", `${n}${m}, ${NAMES[m][n - 1]}`)
+  const pick = () => { key = { n, m }; choose(); tune() }
+  g.onclick = pick; g.onkeydown = e => { if (e.key == "Enter" || e.key == " ") { e.preventDefault(); pick() } }
+  wheel.append(g); slices.push({ n, m, g })
+}
+function choose() {
+  const { n, m } = key, o = m == "A" ? "B" : "A"
+  const fits = [[n, m, "Same key, safest"], [step(n, 1), m, "One step up, smooth"], [step(n, -1), m, "One step down, smooth"], [n, o, "Switches between minor and major, smooth"]]
+  $("chosen").textContent = `Mixes well with ${NAMES[m][n - 1]} · ${n}${m}`
+  $("fits").innerHTML = fits.map(([a, b, t]) => { const c = colors(a, b); return `<li><span class="key" style="color:#${c[0]};background:#${c[1]}38">${NAMES[b][a - 1]} · ${a}${b}</span>${t}</li>` }).join("")
+  for (const s of slices) { s.g.classList.toggle("far", !fits.some(f => f[0] == s.n && f[1] == s.m)); s.g.setAttribute("aria-pressed", s.n == n && s.m == m) }
+}
+
+$("copy").onclick = async () => {
+  const b = $("copy")
+  try { await navigator.clipboard.writeText($("commands").textContent); b.textContent = "Copied" }
+  catch { getSelection().selectAllChildren($("commands")); b.textContent = "Press ⌘C" }
+  setTimeout(() => b.textContent = "Copy", 2000)
+}
+
+const pages = [
+  ["Crate", "crate", "Your library: folders, cues, keys, and what mixes well with the song you select."],
+  ["Home", "home", "New songs that go with your Crate, by folder. Hear them first, then download."],
+  ["Studio", "studio", "Your next mix, your progress, and the songs you added last."],
+  ["Practice", "practice", "Two decks, the steps for the blend, and a timer."],
+  ["Learn", "learn", "Your controller on screen, drills, and a glossary."],
+  ["Full Player", "full-player", "One song fills the window, in the color of its key."],
+  ["Guide", "guide", "Every page explained, with help when something goes wrong."]]
+const tabs = pages.map(([name, file, text], i) => {
+  const b = document.createElement("button"); b.textContent = name; b.setAttribute("role", "tab"); b.onclick = () => show(i)
+  b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const j = (i + d + pages.length) % pages.length; show(j); tabs[j].focus() } }
+  $("tabs").append(b); return b
+})
+function show(i) {
+  const [name, file, text] = pages[i], img = $("view").firstElementChild
+  img.src = `img/${file}.webp`; img.alt = `The ${name} page of Segue`; $("said").textContent = text
+  tabs.forEach((b, j) => { b.setAttribute("aria-selected", i == j); b.tabIndex = i == j ? 0 : -1 })
+}
+show(0); choose(); paint(); place(); scrolled()
+addEventListener("scroll", scrolled, { passive: true }); addEventListener("resize", () => { place(); scrolled() })
+new ResizeObserver(place).observe(document.body)
+</script>
+</body>
+</html>

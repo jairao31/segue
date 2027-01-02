@@ -11,6 +11,8 @@ SwiftData database and no server.
 - `build.sh` builds, signs, and installs `~/Applications/Segue.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
 - `Fonts/` the font for titles, with its license. `build.sh` copies it into the app.
+- `site/` the website, one page (`index.html`) and its pictures. `.github/workflows/website.yml` puts it online with each push that changes it. Links that leave the page open in a new tab.
+- `docs/images/` the pictures of the README. Album covers are blurred there and on the website: never publish one with real covers.
 - `docs/` the brief, the screen index, and the user stories, when they exist.
 
 ## Build and check

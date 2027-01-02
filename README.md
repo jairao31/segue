@@ -4,9 +4,13 @@
 
 A native Mac app for practising DJing. Download music you are allowed to keep, find which tracks mix well, get hot cues set for you, and take it all to rekordbox with your playlists in place.
 
+**[See what it does on the website](https://jairao31.github.io/segue/)**
+
 > **Why this exists:** I built Segue to learn to DJ. The download feature is there only to get tracks to practise with. It is not meant for infringing copyright, for sharing or selling music, or for playing downloaded tracks in public or commercially. Please buy or license the music you perform with and support the artists.
 
 Segue is a personal project. It runs on your Mac only: no account, no server, no analytics. This is version 1.0. It was called Grab until December 2026.
+
+Album covers are blurred in all pictures here.
 
 ![Segue Home: songs picked to go with the Crate, a chip for each music folder, and the newest singles from artists in it](docs/images/home.png)
 
